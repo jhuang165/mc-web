@@ -213,19 +213,24 @@ export function buildOcelotTasks(m, K) {
       this.mutex = 3;
       this.delay = 0;
     }
+    // b103 mobrec103 (bytecode-read uv, executed b97mr-ocelot103 records): the task keeps its own target field (uv.c, set by a()) and its d() clears that field and the path, NOT the ocelot's
+    // attack target; the target tasks clear that one when they stop (the dead target the tick after the kill). The port nulled m.attackTarget in resetTask.
     shouldExecute() {
-      return !!m.attackTarget;
+      const t = m.attackTarget;
+      if (!t) return false;
+      this.target = t;
+      return true;
     }
     continueExecuting() {
-      const t = m.attackTarget;
+      const t = this.target;
       return !!t && t.alive && m.distSq(t) <= 225 && (!m.navigator.noPath() || this.shouldExecute());
     }
     resetTask() {
-      m.attackTarget = null;
+      this.target = null;
       m.navigator.clearPathEntity();
     }
     updateTask() {
-      const t = m.attackTarget;
+      const t = this.target;
       m.lookHelper.setLookPositionWithEntity(t, 30, 30);
       const reach = f(f(m.width * 2) * f(m.width * 2)), dist = m.distSq(t);
       let speed = 0.8;

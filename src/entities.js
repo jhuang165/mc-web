@@ -2727,7 +2727,6 @@ export class EntityWorld {
       }
       if (e.type === "chicken") this.chickenUpdate(e);
       if (e.type === "wolf") this.wolfUpdate(e, t);
-      if (e.type === "ocelot") { const b = this.ai.brain(e); if (b.attackTarget && !b.attackTarget.alive) b.attackTarget = null; }
       if (e.type === "snow_golem") this.snowGolemUpdate(e, e.inWater || !!this.wet?.(e, t.height));
       if (e.type === "horse") this.horseTick(e);
       if (e.leash) this.leashTick(e); // horse-gear-live.js: EntityLiving.updateLeashedState

@@ -221,6 +221,12 @@ export class ServerMobs {
       setFire() {},
       thorns: (a) => p.survival.thorns(a), // b98 credit98: the wear and the broken-piece flag belong to the real survival, not this view
     });
+    // b103 mobrec103: the walk's player turn (EntityWorld.tickMobs) runs the owed hurt-window countdown (Survival.deferCounters, b102) of every player of this world at once; the view
+    // forwards both to the real survivals (a countdown run on the view would shadow `countersOwed` there). Natively each player counts down at his own list place.
+    Object.defineProperties(survival, {
+      countersOwed: { get: () => [...self.views.values()].some((v) => v.player.survival.countersOwed), configurable: true },
+      countDown: { value: () => { for (const v of self.views.values()) if (v.player.survival.countersOwed) v.player.survival.countDown(); }, configurable: true },
+    });
     // b61: one SharedMobTracker for the world (one entry and one tick counter per mob, a watcher per player); the entry keeps its packets for the wire (the client half is remote-mobs.js)
     const watcher = this.tracker.addWatcher(p.id, () => p.position);
     const views = this.host.chunkViews; if (views) { watcher.watch.gate = (cx, cz) => views.sees(p.id, cx, cz); watcher.fresh = () => views.takeFresh(p.id, 'mobs'); } // b72 mpstream72: tracking needs the column sent
