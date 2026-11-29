@@ -16,6 +16,7 @@ function server(count = 1) {
   world.spawn = () => ({ x: 64.5, y: 10, z: 64.5 });
   const sim = new DedicatedSimulation({}, { world, mobs: true, gameMode: "survival" });
   sim.mobs.mobs.entities.length = 0;
+  sim.mobs.spawning = false; // natural spawns (Math.random) would add mobs that may hurt the player or stand earlier in the list
   const ps = [];
   for (let i = 0; i < count; i++) { const p = sim.addPlayer("p" + i, "P" + i, key(i + 1)); p.position.copy({ x: 64.5 + i * 2, y: 10, z: 64.5 }); p.previous.copy(p.position); ps.push(p); }
   for (let i = 0; i < 3; i++) sim.tick();
@@ -25,8 +26,9 @@ function server(count = 1) {
 // Stand in for the mob's turn: the hurt window as the first mob of the walk sees it.
 function watchMob(sim, p) {
   const ew = sim.mobs.mobs, seen = [];
-  ew.entities.push(Object.assign(ew.create("zombie", 90.5, 10, 90.5), { growingAge: 0 }));
-  const before = ew.beforeMob; ew.beforeMob = (e) => { seen.push(p.survival.hurtTicks); return before?.(e); };
+  const zombie = Object.assign(ew.create("zombie", 90.5, 10, 90.5), { growingAge: 0 });
+  ew.entities.push(zombie);
+  const before = ew.beforeMob; ew.beforeMob = (e) => { if (e === zombie) seen.push(p.survival.hurtTicks); return before?.(e); };
   return seen;
 }
 // A network-phase hit (poison, the effect tick): taken inside Survival.tick, as the effects are.
