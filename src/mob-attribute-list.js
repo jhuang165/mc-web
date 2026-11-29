@@ -92,7 +92,7 @@ const tag = (type, value) => ({ type, value });
 export function derivedBase(e, javaId, name, fallback) {
   if (name === N.H) {
     if (javaId === "Wolf" && e.owner) return 20; // EntityTameable.setTamed -> maxHealth 20
-    if ((javaId === "Slime" || javaId === "LavaSlime")) { const s = Number.isInteger(e.size) && e.size >= 1 ? e.size : 1; return s * s; }
+    if ((javaId === "Slime" || javaId === "LavaSlime")) { if (Number.isInteger(e.rawSize)) return Math.max(1, Math.imul(e.rawSize, e.rawSize)); const s = Number.isInteger(e.size) && e.size >= 1 ? e.size : 1; return s * s; } // b103 entnbt103: rawSize, slime.js
     if (javaId === "EntityHorse" && Number.isFinite(e.horse?.maxHealth)) return e.horse.maxHealth;
   }
   if (javaId === "EntityHorse" && e.horse) { if (name === N.S && Number.isFinite(e.horse.speed)) return e.horse.speed; if (name === N.J && Number.isFinite(e.horse.jump)) return e.horse.jump; }

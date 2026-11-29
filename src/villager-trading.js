@@ -81,8 +81,11 @@ export function executeTrade(recipe, first, second = null) {
 export function persistOffer(recipe) {
   return { buy: clone(recipe.buy), buyB: recipe.buyB ? clone(recipe.buyB) : null, sell: clone(recipe.sell), uses: recipe.uses, maxUses: recipe.maxUses };
 }
+// b103 entnbt103 (executed, entnbt103-reference.json): MerchantRecipe(NBTTagCompound) loads ItemStack.loadItemStackFromNBT, so a saved stack of Count 0 or -1 is kept
+// and written back (only an unknown item id loads null, and saving then crashes natively). `kept` is `usable` without the positive count.
+const kept = (s) => s && Number.isSafeInteger(s.id) && s.id >= 0 && Number.isSafeInteger(s.count) && s.count >= -128;
 export function restoreOffer(saved) {
-  if (!saved || !usable(saved.buy) || !usable(saved.sell) || (saved.buyB != null && !usable(saved.buyB))) throw new TypeError("invalid saved villager offer");
+  if (!saved || !kept(saved.buy) || !kept(saved.sell) || (saved.buyB != null && !kept(saved.buyB))) throw new TypeError("invalid saved villager offer");
   const uses = integer(saved.uses ?? 0, "uses"), maxUses = integer(saved.maxUses ?? 7, "maxUses");
   return { buy: clone(saved.buy), buyB: saved.buyB ? clone(saved.buyB) : null, sell: clone(saved.sell), uses, maxUses };
 }

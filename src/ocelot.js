@@ -29,10 +29,13 @@ export const isTamed = (e) => !!e.owner;
 // What a save, an imported Java mob or /summon may contain, sanitised.
 export function ocelotFieldsFrom(e) {
   const owner = typeof e.owner === "string" ? e.owner.trim() : "";
-  const tamed = owner !== "";
   return {
-    owner, sitting: tamed && e.sitting === true, sitWish: tamed && (e.sitWish ?? e.sitting) === true,
-    catType: Number.isInteger(e.catType) && e.catType >= 0 && e.catType <= 3 ? e.catType : 0,
+    owner,
+    // b103 entnbt103 (executed, entnbt103-reference.json): EntityTameable reads Sitting whatever the owner (tg.a(dh): setSitting and the Sit task's flag), so an
+    // unowned cat keeps Sitting:1b (only the Sit task never runs for it). CatType is kept as the datawatcher byte holds it: 4 and -1 stay, 128 wraps to -128.
+    // The renderer shows an unknown skin as the wild texture (ocelot-renderer.js `materials[o.catType] ?? materials[0]`).
+    sitting: e.sitting === true, sitWish: (e.sitWish ?? e.sitting) === true,
+    catType: Number.isFinite(e.catType) ? (Math.trunc(e.catType) << 24) >> 24 : 0,
     sneaking: false, sprinting: false,
   };
 }

@@ -164,7 +164,7 @@ export const chickenJockeyDespawns = (e) => e.type === "chicken" && !!e.chickenJ
 export const OWN_MAX_HEALTH = new Set(["wolf", "slime", "magma_cube", "horse"]);
 export const ownMaxHealthBase = (e, fallback) => e.type === "wolf" ? (e.owner ? 20 : 8)
   : e.type === "horse" ? (Number.isFinite(e.horse?.maxHealth) ? e.horse.maxHealth : fallback)
-  : (Number.isInteger(e.size) && e.size >= 1 ? e.size * e.size : 1);
+  : (Number.isInteger(e.rawSize) ? Math.max(1, Math.imul(e.rawSize, e.rawSize)) : Number.isInteger(e.size) && e.size >= 1 ? e.size * e.size : 1); // b103 entnbt103: rawSize, slime.js
 // setTamed and setSlimeSize overwrite any saved base; a wild wolf or a horse keeps it (`attributeBases`).
 const baseIsReset = (e) => (e.type === "wolf" && !!e.owner) || e.type === "slime" || e.type === "magma_cube";
 export function maxHealthOf(e, base) {

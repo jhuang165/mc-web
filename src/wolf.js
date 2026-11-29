@@ -40,9 +40,8 @@ export const maxHealth = (e) => maxHealthOf({ ...e, type: "wolf" }, isTamed(e) ?
 // What a save, an imported Java mob or /summon may contain, sanitised.
 export function wolfFieldsFrom(e, fresh) {
   const owner = typeof e.owner === "string" ? e.owner.trim() : "";
-  const tamed = owner !== "";
   return {
-    owner, sitting: tamed && e.sitting === true, sitWish: tamed && (e.sitWish ?? e.sitting) === true,
+    owner, sitting: e.sitting === true, sitWish: (e.sitWish ?? e.sitting) === true, // b103 entnbt103 (executed): EntityTameable keeps Sitting without an owner
     angry: e.angry === true, collar: Number.isInteger(e.collar) && e.collar >= 0 && e.collar < 16 ? e.collar : DEFAULT_COLLAR,
     // Shaking, begging and the tilts are not saved in 1.7.10.
     begging: false, headTilt: 0, prevHeadTilt: 0, shakeTime: 0, prevShakeTime: 0, wet: false, shaking: false,
