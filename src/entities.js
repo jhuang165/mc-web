@@ -149,7 +149,7 @@ export const entityRandom = (e) => {
 // The client copy's particle draws (feeding hearts); the server stream stays untouched.
 const FX_RANDOM = new JavaRandom(Math.floor(Math.random() * 2 ** 48));
 export const setEntityRandom = (e, rand) => RANDOMS.set(e, rand);
-const TRANSIENT = [...ENDERMAN_TRANSIENT, "inWeb", "onGround", "collidedH", "inWater", "fallDistance", "moveForward", "moveMotion", "aiMoveSpeed", "jumping", "jumpTicks", "lastDamage", "inLava", "anchorBox", "fire", "idle", "revenge", "recentlyHit"];
+const TRANSIENT = [...ENDERMAN_TRANSIENT, "inWeb", "onGround", "collidedH", "inWater", "fallDistance", "moveForward", "moveMotion", "aiMoveSpeed", "jumping", "jumpTicks", "lastDamage", "inLava", "anchorBox", "fire", "idle", "revenge", "recentlyHit", "attackingPlayer"];
 const INTERPOLATED = [...TRANSIENT, "eggTimer", "wingRotation", "destPos", "oFlapSpeed", "oFlap", "wingRotDelta", "px", "py", "pz", "rotationYaw", "prevRotationYaw", "renderYawOffset", "prevRenderYawOffset", "rotationYawHead", "prevRotationYawHead", "rotationPitch", "prevRotationPitch", "limbSwing", "limbSwingAmount", "prevLimbSwingAmount", "bodyTicks", "bodyHeadYaw", "gait"];
 // Entity.rotationYaw is Java degrees (0 faces +z, increasing toward -x); e.yaw
 // is the radian bearing used by the movement code, which turns toward +x.
@@ -1258,8 +1258,9 @@ export class EntityWorld {
     // EntityLivingBase.attackEntityFrom: a living source entity (player, mob melee, an arrow's shooter) becomes the revenge target (revenge-target.js).
     const by = sourceEntity(this, e, source);
     if (by) { e.revenge = (e.age || 0) + 1; noteRevenge(e, source.deadAttacker ? DEAD_ATTACKER : by); } // b90 credit90: a dead placer is no revenge target
-    if (source.player) e.recentlyHit = 100;
-    else if (source.attacker?.type === "wolf" && wolfTamed(source.attacker)) e.recentlyHit = 100; // EntityLivingBase.attackEntityFrom: a tamed wolf's hit counts as a player hit for drops (no attackingPlayer)
+    // b103 credit103 (bytecode-read sv.a(ro, F) 208-296): a player source entity sets recentlyHit 100 and attackingPlayer (aR, kept here as the player's name); a tamed wolf sets recentlyHit but clears aR.
+    if (source.player) { e.recentlyHit = 100; e.attackingPlayer = source.playerName ?? PLAYER_NAME; }
+    else if (source.attacker?.type === "wolf" && wolfTamed(source.attacker)) { e.recentlyHit = 100; e.attackingPlayer = null; } // EntityLivingBase.attackEntityFrom: a tamed wolf's hit counts as a player hit for drops (no attackingPlayer)
     if (e.type === "villager") this.villagerHurtBy(e, source);
     if (fresh) {
       if (name !== "drown") rand.nextDouble();
@@ -1774,7 +1775,8 @@ export class EntityWorld {
   onDeath(e, source = {}) {
     if (e.type === "villager") this.villagerDied(e, source);
     // EntityIronGolem.onDeath (wt.a(ro)): a village golem (not player-created) killed while a player is its attackingPlayer costs that player 5.
-    else if (e.type === "iron_golem" && !e.playerCreated && e.recentlyHit > 0) this.ai.brain(e).village?.changeReputation(source.playerName ?? PLAYER_NAME, -5);
+    // b103 credit103 (bytecode-read wt.a(ro): `!cc() && aR != null && bp != null`): the test is attackingPlayer, not recentlyHit, so a tamed wolf's last hit (aS 100, aR null) costs nothing, and the name is the last player to hit.
+    else if (e.type === "iron_golem" && !e.playerCreated && e.attackingPlayer != null) this.ai.brain(e).village?.changeReputation(e.attackingPlayer, -5);
     this.gearDeath(e); // horse-gear-live.js: the horse inventory (the lead stays on the corpse)
     // EntityLivingBase.onDeath (sv.a(ro), bytecode-read): Entity.onKillEntity of the attacker (a zombie's villager rule) runs BEFORE dropFewItems, so the converted zombie joins the list ahead of the loot.
     // b101 credit101 (bytecode-read yq.a(sv), yh declares none; xz.a(ro): `ro.j() instanceof yl`): ro.j() is the shooter behind an arrow, so a pigman converts too, and the creeper's disc
@@ -2687,7 +2689,7 @@ export class EntityWorld {
         if (e.rider?.sneakDismount) this.riderSneakOff(e); // b90 horse90: a dying pig's sneaking rider gets off after the corpse's update too (a horse corpse already did, in horseTick)
         continue;
       }
-      if (e.recentlyHit > 0) e.recentlyHit--;
+      if (e.recentlyHit > 0) e.recentlyHit--; else e.attackingPlayer = null; // sv.C 417-439
       // EntityLivingBase.updatePotionEffects, the end of onEntityUpdate.
       if (fast87.mode === "off" || e.effects?.length) mobEffects(this, e, t, base); else entityRandom(e); // b87 mpperf87: tickMobEffects returns at once without effects (its random is still made); the hooks only for a mob with effects. Potion.wither / instant damage: DamageSource.wither / magic (both bypass armour)
       if (this.curedLive !== e && e.health > 0) this.talk(e); // b94 mobrec94: a mob the wither effect just killed rolls no ambient sound (executed b94mr-wither-cross, EntityLiving.onEntityUpdate tests isEntityAlive); b85: sw.C's ambient roll is gated on isEntityAlive, and yq.cd has set the converted zombie dead (executed, village-fight-b85-reference.json)
@@ -2900,7 +2902,7 @@ export class EntityWorld {
     const slime = isSlimeLike(e);
     if (slime) slimeSquishStart(e);
     this.deathUpdate(e, t);
-    if (e.recentlyHit > 0) e.recentlyHit--;
+    if (e.recentlyHit > 0) e.recentlyHit--; else e.attackingPlayer = null;
     corpseEffects(this, e, t, ENTITY_TYPES[e.type].health); // b83: sv.C's revenge lapse and updatePotionEffects test no health (corpse-living.js)
     e.jumping = false;
     this.sunIgnite(e, t); // b82: EntityZombie / EntitySkeleton.onLivingUpdate (yq.e, yl.e) test no health: a corpse in daylight draws the roll and can catch fire

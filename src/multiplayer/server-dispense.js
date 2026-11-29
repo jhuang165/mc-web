@@ -225,7 +225,7 @@ export class ServerDispense {
   hangingOf(dim) { return (dim ? this.dimState(dim)?.vehicles : this.sim.vehicles)?.hanging; }
   // b92 credit92 (bytecode-read zk.j, zm.a): a ball keeps the EntityPlayerMP that threw it, so after respawnPlayer (or while the thrower lies dead) the thrower is the old body: its position, its frozen Creative flag.
   throwerBody(ball, o = this.ownerOf(ball)) { return ball.ownerBody ?? (o?.dead && this.sim.serverSurvival ? (ball.ownerBody = this.sim.serverSurvival.deadBody(o)) : null); }
-  ballHit(mobs, e, ball) { const o = this.ownerOf(ball), who = this.throwerBody(ball, o) ?? o; for (const d of [0, -1, 1]) if (this.hangingOf(d)?.thrown(e, who)) return true; return e?.survival ? false : thrownHit(mobs, e, who?.position ?? null, ball); } // b89 credit89: no thrower (a dispensed ball) is null, not the ball
+  ballHit(mobs, e, ball) { const o = this.ownerOf(ball), who = this.throwerBody(ball, o) ?? o; for (const d of [0, -1, 1]) if (this.hangingOf(d)?.thrown(e, who)) return true; if (e?.survival) { this.sim.sleep?.attacked(e, 'thrown', who?.position ? this.sim.pvpRules.fromOf(who) : null); return false; } return thrownHit(mobs, e, who?.position ?? null, ball); } // b103 credit103 (bytecode-read yz.a(ro, F): the sleeper wakes before `if (amount == 0) return false`): a snowball or egg wakes a sleeping player and does nothing else // b89 credit89: no thrower (a dispensed ball) is null, not the ball
   // EntityEnderPearl.onImpact for a thrown pearl: the thrower (if online, alive and in this dimension) moves to the pearl, loses nothing but 5 fall damage and the fall distance.
   pearlImpact(lane, { pearl, hit }) {
     const p = this.ownerOf(pearl), mobs = lane.mobs, world = lane.world, body = p ? this.throwerBody(pearl, p) : null;
@@ -292,7 +292,7 @@ export class ServerDispense {
   tickArrow(lane, a, ctx) {
     if (a.ownerName && !a.owner) { a.owner = this.playerByName(a.ownerName) ?? undefined; if (a.owner) a.shooter = 'player'; } // a saved arrow finds its shooter again
     ctx.hanging = this.hangingOf(lane.dim)?.arrowHost((a.ownerBody ?? this.ownerOf(a))?.survival?.creative); // b68 mppaintings; b91 credit91: EntityHanging.attackEntityFrom reads the old shooter's capabilities (the body's frozen flag)
-    ctx.tntPlacer = this.ownerOf(a); // b86 blastcover86: BlockTNT.onEntityCollidedWithBlock (aob.a(ahb,III,sa), bytecode-read): a burning arrow's TNT has the shooter as placer
+    ctx.tntPlacer = a.ownerBody ?? this.ownerOf(a) ?? (a.shooter === 'player' && a.owner?.survival ? a.owner : null); // b103 credit103 (zc.c is the old EntityPlayerMP after a respawn or a logout, still an EntityLivingBase): its body or stale record is the placer, as for TNT already primed (b90). b86 blastcover86: BlockTNT.onEntityCollidedWithBlock (aob.a(ahb,III,sa), bytecode-read): a burning arrow's TNT has the shooter as placer
     this.credit(this.ownerOf(a), () => lane.arrows.tickOne(lane.world, a, ctx));
   }
   drainArrows(lane) { for (const ev of lane.arrows.drain()) if (ev.sound && ev.position) this.fx.push({ k: 'sound', name: ev.sound, x: ev.position.x, y: ev.position.y, z: ev.position.z, volume: ev.volume ?? 1, pitch: ev.pitch ?? 1, dim: lane.dim }); }
