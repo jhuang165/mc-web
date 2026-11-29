@@ -1424,7 +1424,8 @@ function pressurePlate(id, { mode, max, rate, weighted }) {
   // computeRedstoneStrength: the first triggering entity (stone/wood) or the weighted count.
   const strength = (w, x, y, z) => {
     const list = w.getEntities(weighted ? "all" : mode, plateBox(x, y, z));
-    if (!weighted) return list.length > 0 ? 15 : 0;
+    // b103 spcopy103 (Executed, PlateCorpse103Probe): BlockPressurePlate.func_150065_e skips entities whose doesEntityNotTriggerPressurePlate is true (EntityBat); the weighted plates count them
+    if (!weighted) return list.some((e) => e.kind !== "bat" && e.type !== "bat") ? 15 : 0;
     const n = Math.min(list.length, max);
     if (n <= 0) return 0;
     const f = Math.fround(Math.fround(Math.min(max, n)) / Math.fround(max)),
