@@ -1,4 +1,4 @@
-import { readNbt as readHorseNbt } from './horse.js';
+import { readNbt as readHorseNbt, SADDLE_ID, HORSE_ARMOR_IDS, canCarryChest } from './horse.js';
 // Java entity NBT -> saved browser mob records, for the entities whose live behaviour this build ports from 1.7.10:
 // JAVA_MOBS have their own readers here (Villager yv, VillagerGolem wt, Zombie yq with its zombie villager state, ...);
 // JAVA_SUMMON_MOBS reuse summonedMobRecord. The record is what EntityWorld's
@@ -14,7 +14,7 @@ import { ocelotFieldsFrom } from './ocelot.js';
 import { NBT, encodeNbt, decodeNbt } from './nbt.js';
 import { endermanFieldsFrom } from './enderman.js';
 import { nbtGet } from './nbt-get.js';
-import { slimeSizeFromNbt } from './slime.js';
+import { slimeRawFields } from './slime.js';
 import { GEAR_TYPES, defaultGear } from './mob-equipment-live.js';
 import { DEFAULT_DROP_CHANCE, skullFields, emptyGear } from './mob-equipment.js';
 
@@ -51,39 +51,51 @@ export function horseNbtFields(tag, convertItem = () => null) {
   const b = (k) => tagValue(tag, k, NBT.BYTE, 0) !== 0;
   const idOf = (k) => { const c = tagValue(tag, k, NBT.COMPOUND); return c ? { id: tagValue(c, 'id', NBT.SHORT, 0) } : undefined; };
   const h = readHorseNbt({ EatingHaystack: b('EatingHaystack'), ChestedHorse: b('ChestedHorse'), HasReproduced: b('HasReproduced'), Bred: b('Bred'),
-    Type: tagValue(tag, 'Type', NBT.INT, 0), Variant: tagValue(tag, 'Variant', NBT.INT, 0), Temper: tagValue(tag, 'Temper', NBT.INT, 0), Tame: b('Tame'),
+    Type: (tagValue(tag, 'Type', NBT.INT, 0) << 24) >> 24 /* b103 entnbt103 (executed): the type is stored as a datawatcher byte, 128 reads -128 and 300 reads 44 */, Variant: tagValue(tag, 'Variant', NBT.INT, 0), Temper: tagValue(tag, 'Temper', NBT.INT, 0), Tame: b('Tame'),
     OwnerUUID: String(tagValue(tag, 'OwnerUUID', NBT.STRING, '')).trim(), Saddle: b('Saddle'), SaddleItem: idOf('SaddleItem'), ArmorItem: idOf('ArmorItem') });
-  if (h.type < 0 || h.type > 4) h.type = 0;
+  // A type outside 0..4 (5, -1, 127) is kept raw by the class (executed): the port plays it as a plain horse and keeps the byte as `rawType` for the save.
+  if (h.type < 0 || h.type > 4) { h.rawType = h.type; h.type = 0; }
   const list = tagValue(tag, 'Attributes', NBT.LIST);
   for (const a of list?.elementType === NBT.COMPOUND ? list.items : []) {
     const name = tagValue(a, 'Name', NBT.STRING, ''), base = tagValue(a, 'Base', NBT.DOUBLE);
     if (base === undefined) continue;
     if (name === 'generic.maxHealth') h.maxHealth = base; else if (name === 'generic.movementSpeed') h.speed = base; else if (name === 'horse.jumpStrength') h.jump = base;
   }
-  const { age, health, inLove, eating, rearing, ...rest } = h;
-  // AnimalChest.loadChestFromNBT: Items stacks by Slot (2 to 16) for a chested horse; the saddle and armour stacks come from the flags.
-  if (rest.chested) {
-    const items = [];
+  const { age, health, inLove, rearing, ...rest } = h;
+  // EntityHorse.readEntityFromNBT (wi.a(dh), bytecode-read and executed, entnbt103-reference.json): every stack goes through loadItemStackFromNBT and the AnimalChest
+  // (InventoryBasic.setInventorySlotContents): a Count of 0 or a negative byte is kept, a count above 64 is lowered to 64, an unknown item id loads null (and so clears an
+  // earlier stack of the same slot). A negative Damage reads 0 (convertItem).
+  const loadStack = (c) => {
+    let stack = convertItem(c, { allowEmpty: true });
+    // A registered item keeps whatever Damage the save holds (ItemStack.loadItemStackFromNBT -> setItemDamage; stone with Damage 5, wool above 15, a saddle with 32767): the port
+    // has no such variant, so the stack loads as the item at damage 0 and `rawDamage` writes the saved value back on export.
+    const raw = tagValue(c, 'Damage', NBT.SHORT, 0);
+    if (!stack && raw > 0) {
+      const plain = new Map(c); plain.set('Damage', { type: NBT.SHORT, value: 0 });
+      stack = convertItem(plain, { allowEmpty: true });
+      if (stack) stack.rawDamage = raw;
+    }
+    return stack ? { ...stack, count: Math.min(tagValue(c, 'Count', NBT.BYTE, 0), 64) } : null;
+  };
+  const slots = [];
+  let touched = false; // a slot read as no stack (an unknown id) still makes the list, so an earlier stack of the slot is cleared
+  // The saddle slot takes a saddle item only, the armour slot a horse armour only (their ids; any Count, Damage and tag).
+  for (const [key, slot, ok] of [['SaddleItem', 0, (id) => id === SADDLE_ID], ['ArmorItem', 1, (id) => !!HORSE_ARMOR_IDS[id]]]) {
+    const c = tagValue(tag, key, NBT.COMPOUND);
+    if (c && ok(tagValue(c, 'id', NBT.SHORT, 0))) { slots[slot] = loadStack(c); touched = true; }
+  }
+  // wi.cM: the AnimalChest has 17 slots only for a chested donkey or mule (Type 1 or 2), else 2, so Items load into [2, 17) for those two types alone (a chested type 0, 3, 4 or a raw type keeps
+  // the ChestedHorse flag and no stacks).
+  const chest = rest.chested && canCarryChest(rest.type);
+  if (chest) {
     const stacks = tagValue(tag, 'Items', NBT.LIST);
     for (const c of stacks?.elementType === NBT.COMPOUND ? stacks.items : []) {
-      // EntityHorse.readEntityFromNBT: Slot & 255 in [2, size) goes to AnimalChest.setInventorySlotContents(slot, loadItemStackFromNBT): a Count of 0 or a
-      // negative byte is kept, a count above 64 is lowered to 64, an unknown item id loads null and so clears an earlier stack of the same slot
-      // (horse-items-nbt-reference.json). A negative Damage reads 0 (convertItem).
       const slot = tagValue(c, 'Slot', NBT.BYTE, -1) & 255;
       if (slot < 2 || slot >= 17) continue;
-      let stack = convertItem(c, { allowEmpty: true });
-      // A registered item keeps whatever Damage the save holds (ItemStack.loadItemStackFromNBT -> setItemDamage; stone with Damage 5, wool above 15): the port
-      // has no such variant, so the stack loads as the item at damage 0 and `rawDamage` writes the saved value back on export.
-      const raw = tagValue(c, 'Damage', NBT.SHORT, 0);
-      if (!stack && raw > 0) {
-        const plain = new Map(c); plain.set('Damage', { type: NBT.SHORT, value: 0 });
-        stack = convertItem(plain, { allowEmpty: true });
-        if (stack) stack.rawDamage = raw;
-      }
-      items[slot] = stack ? { ...stack, count: Math.min(stack.count, 64) } : null;
+      slots[slot] = loadStack(c); touched = true;
     }
-    if (items.length) rest.items = Array.from({ length: 17 }, (_, i) => items[i] ?? null);
   }
+  if (touched) rest.items = Array.from({ length: chest ? 17 : 2 }, (_, i) => slots[i] ?? null);
   return { horse: { ...rest, owner: rest.owner ? 'player' : '' }, growingAge: tagValue(tag, 'Age', NBT.INT, 0), love: tagValue(tag, 'InLove', NBT.INT, 0) };
 }
 
@@ -125,7 +137,9 @@ export function gearNbtFields(tag, shiftX = 0, shiftZ = 0) {
 // (mob-equipment.js); a tag with none of the three keys leaves the type's default gear. `convertItem` validates and tallies each stack.
 export const MOB_GEAR_NBT_KEYS = ['Equipment', 'DropChances', 'CanPickUpLoot'];
 export function mobGearNbtFields(tag, type, convertItem = () => null, other = false) {
-  if (!MOB_GEAR_NBT_KEYS.some((k) => tag.has(k))) return {};
+  // b103 entnbt103 (executed, entnbt102-reference.json `{}` rows): a compound read through readFromNBT never runs onSpawnWithEgg, so a skeleton or pigman with no Equipment tag holds nothing
+  // (the default bow / sword is that method's); only a record with none of the three keys that is not one of these NBT readers' mobs keeps the type's default gear.
+  if (!MOB_GEAR_NBT_KEYS.some((k) => tag.has(k))) return !other && GEAR_TYPES.has(type) ? emptyGear() : {};
   if (!other && !GEAR_TYPES.has(type)) { // b77 spdispense77: any other EntityLiving (not the witch's own potion slot) keeps CanPickUpLoot and worn stacks; an all-default tag stays field-free
     const g = mobGearNbtFields(tag, 'zombie_other', convertItem, true);
     if (type === 'witch' && g.equipment) g.equipment[0] = null; // b92 entnbt92: slot 0 is the witch's `held` potion (witch-potion code); slots 1-4, DropChances and CanPickUpLoot stay as EntityLiving holds them
@@ -191,9 +205,11 @@ function javaMobFromNbtBase(entity, { shiftX = 0, shiftZ = 0, convertItem = () =
     if (offersTag) {
       record.offers = (offers?.elementType !== NBT.COMPOUND ? [] : offers.items).flatMap((r) => {
         const buy = tagValue(r, 'buy', NBT.COMPOUND), sell = tagValue(r, 'sell', NBT.COMPOUND), buyB = tagValue(r, 'buyB', NBT.COMPOUND);
-        const b = buy && convertItem(buy), s = sell && convertItem(sell), b2 = buyB ? convertItem(buyB) : null;
+        // A registered item keeps whatever Damage the save holds (emerald with Damage 5): the stack loads at damage 0 here and `native` below writes the saved Damage back.
+        const conv = (c) => convertItem(c, { allowEmpty: true }) ?? (tagValue(c, 'Damage', NBT.SHORT, 0) > 0 ? convertItem(new Map([...c, ['Damage', { type: NBT.SHORT, value: 0 }]]), { allowEmpty: true }) : null);
+        const b = buy && conv(buy), s = sell && conv(sell), b2 = buyB ? conv(buyB) : null; // b103 entnbt103 (executed): Count 0 and -1 are kept
         if (!b || !s) return []; // b102 entnbt102 (executed): a buyB that loads as no stack (`buyB:{}`, an unknown id) is only absent, the trade stays (MerchantRecipe's buyB is null)
-        const native = (stack, tag) => ({ ...stack, id: tagValue(tag, 'id', NBT.SHORT, 0), damage: Math.max(0, tagValue(tag, 'Damage', NBT.SHORT, 0)) });
+        const native = (stack, tag) => ({ ...stack, count: tagValue(tag, 'Count', NBT.BYTE, 0) /* b103 entnbt103 (executed): a trade stack keeps its Count byte raw, 100 too */, id: tagValue(tag, 'id', NBT.SHORT, 0), damage: Math.max(0, tagValue(tag, 'Damage', NBT.SHORT, 0)) });
         return [{ buy: native(b, buy), ...(b2 ? { buyB: native(b2, buyB) } : {}), sell: native(s, sell), uses: tagValue(r, 'uses', NBT.INT, 0), maxUses: tagValue(r, 'maxUses', NBT.INT, 7) }];
       });
     }
@@ -204,14 +220,17 @@ function javaMobFromNbtBase(entity, { shiftX = 0, shiftZ = 0, convertItem = () =
     record.playerCreated = tagValue(entity, 'PlayerCreated', NBT.BYTE, 0) !== 0;
   } else if (type === 'slime' || type === 'magma_cube') {
     // EntitySlime (and EntityMagmaCube).readEntityFromNBT: Size (size - 1; setSlimeSize heals to full).
-    record.size = slimeSizeFromNbt(tagValue(entity, 'Size', NBT.INT, 0));
+    Object.assign(record, slimeRawFields(tagValue(entity, 'Size', NBT.INT, 0)));
   } else if (type === 'pigman') {
     // EntityPigZombie.writeEntityToNBT / readEntityFromNBT: only the short Anger (1.7.10 has no HurtBy tag); the sword is Equipment[0].
     record.angerLevel = tagValue(entity, 'Anger', NBT.SHORT, 0);
     record.growingAge = tagValue(entity, 'IsBaby', NBT.BYTE, 0) !== 0 ? -1 : 0; // a baby pigman is a Zombie child (yq.a(dh) reads IsBaby)
+    zombieConversionFields(entity, record); // b103 entnbt103 (executed): yq.a(dh) reads IsVillager and ConversionTime for a pigman too (the port never counts a pigman's cure down)
     record.canBreakDoors = tagValue(entity, 'CanBreakDoors', NBT.BYTE, 0) !== 0; // yq.a(dh) reads it for a pigman too; its AI is off, so only saved
     const equipment = tagValue(entity, 'Equipment', NBT.LIST);
     if (equipment?.elementType === NBT.COMPOUND && equipment.items[0]) record.held = convertItem(equipment.items[0]) ?? null;
+  } else if (type === 'skeleton') {
+    Object.assign(record, rawSkeletonType(entity) !== undefined ? { skeletonType: rawSkeletonType(entity) } : {});
   } else if (type === 'bat') {
     record.batHanging = (tagValue(entity, 'BatFlags', NBT.BYTE, 0) & 1) !== 0; // EntityBat.readEntityFromNBT
   } else if (type === 'ocelot') {
@@ -219,7 +238,7 @@ function javaMobFromNbtBase(entity, { shiftX = 0, shiftZ = 0, convertItem = () =
     const owner = ownerFromNbt(entity, 'ocelot'); // an OwnerUUID key wins even when empty; any non-empty text tames (owner-links.js, probed)
     record.growingAge = tagValue(entity, 'Age', NBT.INT, 0);
     record.love = tagValue(entity, 'InLove', NBT.INT, 0);
-    Object.assign(record, ocelotFieldsFrom({ owner: owner ? 'player' : '', sitting: !!owner && !!tagValue(entity, 'Sitting', NBT.BYTE, 0), catType: tagValue(entity, 'CatType', NBT.INT, 0) }));
+    Object.assign(record, ocelotFieldsFrom({ owner: owner ? 'player' : '', sitting: !!tagValue(entity, 'Sitting', NBT.BYTE, 0), catType: tagValue(entity, 'CatType', NBT.INT, 0) }));
   } else if (type === 'horse') {
     Object.assign(record, horseNbtFields(entity, convertItem));
     record.health = Math.min(record.health, record.horse.maxHealth);
@@ -233,6 +252,15 @@ function javaMobFromNbtBase(entity, { shiftX = 0, shiftZ = 0, convertItem = () =
     // EntityZombie.readEntityFromNBT: IsBaby, IsVillager and ConversionTime (read, and the countdown restarted, only when
     // above -1); a zombie child is growingAge < 0 here (a zombie never ages up).
     record.growingAge = tagValue(entity, 'IsBaby', NBT.BYTE, 0) !== 0 ? -1 : 0;
+    zombieConversionFields(entity, record);
+    record.canBreakDoors = tagValue(entity, 'CanBreakDoors', NBT.BYTE, 0) !== 0; // setBreakDoorsAItask(getBoolean): the break-door task
+  }
+  Object.assign(record, gearNbtFields(entity, shiftX, shiftZ), mobGearNbtFields(entity, type, convertItem), portalCooldownFields(entity));
+  return record;
+}
+
+// EntityZombie.readEntityFromNBT (a pigman inherits it, yq.a(dh)): IsVillager, then ConversionTime, whose startConversion adds Strength after ActiveEffects were read.
+function zombieConversionFields(entity, record) {
     record.villager = tagValue(entity, 'IsVillager', NBT.BYTE, 0) !== 0;
     const conversion = tagValue(entity, 'ConversionTime', NBT.INT, -1);
     if (conversion > -1) {
@@ -244,12 +272,10 @@ function javaMobFromNbtBase(entity, { shiftX = 0, shiftZ = 0, convertItem = () =
       else if (own.amplifier < 0) { own.amplifier = 0; own.duration = conversion; }
       else if (own.amplifier === 0 && own.duration < conversion) own.duration = conversion;
     }
-    record.canBreakDoors = tagValue(entity, 'CanBreakDoors', NBT.BYTE, 0) !== 0; // setBreakDoorsAItask(getBoolean): the break-door task
-  }
-  Object.assign(record, gearNbtFields(entity, shiftX, shiftZ), mobGearNbtFields(entity, type, convertItem), portalCooldownFields(entity));
-  return record;
 }
-
+// b103 entnbt103 (executed, bytecode-read yl): SkeletonType is a byte kept raw (2b, -1b and 127b are written back); only 1 is the wither skeleton,
+// every other value plays as a regular skeleton (yl.cb() == 1 is the only test), so the port keeps the raw byte on a skeleton record for the save.
+const rawSkeletonType = (tag) => { const v = tagValue(tag, 'SkeletonType', NBT.BYTE, 0); return v === 0 || v === 1 ? undefined : v; };
 // EntityList.createEntityFromNBT for /summon. A supplied compound skips onSpawnWithEgg entirely.
 export function summonedMobRecord(type, tag, { convertItem = () => null } = {}) {
   if (type === 'skeleton' && tagValue(tag, 'SkeletonType', NBT.BYTE, 0) === 1) type = 'wither_skeleton'; // EntitySkeleton.readEntityFromNBT (wither-skeleton.js)
@@ -259,7 +285,8 @@ export function summonedMobRecord(type, tag, { convertItem = () => null } = {}) 
   const record = { type, health: tagValue(tag, 'HealF', NBT.FLOAT, tagValue(tag, 'Health', NBT.SHORT, health)), yaw: rotation ? -rotation[0] * Math.PI / 180 : 0,
     effects: readActiveEffects(tag), ...absorptionFields(tag), growingAge: ['pig','cow','mooshroom','sheep','chicken','wolf','villager','ocelot'].includes(type) ? tagValue(tag, 'Age', NBT.INT, 0) : 0, love: ['pig','cow','mooshroom','sheep','chicken','wolf','ocelot'].includes(type) ? tagValue(tag, 'InLove', NBT.INT, 0) : 0, knockbackResistance: 0 };
   const kept = new Set(['id', 'Pos', 'Rotation', 'HealF', 'Health', 'ActiveEffects', 'AbsorptionAmount', 'Fire', 'Motion', 'OnGround', 'FallDistance', 'Air']); // b83 cmdexec83: the last three are set by command-host.js summon (executed)
-  if (type === 'wither_skeleton') kept.add('SkeletonType');
+  if (type === 'skeleton' && rawSkeletonType(tag) !== undefined) record.skeletonType = rawSkeletonType(tag);
+  if (type === 'wither_skeleton' || type === 'skeleton') kept.add('SkeletonType');
   Object.assign(record, invulnerableFields(tag)); kept.add('Invulnerable'); // b86 summon86: Entity.readFromNBT's flag (sa.i), honoured by attackEntityFrom (b85) and written back by writeToNBT
   if (['pig', 'cow', 'mooshroom', 'sheep', 'chicken', 'wolf', 'villager', 'ocelot'].includes(type)) kept.add('Age');
   if (['pig', 'cow', 'mooshroom', 'sheep', 'chicken', 'wolf', 'ocelot'].includes(type)) kept.add('InLove');
@@ -272,14 +299,14 @@ export function summonedMobRecord(type, tag, { convertItem = () => null } = {}) 
     // The single player here is the only possible owner, so any non-blank owner means "the player" (wolf.js).
     const owner = ownerFromNbt(tag, 'wolf'); // an OwnerUUID key wins even when empty; any non-empty text tames (owner-links.js, probed)
     record.owner = owner ? 'player' : '';
-    record.sitting = record.sitWish = !!owner && !!tagValue(tag, 'Sitting', NBT.BYTE, 0);
+    record.sitting = record.sitWish = !!tagValue(tag, 'Sitting', NBT.BYTE, 0); // b103 entnbt103 (executed): kept without an owner too
     record.angry = !!tagValue(tag, 'Angry', NBT.BYTE, 0);
     record.collar = tagValue(tag, 'CollarColor', NBT.BYTE, 14) & 15;
     for (const k of ['OwnerUUID', 'Owner', 'Sitting', 'Angry', 'CollarColor']) kept.add(k);
   }
   if (type === 'ocelot') {
     const owner = ownerFromNbt(tag, 'wolf'); // an OwnerUUID key wins even when empty; any non-empty text tames (owner-links.js, probed)
-    Object.assign(record, ocelotFieldsFrom({ owner: owner ? 'player' : '', sitting: !!owner && !!tagValue(tag, 'Sitting', NBT.BYTE, 0), catType: tagValue(tag, 'CatType', NBT.INT, 0) }));
+    Object.assign(record, ocelotFieldsFrom({ owner: owner ? 'player' : '', sitting: !!tagValue(tag, 'Sitting', NBT.BYTE, 0), catType: tagValue(tag, 'CatType', NBT.INT, 0) }));
     for (const k of ['OwnerUUID', 'Owner', 'Sitting', 'CatType']) kept.add(k);
   }
   if (type === 'villager' || type === 'iron_golem' || type === 'zombie') {
@@ -300,7 +327,7 @@ export function summonedMobRecord(type, tag, { convertItem = () => null } = {}) 
     kept.add('Anger');
     kept.add('CanBreakDoors');
   }
-  if (type === 'slime' || type === 'magma_cube') { record.size = slimeSizeFromNbt(tagValue(tag, 'Size', NBT.INT, 0)); kept.add('Size'); }
+  if (type === 'slime' || type === 'magma_cube') { Object.assign(record, slimeRawFields(tagValue(tag, 'Size', NBT.INT, 0))); kept.add('Size'); }
   // EntityEnderman.readEntityFromNBT: carried / carriedData (shorts; the original block id and metadata).
   if (type === 'enderman') { Object.assign(record, endermanFieldsFrom({ carried: tagValue(tag, 'carried', NBT.SHORT, 0), carriedData: tagValue(tag, 'carriedData', NBT.SHORT, 0) })); kept.add('carried'); kept.add('carriedData'); }
   if (type === 'ghast') { record.explosionPower = tagValue(tag, 'ExplosionPower', NBT.INT, 1); kept.add('ExplosionPower'); }

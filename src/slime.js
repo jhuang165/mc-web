@@ -33,6 +33,12 @@ export const slimeMakesLandSound = (size) => size > 2; // bW
 export const slimeDeathParticle = "slime";
 // Size NBT tag: size - 1 on write; on read a negative value is clamped to 0 and size = value + 1.
 export const slimeSizeToNbt = (size) => size - 1;
+// b103 entnbt103 (executed, entnbt103-reference.json): setSlimeSize(Size + 1) keeps the int for maxHealth and HealF (Math.imul(s, s): Size 127 is 16384) while the
+// datawatcher holds (byte) s, so the next save writes (byte) s - 1 (Size 127 saves -129, 255 saves -1, 256 saves 0). The port plays any such slime at size 127 at most
+// (`size`) and keeps the raw int as `rawSize` for its health and its save; no rawSize means the size is the ordinary 1 to 127.
+export const slimeRawSize = (v) => (Math.max(0, Number.isFinite(v) ? Math.trunc(v) : 0) + 1) | 0;
+export const slimeRawFields = (v) => { const s = slimeRawSize(v); return s >= 1 && s <= 127 ? { size: s } : { size: Math.max(1, Math.min(127, s)), rawSize: s }; };
+export const slimeSaveSize = (e) => (Number.isInteger(e.rawSize) ? ((e.rawSize << 24) >> 24) - 1 : (e.size ?? 1) - 1);
 export const slimeSizeFromNbt = (v) => Math.min(127, Math.max(0, Number.isFinite(v) ? Math.trunc(v) : 0) + 1); // capped at the datawatcher byte
 export const randomSize = (rand) => 1 << rand.nextInt(3);
 // getJumpDelay (bR) and the constructor's first delay: nextInt(20) + 10.
@@ -167,4 +173,4 @@ export function slimeFields(size, random) {
 export const savedSize = (v) => (Number.isInteger(v) && v >= 1 && v <= 127 ? v : 1);
 export const slimeFieldsFrom = (e) => ({ size: savedSize(e.size), health: slimeHealth(savedSize(e.size)) });
 // EntitySlime.readEntityFromNBT calls setSlimeSize, which heals to full: the saved Health is replaced by size * size.
-export const slimeRestore = (e, fresh) => ({ ...slimeFields(savedSize(e.size), () => 0), jumpDelay: fresh.jumpDelay });
+export const slimeRestore = (e, fresh) => ({ ...slimeFields(savedSize(e.size), () => 0), ...(Number.isInteger(e.rawSize) ? { rawSize: e.rawSize, health: Math.max(1, Math.imul(e.rawSize, e.rawSize)) } : {}), jumpDelay: fresh.jumpDelay });

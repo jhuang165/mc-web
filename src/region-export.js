@@ -45,6 +45,7 @@ import { livingAttributesNbt } from './mob-attribute-list.js';
 import { savedAttributeModifiers, savedMotion, rawFloat } from './player-nbt.js';
 import { effectsInMapOrder } from './mob-effects.js';
 import { exportPlayerUuid, ownerText, playerLeashTag } from './owner-links.js';
+import { slimeSaveSize } from './slime.js';
 // A [type, value] pair of cart-variants.js variantNBT (compound [10, {key: pair}], list [9, elementType, items]) as a tag.
 const pairTag=p=>p[0]===NBT.COMPOUND?comp(Object.fromEntries(Object.entries(p[1]).map(([k,v])=>[k,pairTag(v)]))):p[0]===NBT.LIST?tag(NBT.LIST,{elementType:p[2].length?p[1]:NBT.END,items:p[1]===NBT.COMPOUND?p[2].map(i=>new Map(Object.entries(i).map(([k,v])=>[k,pairTag(v)]))):p[2]}):tag(p[0],p[0]===NBT.SHORT?(p[1]<<16)>>16:p[1]);
 const tag=(type,value)=>({type,value}), comp=value=>tag(NBT.COMPOUND,new Map(Object.entries(value))), list=(type,items)=>tag(NBT.LIST,{elementType:items.length?type:NBT.END,items});
@@ -128,7 +129,7 @@ function payloadIn(state,ox,oz,report,blockAt) {
    n.Equipment=list(NBT.COMPOUND,[0,1,2,3,4].map(i=>(i===0&&witchHeld?witchHeld:g?stackNbt(g.equipment[i],undefined,report,true):null)??new Map()));
    n.DropChances=list(NBT.FLOAT,[0,1,2,3,4].map(i=>Math.fround(g?.dropChances?.[i]??0.085)));
    n.PortalCooldown=int(Number.isInteger(e.portalCooldown)?e.portalCooldown:0);} // b88 entnbt88: raw, as read (a negative one too)
-  if(e.type==='skeleton'||e.type==='wither_skeleton'){n.SkeletonType=byte(e.type==='wither_skeleton'?1:0);delete n.Age;delete n.InLove;} // EntitySkeleton.writeEntityToNBT always writes SkeletonType
+  if(e.type==='skeleton'||e.type==='wither_skeleton'){n.SkeletonType=byte(e.type==='wither_skeleton'?1:Number.isInteger(e.skeletonType)?e.skeletonType:0);delete n.Age;delete n.InLove;} // EntitySkeleton.writeEntityToNBT always writes SkeletonType; b103 entnbt103: a raw 2, -1 or 127 stays (skeletonType, java-mobs.js)
   // EntityCreeper.writeEntityToNBT: powered (only when charged), Fuse, ExplosionRadius and ignited (mob-nbt-reference.json: 30 and 3 by default).
   if(e.type==='creeper'){delete n.Age;delete n.InLove;if(e.powered)n.powered=byte(1);n.Fuse=short(Number.isInteger(e.maxFuse)?e.maxFuse:30);n.ExplosionRadius=byte(Number.isInteger(e.explosionRadius)?e.explosionRadius:3);n.ignited=byte(e.ignited?1:0);}
   if(e.type==='chicken')n.IsChickenJockey=byte(e.chickenJockey?1:0); // EntityChicken.writeEntityToNBT (mob-riding.js)
@@ -142,9 +143,11 @@ function payloadIn(state,ox,oz,report,blockAt) {
   if(e.type==='ocelot'){n.Sitting=byte(e.sitting?1:0);n.CatType=int(e.catType??0);n.OwnerUUID=str(ownerText(e,!!e.owner,report.playerUuid??exportPlayerUuid({})));}
   // EntityHorse.writeEntityToNBT (horse.js writeNbt): Type, Variant, Temper, Tame, flags, Saddle/Armor items and the attribute list.
   if(e.type==='horse'&&e.horse){const h=e.horse,it=id=>comp({id:short(id),Count:byte(1),Damage:short(0)});
-   Object.assign(n,{Type:int(h.type),Variant:int(h.variant),Temper:int(h.temper),Tame:byte(h.tame?1:0),Bred:byte(h.bred?1:0),ChestedHorse:byte(h.chested?1:0),HasReproduced:byte(h.reproduced?1:0),EatingHaystack:byte(0),
+   Object.assign(n,{Type:int(h.type===0&&Number.isInteger(h.rawType)?h.rawType:h.type),Variant:int(h.variant),Temper:int(h.temper),Tame:byte(h.tame?1:0),Bred:byte(h.bred?1:0),ChestedHorse:byte(h.chested?1:0),HasReproduced:byte(h.reproduced?1:0),EatingHaystack:byte(h.eating?1:0),
     OwnerUUID:str(ownerText(e,!!h.owner,report.playerUuid??exportPlayerUuid({})))});
-   if(h.saddled)n.SaddleItem=it(329);if(h.armor)n.ArmorItem=it(416+h.armor);
+   // b103 entnbt103 (executed): the saddle and armour slots keep the stack's Count (64 stays, 100 reads 64, 0 and -1 stay), Damage and tag; a record with flags only writes a plain stack.
+   const gear=i=>{const m=Array.isArray(h.items)&&h.items[i]?stackNbt(h.items[i],undefined,report):null;return m?tag(NBT.COMPOUND,m):null;};
+   if(h.saddled)n.SaddleItem=gear(0)??it(329);if(h.armor)n.ArmorItem=gear(1)??it(416+h.armor);
    if(h.chested)n.Items=list(NBT.COMPOUND,(Array.isArray(h.items)?h.items:[]).map((st,i)=>i>=2?stackNbt(st,i,report):null).filter(Boolean));}
   // EntityVillager.writeEntityToNBT: Profession, Riches and Offers.Recipes (MerchantRecipe: buy, optional buyB, sell, uses, maxUses, in original item ids); EntityAgeable's Age is written above, InLove is EntityAnimal's.
   if(e.type==='villager'){n.Profession=int(e.profession??0);n.Riches=int(e.riches??0);delete n.InLove;
@@ -153,9 +156,9 @@ function payloadIn(state,ox,oz,report,blockAt) {
   // EntityZombie.writeEntityToNBT: IsBaby (only for a child), IsVillager (only for a zombie villager), ConversionTime (-1 when not curing) and CanBreakDoors. A zombie has no Age or InLove.
   if(e.type==='zombie'){delete n.Age;delete n.InLove;if((e.growingAge??0)<0)n.IsBaby=byte(1);if(e.villager)n.IsVillager=byte(1);n.ConversionTime=int(Number.isInteger(e.conversionTime)?e.conversionTime:-1);n.CanBreakDoors=byte(e.canBreakDoors?1:0);}
   // EntitySlime.writeEntityToNBT: Size (size - 1); a slime has no Age or InLove.
-  if(e.type==='slime'||e.type==='magma_cube'){n.Size=int((e.size??1)-1);delete n.Age;delete n.InLove;}
+  if(e.type==='slime'||e.type==='magma_cube'){n.Size=int(slimeSaveSize(e));delete n.Age;delete n.InLove;}
   // EntityPigZombie.writeEntityToNBT: the short Anger (1.7.10 has no HurtBy tag), then EntityLiving's Equipment (slot 0 is the held sword) and DropChances (0.085 each); no Age or InLove.
-  if(e.type==='pigman'){delete n.Age;delete n.InLove;n.Anger=short(e.angerLevel??0);n.CanBreakDoors=byte(e.canBreakDoors?1:0);if((e.growingAge??0)<0)n.IsBaby=byte(1);if(e.villager)n.IsVillager=byte(1);n.ConversionTime=int(-1);}
+  if(e.type==='pigman'){delete n.Age;delete n.InLove;n.Anger=short(e.angerLevel??0);n.CanBreakDoors=byte(e.canBreakDoors?1:0);if((e.growingAge??0)<0)n.IsBaby=byte(1);if(e.villager)n.IsVillager=byte(1);n.ConversionTime=int(Number.isInteger(e.conversionTime)?e.conversionTime:-1);}
   // EntityEnderman.writeEntityToNBT: carried and carriedData as shorts (original block id and metadata; Age and InLove do not apply).
   if(e.type==='enderman'){delete n.Age;delete n.InLove;n.carried=short(e.carried??0);n.carriedData=short(e.carriedData??0);}
   // EntityBat.writeEntityToNBT: BatFlags (bit 1 = hanging); neither a squid nor a bat is an EntityAgeable.

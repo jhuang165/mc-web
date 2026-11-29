@@ -71,6 +71,9 @@ export function horseFieldsFrom(e, fresh) {
     temper: Math.trunc(num(s.temper, 0, 0, H.MAX_TEMPER)),
     tame: s.tame === true, saddled: s.saddled === true, chested: s.chested === true && H.canCarryChest(type),
     armor: H.canWearArmor(type) && [0, 1, 2, 3].includes(s.armor) ? s.armor : 0,
+    // b103 entnbt103 (executed): EatingHaystack (the watcher's eating bit, cleared by the 50 tick counter in the live update) and a raw Type byte outside 0..4 (5, -1, 127; played as type 0)
+    // survive a restore, so the next save writes them as read.
+    ...(s.eating === true ? { eating: true } : {}), ...(type === 0 && Number.isInteger(s.rawType) && s.rawType >= -128 && s.rawType <= 127 && (s.rawType < 0 || s.rawType > 4) ? { rawType: s.rawType } : {}),
     owner: typeof s.owner === "string" ? s.owner : "", bred: s.bred === true, reproduced: s.reproduced === true,
     speed: num(s.speed, fresh.horse.speed, 0, 1), jump: num(s.jump, fresh.horse.jump, 0, 2), maxHealth: num(s.maxHealth, fresh.horse.maxHealth, 1, 1024),
   };
