@@ -78,10 +78,11 @@ export function horseNbtFields(tag, convertItem = () => null) {
     return stack ? { ...stack, count: Math.min(tagValue(c, 'Count', NBT.BYTE, 0), 64) } : null;
   };
   const slots = [];
+  let touched = false; // a slot read as no stack (an unknown id) still makes the list, so an earlier stack of the slot is cleared
   // The saddle slot takes a saddle item only, the armour slot a horse armour only (their ids; any Count, Damage and tag).
   for (const [key, slot, ok] of [['SaddleItem', 0, (id) => id === SADDLE_ID], ['ArmorItem', 1, (id) => !!HORSE_ARMOR_IDS[id]]]) {
     const c = tagValue(tag, key, NBT.COMPOUND);
-    if (c && ok(tagValue(c, 'id', NBT.SHORT, 0))) slots[slot] = loadStack(c);
+    if (c && ok(tagValue(c, 'id', NBT.SHORT, 0))) { slots[slot] = loadStack(c); touched = true; }
   }
   // wi.cM: the AnimalChest has 17 slots only for a chested donkey or mule (Type 1 or 2), else 2, so Items load into [2, 17) for those two types alone (a chested type 0, 3, 4 or a raw type keeps
   // the ChestedHorse flag and no stacks).
@@ -91,10 +92,10 @@ export function horseNbtFields(tag, convertItem = () => null) {
     for (const c of stacks?.elementType === NBT.COMPOUND ? stacks.items : []) {
       const slot = tagValue(c, 'Slot', NBT.BYTE, -1) & 255;
       if (slot < 2 || slot >= 17) continue;
-      slots[slot] = loadStack(c);
+      slots[slot] = loadStack(c); touched = true;
     }
   }
-  if (slots.some(Boolean)) rest.items = Array.from({ length: chest ? 17 : 2 }, (_, i) => slots[i] ?? null);
+  if (touched) rest.items = Array.from({ length: chest ? 17 : 2 }, (_, i) => slots[i] ?? null);
   return { horse: { ...rest, owner: rest.owner ? 'player' : '' }, growingAge: tagValue(tag, 'Age', NBT.INT, 0), love: tagValue(tag, 'InLove', NBT.INT, 0) };
 }
 

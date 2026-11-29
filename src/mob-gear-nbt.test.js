@@ -53,11 +53,13 @@ for (const m of reference.gear) {
   });
 }
 
-test('a tag with none of Equipment, DropChances and CanPickUpLoot keeps the type default gear', () => {
+// b103 entnbt103: a loaded compound never runs onSpawnWithEgg, so with none of the three tags a gear mob holds nothing (executed: Equipment is five empty compounds), where the
+// batch 4x reading gave the type's default bow or sword. The zombie's default was empty already.
+test('a tag with none of Equipment, DropChances and CanPickUpLoot holds nothing (b103: no onSpawnWithEgg gear)', () => {
   const tag = new Map(tagOf(reference.gear.find((m) => m.kind === 'zombieEmpty').nbt));
   for (const k of ['Equipment', 'DropChances', 'CanPickUpLoot']) tag.delete(k);
   const r = javaMobFromNbt(tag, { convertItem: itemStackFromNbt });
-  assert.equal(r.equipment, undefined);
+  assert.deepEqual(r.equipment, [null, null, null, null, null]);
   assert.equal(live(r).canPickUpLoot, false);
 });
 
