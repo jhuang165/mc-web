@@ -1,5 +1,5 @@
 import { World, PHYSICS, WATER, LAVA, MOB_SPAWNER, BED, TNT, raycast, collides } from '../world.js';
-import { gateSwing } from './server-swing.js';
+import { gateSwing, swingsField } from './server-swing.js';
 import { capeFields } from './cape-wire.js'; // b71 mpcapes
 import { isFence } from '../fences.js'; // b62: the fence lead click
 import { Survival, ITEMS, GAME_MODE_IDS } from '../survival.js';
@@ -790,10 +790,10 @@ export class DedicatedSimulation {
     return out;
   }
   presenceOf97(p) { return ({ id: p.id, name: p.name, x: p.position.x, y: p.position.y, z: p.position.z,
-    yaw: p.yaw, pitch: p.pitch, flying: p.flying, grounded: p.grounded, sneak: p.input.sneak, sprinting: p.motion.sprinting, swing: p.swing,
+    yaw: p.yaw, pitch: p.pitch, flying: p.flying, grounded: p.grounded, sneak: p.input.sneak, sprinting: p.motion.sprinting, swing: p.swing, ...swingsField(p),
     held: p.survival.held, ySize: p.motion.ySize, skin: p.skin, ...capeFields(p), using: !!p.itemInUse, ...(p.mount ? { riding: p.mount.key } : {}), ...(p.dead ? { dead: true } : {}), ...this.sleep.field(p), ...(p.vitals?.hurt ? { hurt: true } : {}), ...(p.vitals?.die ? { died: true } : {}), ...velocityField(p, this.ticks), ...(p.survival.effects?.has?.(14) ? { invisible: true } : {}) }); }
   presenceRef(dimension = 0) { return [...this.players.values()].filter(p => (p.dimension | 0) === dimension).map(p => ({ id: p.id, name: p.name, x: p.position.x, y: p.position.y, z: p.position.z,
-    yaw: p.yaw, pitch: p.pitch, flying: p.flying, grounded: p.grounded, sneak: p.input.sneak, sprinting: p.motion.sprinting, swing: p.swing,
+    yaw: p.yaw, pitch: p.pitch, flying: p.flying, grounded: p.grounded, sneak: p.input.sneak, sprinting: p.motion.sprinting, swing: p.swing, ...swingsField(p),
     held: p.survival.held, ySize: p.motion.ySize, skin: p.skin, ...capeFields(p), using: !!p.itemInUse, ...(p.mount ? { riding: p.mount.key } : {}), ...(p.dead ? { dead: true } : {}), ...this.sleep.field(p), ...(p.vitals?.hurt ? { hurt: true } : {}), ...(p.vitals?.die ? { died: true } : {}), ...velocityField(p, this.ticks), ...(p.survival.effects?.has?.(14) ? { invisible: true } : {}) })); } // b65 mpinvis: entity flag 0 bit 5 (Invisibility effect) // b61: `hurt` = S19 status 2 for the other players' copies
   abilitiesOf(p) { return abilitiesMessage(p); } // b100 abilities100: S39PacketPlayerAbilities (join, respawn)
   snapshot(playerId) { const other = this.dimensions.snapshotFor(playerId); if (other) return other; /* b61: a Nether player's world */ const w = this.world; return { gameMode: this.gameMode, ...(w.mapFeatures === false ? { mapFeatures: false } : {}), ...(this.hardcore ? { hardcore: true } : {}), /* b77: S01PacketJoinGame's hardcore bit (game-type byte & 8) */ ...(this.worldSpawn ? { worldSpawn: this.worldSpawn } : {}), items: this.itemList(), seed: w.seed, biome: w.biome, generationVersion: w.generationVersion,

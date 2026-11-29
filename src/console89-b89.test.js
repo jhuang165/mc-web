@@ -84,7 +84,7 @@ test("the port's columns (run-length cells, a light source) give the same data a
   const cols = Array.from({ length: 7 }, (_, i) => portColumn(2, i));
   const w = writePackets({ type: "welcome", world: { columns: cols } }, ctx);
   assert.deepEqual(w.map((r) => r[0]), [1, 57, 8, 38, 38]); assert.equal(w[0][1], C[1]); // b100 abilities100: the join also sends S39 (oi.a(ej, mw))
-  assert.deepEqual(writePackets({ type: "dimRespawn", world: { columns: cols.slice(0, 5) } }, ctx).map((r) => r[0]), [7, 8, 38]);
+  assert.deepEqual(writePackets({ type: "dimRespawn", world: { columns: cols.slice(0, 5) } }, ctx).map((r) => r[0]), [7, 8, 3, 48, 47, 9, 38]); // b103 console103: + S03, S30, S2F, S09 of the transfer
 });
 
 test("chunkSourceFor reads the simulation's world, light and biomes without creating a dimension", () => {

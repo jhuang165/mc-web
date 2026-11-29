@@ -296,7 +296,7 @@ const peerRemovals = (m, ctx) => {
  * bypasses the tracker) keeps the old one S18 per tick.
  */
 const PLAYER_KIND = { move: 21, look: 22, moveLook: 23, teleport: 24, head: 25, attach: 27, velocity: 18 };
-const playerPackets = (p) => [...(p.swing === 6 || p.woke ? [[11, 2 + varIntSize(p.id | 0)]] : []), ...(p.hurt ? [[26, C[26]]] : []), ...(p.died ? [[26, C[26]]] : []), // b102 console102: EntityLivingBase.onDeath's setEntityState(3) after the hurt's status 2; b101 console101: S0B(2) of wakeUpPlayer and S19 status 2 of a hurt player go to every tracker (mn.b -> my.b)
+const playerPackets = (p) => [...(p.swing === 6 ? Array.from({ length: Math.max(1, p.swings | 0) }, () => [11, 2 + varIntSize(p.id | 0)]) : []), ...(p.woke ? [[11, 2 + varIntSize(p.id | 0)]] : []) /* b103 console103: every C0A taken in the tick is its own S0B(0) */, ...(p.hurt ? [[26, C[26]]] : []), ...(p.died ? [[26, C[26]]] : []), // b102 console102: EntityLivingBase.onDeath's setEntityState(3) after the hurt's status 2; b101 console101: S0B(2) of wakeUpPlayer and S19 status 2 of a hurt player go to every tracker (mn.b -> my.b)
    ...(!Array.isArray(p.pk) ? [[24, C[24]]] : p.pk.filter((k) => PLAYER_KIND[k] !== undefined).map((k) => [PLAYER_KIND[k], C[PLAYER_KIND[k]]])), ...list(p.pw), ...(p.vel || p.velSent ? [[18, C[18]]] : [])]; // b100 console100: first the S0B(0) of EntityLivingBase.swingItem (sv.ba: mn.a(entity, S0B) to every tracker but the swinger, in packet handling before the tracker pass; the port's `swing` is 6 on the tick a swing was accepted, 5 and down after);
 // b97: then the S1C / S20 of EntityTrackerEntry.b(); b100 console100: then the S12 of Entity.velocityChanged (my.a(List) ends with it, my.b(ft) sends it to every tracker, 11 bytes executed)
 /**
@@ -352,13 +352,15 @@ const SERVER_BYTES = {
 const each = (id, xs, f) => list(xs).map((x) => [id, f(x)]);
 const s30 = (slots) => C[48] + slots.reduce((n, s) => n + itemSize(s), 0), cursor = (s) => [47, C[47] - 2 + itemSize(s)]; // S30, then the cursor's S2F (window -1)
 const CLIENT_PACKETS = {
-  playerOp: (m) => [[m.op === 'setGameMode' ? 43 : 31, m.op === 'setGameMode' ? C[43] : C[31]]], // b101 abilities101: the game-mode op stands for S2B reason 3 (S39 goes before it as its own `abilities` message)
+  playerOp: (m) => (m.op === 'addExperience' || m.op === 'addLevels' ? [] : [[m.op === 'setGameMode' ? 43 : 31, m.op === 'setGameMode' ? C[43] : C[31]]]), // b103 console103: the xp ops are wire only; the S1F is counted by xpSyncRecords (EntityPlayerMP.onUpdate's lastExperience test) // b101 abilities101: the game-mode op stands for S2B reason 3 (S39 goes before it as its own `abilities` message)
   welcome: (m, ctx) => [[1, C[1]] /* S01 with WorldType "default" (the base row's static instance) */, [57, C[57]] /* b100 abilities100: S39 after S05, from initializeConnectionToPlayer */, [8, C[8]] /* b102 horse102: setPlayerLocation's S08 */, ...bulks(m.world?.columns, ctx)],
   // b102 console102 (bytecode-read oi.a(mw, int, boolean), oi.b(mw, mt), mw.l_): a same-dimension respawn sends S39 (setGameType), S07, S08, S05, S1F, then sendWorldInfo (S03, and S2B 1 / 7 / 8 while raining),
   // addSelfToInternalCraftingInventory (S30, the cursor's S2F), and the first update sends S1F again (lastExperience starts at -99999999) and S06 (counted by its own `health` message).
-  abilities: (m) => [[57, C[57]], ...(m.respawn ? [[7, C[7]], [8, C[8]], [5, C[5]], [31, C[31]], [3, C[3]], ...(m.respawn.rain ? [[43, C[43]], [43, C[43]], [43, C[43]]] : []), [48, s30(list(m.respawn.slots))], cursor(null), [31, C[31]]] : [])],
+  abilities: (m) => [[57, C[57]], ...(m.respawn ? [[7, C[7]], [8, C[8]], [5, C[5]], [31, C[31]], [3, C[3]], ...(m.respawn.rain ? [[43, C[43]], [43, C[43]], [43, C[43]]] : []), [48, s30(list(m.respawn.slots))], cursor(null)] : [])], // b103 console103: the second S1F (lastExperience -99999999) is sent by the new player's first update: xpSyncRecords
   healthHurt: (m) => (m.hurt && m.die ? [[26, C[26]], [26, C[26]]] : [[26, C[26]]]), // b102 console102: status 2 and status 3 are two packets
-  dimRespawn: (m, ctx) => [[7, C[7]], [8, C[8]] /* b102 horse102 */, ...bulks(m.world?.columns, ctx)],
+  // b103 console103 (bytecode-read oi.a(mw, int), oi.b(mw, mt), oi.f(mw)): S07, S08, then sendWorldInfo (S03, S2B 1 / 7 / 8 while the destination rains), the new inventory's S30 and cursor S2F, S09 (held slot),
+  // one S1D per active effect; mw.b(int) sets lastExperience -1 and lastHealth -1e8, so the next update sends S1F (xpSyncRecords) and S06 (the `health` message).
+  dimRespawn: (m, ctx) => [[7, C[7]], [8, C[8]] /* b102 horse102 */, [3, C[3]], ...(ctx?.dim?.rain ? [[43, C[43]], [43, C[43]], [43, C[43]]] : []), [48, s30(list(ctx?.dim?.slots))], cursor(null), [9, C[9]], ...Array.from({ length: ctx?.dim?.effects | 0 }, () => [29, C[29]]), ...bulks(m.world?.columns, ctx)],
   // S03 every 20 ticks (MinecraftServer.v: tickCounter % 20; `ctx.tick` is the server's counter, from 0 at launch, else the world's tick count); an S18 per pose of another
   // player (the tracker sends nobody their own); the cells; the S21 resends (partial, the changed sections)
   tick: (m, ctx) => { const t = ctx?.tick ?? m.tick; return [...(Number.isInteger(t) && t % 20 === 0 ? [[3, C[3]]] : []), ...peerRemovals(m, ctx), ...list(m.players).filter((p) => !p?.far && (ctx?.self === undefined || p?.id !== ctx.self)).flatMap(playerPackets), ...list(m.players).filter((p) => ctx?.self !== undefined && p?.id === ctx.self).flatMap((p) => [...list(p.pw), ...(p.vel ? [[18, C[18]]] : [])]), // b100: the player's own S12 (my.b(ft) sends to the entity's own connection too)
@@ -401,3 +403,11 @@ export const kickPacket = (reason) => [64, 1 + jsonString(textJson(reason))];
 export const readPacketBytes = (m, ctx) => sum(readPackets(m, ctx));
 /** The native frame bytes of the packets a message sent to a client stands for, summed, or null when it is not counted. */
 export const writePacketBytes = (m, ctx) => sum(writePackets(m, ctx));
+
+/**
+ * b103 console103 (bytecode-read mw.i, mw.a(int), mw.b(int), mw.a(yz, boolean), constructor): EntityPlayerMP sends S1F in its update whenever experienceTotal differs from lastExperience, then stores it.
+ * lastExperience is -99999999 in a new EntityPlayerMP (join, respawn), and set to -1 by addExperienceLevel, a dimension transfer and clonePlayer. `x` = { due } is the connection's mark:
+ * an addExperience of a positive amount, or any of those resets, sets `due`; the player's update (after the tick's other packets) sends one S1F and clears it.
+ */
+export const xpMark = (x, m) => { if (m?.type === 'welcome' || m?.type === 'dimRespawn' || (m?.type === 'abilities' && m.respawn)) x.due = true; else if (m?.type === 'playerOp') { if (m.op === 'addLevels' || (m.op === 'addExperience' && Number(m.args?.[0]) > 0)) x.due = true; } };
+export const xpSyncRecords = (x) => { if (!x?.due) return []; x.due = false; return [[31, C[31]]]; };

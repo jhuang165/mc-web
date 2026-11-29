@@ -19,9 +19,14 @@ export const swingAdvance = (p, state) => { if (state.on) { if (++state.progress
  */
 export function gateSwing(p) {
   let value = p.swing | 0;
-  const state = { on: false, progress: 0 };
+  const state = { on: false, progress: 0, n: 0 }; // b103 console103: `n` = swings taken since the last update (every one sends its own S0B)
   Object.defineProperty(p, 'swingState', { enumerable: false, configurable: true, value: state });
-  Object.defineProperty(p, 'swingTick', { enumerable: false, configurable: true, value: () => swingAdvance(p, state) });
-  Object.defineProperty(p, 'swing', { enumerable: true, configurable: true, get: () => value, set: (v) => { if (v === 6) { if (!swingTakes(p, state)) return; state.on = true; state.progress = -1; } value = v; } });
+  Object.defineProperty(p, 'swingTick', { enumerable: false, configurable: true, value: () => { state.n = 0; swingAdvance(p, state); } });
+  Object.defineProperty(p, 'swing', { enumerable: true, configurable: true, get: () => value, set: (v) => { if (v === 6) { if (!swingTakes(p, state)) return; state.on = true; state.progress = -1; state.n++; } value = v; } });
   return p;
 }
+/**
+ * b103 console103 (bytecode-read sv.ba): after an accepted swing swingProgressInt is -1, which passes the `< 0` test, so a second C0A in the same tick is taken and sends its own S0B(0).
+ * The presence row carries `swings` only when more than one was taken in the tick (one is the plain `swing: 6`).
+ */
+export const swingsField = (p) => (p.swingState?.n > 1 ? { swings: p.swingState.n } : {});
