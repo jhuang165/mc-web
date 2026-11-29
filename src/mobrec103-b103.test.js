@@ -67,3 +67,4 @@ test("mobrec103: every player of the world counts down in the walk", () => {
   assert.deepEqual(ps.map((p) => p.survival.hurtTicks), [19, 19]);
   assert.deepEqual(ps.map((p) => p.survival.countersOwed), [false, false]);
 });
+

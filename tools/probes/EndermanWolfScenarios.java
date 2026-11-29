@@ -484,6 +484,19 @@ public class EndermanWolfScenarios {
     sc93("b97mr-bat100-water-ceiling-10083", 10083, 400, "b", new double[][] {{84.5, 64.5, 2.0}, {64.5, 64.5, 0}}, true, new int[][] {{82, 0, 62, 87, 2, 67, 9, 0}, {80, 6, 60, 90, 6, 70, 1, 0}});
     sc93("b97mr-bat100-dry-control-10084", 10084, 300, "b", new double[][] {{84.5, 64.5, 1.0}, {64.5, 64.5, 0}}, false, none);
   }
+  // Batch 103 (mobrec103, EW_B103=1 with b97mr): a wild ocelot and chickens. EntityOcelot targets chickens (EntityAITargetNonTamed, chance 750), pounces (EntityAILeapAtTarget 0.3) and
+  // bites (EntityAIOcelotAttack, melee 3); a tamed one and a chick are controls. The player stands far away (the wild ocelot's avoid task keeps 16 blocks from him).
+  static void run103() throws Exception {
+    int[][] grass = {{50, -1, 45, 95, -1, 85, 2, 0}};
+    double[][] farP = {{72.5, 64.5}, {70.5, 64.5}, {40.5, 64.5}};
+    double[][] two = {{72.5, 64.5}, {70.5, 64.5}, {74.5, 66.5}, {40.5, 64.5}};
+    String scan = System.getenv("EW_B103");
+    if (scan.equals("scan")) { for (int sd = 10600; sd < 10680; sd++) sc94("b97mr-ocelot103-scan-" + sd, sd, 260, "Ly", farP, grass); return; } // the seed scan: which seeds pick the chick, and when
+    // seed, types (L wild ocelot, U tamed, h chicken, y chick), label, ticks: seeds found by the scan (the hunt starts one chance in 750 a tick); each runs to just after the kill
+    String[] runs = {"10405:Lhh:two-kill:120", "10440:Lh:kill-a:100", "10482:Lh:kill-b:100", "10472:Lh:kill-c:120", "10415:Lhh:two-kill-b:140", "10447:Lhh:two-kill-c:220", "10508:Lh:chase:260", "10424:Lh:kill-d:260",
+      "10644:Ly:chick-kill:100", "10658:Ly:chick-kill-b:120", "10632:Ly:chick-kill-c:260", "10498:Lh:leap:700", "10331:Uh:tamed-control:200", "10302:Lh:no-hunt:200"};
+    for (String run : runs) { String[] q = run.split(":"); String t = q[1]; sc94("b97mr-ocelot103-" + q[2] + "-" + q[0], Long.parseLong(q[0]), Integer.parseInt(q[3]), t, t.charAt(0) == 'U' ? new double[][] {{72.5, 64.5}, {70.5, 64.5}, {64.5, 64.5}} : t.length() == 2 ? farP : two, grass); }
+  }
   static void run97() throws Exception {
     int[][] none = new int[0][0];
     int[][] ceil = {{40, 6, 40, 90, 6, 90, 1, 0}};
