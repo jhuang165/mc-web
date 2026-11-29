@@ -654,9 +654,9 @@ export class Survival {
       if (!/^-?\d+,\d+,-?\d+$/.test(key) || !f || typeof f !== "object") continue;
       this.furnaces[key] = {
         items: legacyFurnace(f, (s) => this.inventory.read(s)),
-        burn: Math.floor(clamp(f.burn, 0, 20000, 0)),
+        burn: Math.floor(clamp(f.burn, -32768, 32767, 0)), // b103 tiles103: furnaceBurnTime / furnaceCookTime are shorts (readShort/setShort): a negative or large saved value is kept, not clamped
         burnTotal: Math.floor(clamp(f.burnTotal, 0, 20000, 0)),
-        cook: Math.floor(clamp(f.cook, 0, 199, 0)),
+        cook: Math.floor(clamp(f.cook, -32768, 32767, 0)),
         ...(typeof f.lit === "boolean" ? { lit: f.lit } : {}), // an imported furnace keeps its block id (61/62) until the burning flag flips
         ...(hasTileName(f.name) ? { name: f.name } : {}), // TileEntityFurnace CustomName
       };
@@ -687,7 +687,7 @@ export class Survival {
     this.hoppers = {};
     for (const [key, h] of Object.entries(data.hoppers || {})) {
       if (!/^-?\d+,\d+,-?\d+$/.test(key) || !h || typeof h !== "object") continue;
-      const hopper = { items: Array(5).fill(null), cooldown: Number.isInteger(h.cooldown) && h.cooldown > 0 ? Math.min(h.cooldown, 8) : 0, name: typeof h.name === "string" && h.name ? h.name.slice(0, 64) : null };
+      const hopper = { items: Array(5).fill(null), cooldown: Number.isInteger(h.cooldown) ? h.cooldown | 0 : 0, /* b103 tiles103: TransferCooldown is any int (readFromNBT getInteger); updateEntity counts a large one down and resets a negative one */ name: typeof h.name === "string" && h.name ? h.name.slice(0, 64) : null };
       if (Array.isArray(h.items)) h.items.slice(0, 5).forEach((s, i) => (hopper.items[i] = this.inventory.read(s, true))); // Count 0 kept (TileEntityHopper.readFromNBT, probed)
       this.hoppers[key] = hopper;
     }
@@ -695,7 +695,7 @@ export class Survival {
     this.brewing = {};
     for (const [key, b] of Object.entries(data.brewing || {})) {
       if (!/^-?\d+,\d+,-?\d+$/.test(key) || !b || typeof b !== "object") continue;
-      const tile = { items: [null, null, null, null], brewTime: Number.isInteger(b.brewTime) ? Math.max(0, Math.min(400, b.brewTime)) : 0 };
+      const tile = { items: [null, null, null, null], brewTime: Number.isInteger(b.brewTime) ? (b.brewTime << 16) >> 16 : 0 }; // b103 tiles103: BrewTime is a short, any value (brewing.js counts it down, a negative one restarts at 400 when a brew is possible)
       if (Array.isArray(b.items)) b.items.slice(0, 4).forEach((st, i) => (tile.items[i] = this.inventory.read(st)));
       if (hasTileName(b.name)) tile.name = b.name; // TileEntityBrewingStand CustomName
       this.brewing[key] = tile;
@@ -1068,23 +1068,27 @@ export class Survival {
       if (this.furnaceActive && !this.furnaceActive(key)) continue;
       const burning = f.burn > 0; // TileEntityFurnace.updateEntity: the block flips only when this flag changes
       if (f.burn > 0) f.burn--;
-      if (f.burn === 0 && this.canSmelt(f)) {
-        f.burn = f.burnTotal = burnTime(f.items[1]);
-        // TileEntityFurnace.updateEntity: a used-up fuel stack becomes its container item.
-        if (f.burn > 0 && f.items[1] && --f.items[1].count === 0) f.items[1] = CONTAINER_ITEMS[f.items[1].id] ? makeStack(CONTAINER_ITEMS[f.items[1].id]) : null;
-        // World.func_147453_f: the fuel slot changed (comparators beside the furnace re-read it).
-        if (f.burn > 0) this.furnaceChanged?.(key);
-      }
-      if (f.burn > 0 && this.canSmelt(f)) {
-        if (++f.cook === 200) {
-          f.cook = 0;
-          const result = smeltingResult(f.items[0]);
-          if (!f.items[2]) f.items[2] = result;
-          else f.items[2].count += result.count;
-          if (--f.items[0].count <= 0) f.items[0] = null;
-          this.furnaceChanged?.(key);
+      // b103 tiles103 (bytecode-read apg.h): everything below runs only while burnTime != 0 (any sign) or fuel and input are both present; otherwise cookTime keeps its value
+      // (an empty fuel slot that burns out mid-smelt keeps the progress) and a negative burnTime never refuels.
+      if (f.burn !== 0 || (f.items[1] && f.items[0])) {
+        if (f.burn === 0 && this.canSmelt(f)) {
+          f.burn = f.burnTotal = burnTime(f.items[1]);
+          // TileEntityFurnace.updateEntity: a used-up fuel stack becomes its container item.
+          if (f.burn > 0 && f.items[1] && --f.items[1].count === 0) f.items[1] = CONTAINER_ITEMS[f.items[1].id] ? makeStack(CONTAINER_ITEMS[f.items[1].id]) : null;
+          // World.func_147453_f: the fuel slot changed (comparators beside the furnace re-read it).
+          if (f.burn > 0) this.furnaceChanged?.(key);
         }
-      } else f.cook = 0;
+        if (f.burn > 0 && this.canSmelt(f)) {
+          if (++f.cook === 200) {
+            f.cook = 0;
+            const result = smeltingResult(f.items[0]);
+            if (!f.items[2]) f.items[2] = result;
+            else f.items[2].count += result.count;
+            if (--f.items[0].count <= 0) f.items[0] = null;
+            this.furnaceChanged?.(key);
+          }
+        } else f.cook = 0;
+      }
       if (f.lit !== undefined && burning !== f.burn > 0) delete f.lit;
     }
   }

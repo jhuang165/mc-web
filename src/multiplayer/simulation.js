@@ -71,7 +71,7 @@ import { ServerMaps } from './server-maps.js'; // b69 mpmaps: empty maps, map da
 import { placedResultSound } from './server-place-sound.js'; // b74 mpsounds74: S29 place sound
 import { placeBlockItem } from './server-place.js'; // b73 mpblocks73: bed, cake, hoe
 import { bucketUse, installFluidHooks } from './server-bucket.js'; // b75 mpbuckets75: ItemBucket on the server
-import { CAULDRON } from '../stone-utility.js';
+import { CAULDRON, restorePots, potsField } from '../stone-utility.js';
 import { cauldronActivate, clientSwallows } from './server-cauldron.js'; // b76 mpcauldron76: BlockCauldron.onBlockActivated
 import { airUse } from './server-air.js'; // b75 mpusesweep75: armour, glass bottle, egg on water, firework rocket
 import { useOnBlock, pistonMovingClick } from './server-use.js'; // b64 mpstats2: seeds, nether wart, spawn eggs
@@ -188,6 +188,7 @@ export class DedicatedSimulation {
     // marks its cell (`tileChanged`) and the next tick sends the description packet (S33 / S35) with the cell changes.
     this.dirtyTiles = new Set();
     const te = saved.tileEntities ?? {};
+    restorePots(this.world, te.pots); // b103 tiles103: the flower pot records (an empty pot's Data, an item the port does not draw) were never in the server save
     this.tileEntities = { world: this.world, signs: Signs.fromJSON(te.signs), skulls: Skulls.fromJSON(te.skulls), beacons: new Beacons().fromJSON(te.beacons), spawners: MobSpawners.fromJSON(te.spawners), commandBlocks: CommandBlockTiles.fromJSON(te.commandBlocks) /* b79 mplanes79 */, chests: this.tiles.chests, enders: this.tiles.enderTiles }; // chests/enders: the contChest descriptions (tile-sync.js)
     this.weather = new Weather().restore(saved.weather).restoreSimulation(saved.worldRandom);
     this.farming = new Farming(this.world, saved.farms);
@@ -804,6 +805,6 @@ export class DedicatedSimulation {
       edits: [...this.world.edits], time: this.time, ticks: this.ticks, gameRules: this.gameRules, difficulty: this.difficulty, hardcore: this.hardcore, generateStructures: this.rules.generateStructures, newPlayerMode: this.newPlayerMode, ...(this.worldSpawn ? { worldSpawn: this.worldSpawn } : {}), weather: this.weather.save(), worldRandom: this.weather.saveSimulation(),
       farms: this.farming.serialize(), fluidTicks: this.fluids.save(), fireTicks: this.fire.save(), falling: this.falling.serialize(), fallingTicks: this.falling.save(),
       redstone: this.redstone.save(), tiles: this.tiles.serialize(), ...this.serverItems.save(), mobs: this.mobs.save(), villages: saveVillages(this.mobs), projectiles: this.dispense.save(), vehicles: this.vehicles.save(), ...this.dimensions.saveField(), ...this.maps.saveField() /* b69 mpmaps */,
-      admin: this.admin.save(), /* b68 mpadmin */ scoreboard: this.scoreboard.save(), tileEntities: { signs: this.tileEntities.signs.toJSON(), skulls: this.tileEntities.skulls.toJSON(), beacons: this.tileEntities.beacons.toJSON(), spawners: this.tileEntities.spawners.toJSON(), commandBlocks: this.tileEntities.commandBlocks.toJSON(this.world) }, players: [...this.savedPlayers] };
+      admin: this.admin.save(), /* b68 mpadmin */ scoreboard: this.scoreboard.save(), tileEntities: { signs: this.tileEntities.signs.toJSON(), skulls: this.tileEntities.skulls.toJSON(), beacons: this.tileEntities.beacons.toJSON(), spawners: this.tileEntities.spawners.toJSON(), commandBlocks: this.tileEntities.commandBlocks.toJSON(this.world), ...potsField(this.world) /* b103 tiles103 */ }, players: [...this.savedPlayers] };
   }
 }
