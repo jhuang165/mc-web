@@ -85,5 +85,6 @@ export function installServerGolems(sm, limit) {
     }
     return out;
   };
+  mobs.golemBalls.playerHit = p => { sm.host.sleep?.attacked(p, 'thrown', null); }; // b103 credit103 (bytecode-read yz.a(ro, F)): a snow golem's ball wakes a sleeping player, then EntityPlayer returns false for the 0 damage
   mobs.golemBalls.projectiles.clientParticles = true; // the poof of a snowball is the clients' (they see the ball vanish: dispense snapshot)
 }
