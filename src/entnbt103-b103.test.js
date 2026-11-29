@@ -94,7 +94,7 @@ test("item 1: a compound with no Equipment tag holds nothing (a /summon compound
   assert.ok(mob("Skeleton", { Equipment: { type: NBT.LIST, value: { elementType: NBT.COMPOUND, items: [new Map()] } } }).equipment.every((x) => x === null));
 });
 
-test("item 2: a cured zombie or pigman writes the Strength attackDamage modifier (executed), saved copies of its UUID are replaced, an effect alone writes none", async () => {
+test("item 2: a cured zombie or pigman writes the Strength attackDamage modifier (executed), an effect alone writes none", async () => {
   for (const id of ["Zombie", "PigZombie"]) {
     const f = await exported(id, "{ConversionTime:100}");
     const attack = Object.keys(f).filter((k) => /^Attributes\[\d+\]\.Modifiers\[0\]\.Name$/.test(k));
