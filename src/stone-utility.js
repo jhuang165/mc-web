@@ -243,6 +243,8 @@ export function setPotContents(world, x, y, z, content) {
   else pots.delete(potKey(x, y, z));
 }
 export const serializePots = (world) => [...(world.pots ?? [])].map(([k, v]) => { const [x, y, z] = k.split(',').map(Number); return { x, y, z, ...potRecord(v) }; });
+// b103 tiles103: a dimension's `tileEntities.pots` save field (absent when it has no pot record).
+export const potsField = (world) => { const pots = serializePots(world); return pots.length ? { pots } : {}; };
 export function restorePots(world, list) {
   world.pots = new Map();
   for (const p of Array.isArray(list) ? list : [])

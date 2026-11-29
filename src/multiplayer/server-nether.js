@@ -43,6 +43,7 @@ import { Beacons } from '../pyramid.js';
 import { MobSpawners } from '../mob-spawner.js';
 import { Signs } from '../signs.js';
 import { Skulls } from '../skull.js';
+import { restorePots, potsField } from '../stone-utility.js'; // b103 tiles103
 import { NETHER_BRICK } from '../nether-blocks.js';
 import { fortressMonsterSpawnList } from '../fortress.js';
 import { itemFromOriginal } from '../region-import.js';
@@ -82,6 +83,7 @@ export function buildNetherSystems(sim, n, source, saved = {}) {
   n.weather = new Weather(); // no rain, snow or thunder here; it owns the random-tick stream (WorldServer.updateLCG of this dimension)
   n.tiles = new Survival(saved.tiles ?? {}, 'creative');
   const te = saved.tileEntities ?? {};
+  restorePots(w, te.pots); // b103 tiles103
   n.tileEntities = { world: w, signs: Signs.fromJSON(saved.signs), skulls: Skulls.fromJSON(saved.skulls), beacons: new Beacons().fromJSON(te.beacons), spawners: MobSpawners.fromJSON(te.spawners), commandBlocks: CommandBlockTiles.fromJSON(te.commandBlocks) /* b79 mplanes79 */, chests: n.tiles.chests, enders: n.tiles.enderTiles };
   if (source.provider) w.fortressSpawns = (x, y, z) => fortressMonsterSpawnList(source.provider.bridge, (bx, by, bz) => (w.get(bx, by, bz) === NETHER_BRICK ? 112 : 0), x, y, z);
   watchSupportLoss(w, drop); // b84 drops84
@@ -141,7 +143,7 @@ export function saveNether(n) {
   for (const key of TILE_SAVE) picked[key] = tiles[key];
   return {
     tiles: picked, signs: n.tileEntities.signs.toJSON(), skulls: n.tileEntities.skulls.toJSON(),
-    tileEntities: { beacons: n.tileEntities.beacons.toJSON(), spawners: n.tileEntities.spawners.toJSON(), commandBlocks: n.tileEntities.commandBlocks.toJSON(n.world) },
+    tileEntities: { beacons: n.tileEntities.beacons.toJSON(), spawners: n.tileEntities.spawners.toJSON(), commandBlocks: n.tileEntities.commandBlocks.toJSON(n.world), ...potsField(n.world) },
     items: n.items.serialize(), fluidTicks: n.fluids.save(), fireTicks: n.fire.save(), falling: n.falling.serialize(), fallingTicks: n.falling.save(),
     farms: n.farming.serialize(), redstone: n.redstone.save(), mobs: n.mobs ? n.mobs.save() : [], xpOrbs: n.xp.serialize(), vehicles: n.vehicles?.save(),
   };
