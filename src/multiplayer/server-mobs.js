@@ -500,12 +500,12 @@ export class ServerMobs {
     if (f100) { byWatcher.clear(); outs.clear(); }
     for (const v of this.views.values()) {
       byWatcher.set(v.watcher, v);
-      if (!f100) { outs.set(v, { out: [...v.destroys], later: [] }); v.destroys = []; } // the destroys held back from the last tick lead this one
+      if (!f100) { const lead = [...v.destroys]; outs.set(v, { out: lead, later: [], lead: lead.length }); v.destroys = []; } // the destroys held back from the last tick lead this one (b103: `lead` = how many)
       else {
         const row = v.row100 ??= { out: [], later: [] }, od = v.destroys, o = row.out;
         if (o.length !== 0) o.length = 0;
         for (let k = 0; k < od.length; k++) o.push(od[k]);
-        od.length = 0; row.later = v.later100 ??= []; // od (now empty) stays v.destroys during the tick; `later` swaps in at the end
+        row.lead = o.length; od.length = 0; row.later = v.later100 ??= []; // od (now empty) stays v.destroys during the tick; `later` swaps in at the end
         if (fast100.mode === 'verify' && row.later.length !== 0) fail100('later not empty');
         outs.set(v, row);
       }
@@ -571,16 +571,31 @@ export class ServerMobs {
     }
     if (this.statuses.length > 1) this.statuses.sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0)); // b102: native order = the order setEntityState ran (stable for equal or missing seq)
     for (const v of this.views.values()) {
-      const { out, later } = outs.get(v);
+      const { out, later, lead } = outs.get(v);
       if (f100) { v.later100 = v.destroys; v.destroys = later; } else v.destroys = later;
       const dl88 = diffs.get(v) ?? [], ix88 = fast88.mode !== 'off' && Array.isArray(dl88);
       for (let k = 0; ix88 && k < dl88.length; k++) stateRow(v, out, dl88[k][0], dl88[k][1], q86, m86); // b88 mpperf88: an index loop (no iterator or pair destructure per row)
       if (!ix88) for (const [e, s] of dl88) stateRow(v, out, e, s, q86, m86);
-      for (const { e, status } of this.statuses) if (t.entries.get(e)?.entry.set.has(v.watcher)) out.push({ type: 'mobStatus', i: num(e), status }); // S19 to the players tracking the mob
+      if (this.statuses.length) this.putStatuses(v, out, lead);
       if (out.length) { (v.player.mobPackets ??= []).push(...out); if (f100) out.length = 0; }
     }
     if (f100) { byWatcher.clear(); outs.clear(); } // no stale view or packet stays referenced between ticks
     this.statuses.length = 0;
+  }
+  // b103 mpobjects103: S19 to the players tracking the mob. World.setEntityState (mt.a(sa, byte)) sends through mn.b(sa, ft) -> my.b(ft) at once, to the entry's players, while the entity loop
+  // runs (mt.h()), and the tracker's own packets (S12, S18, S1C, S04, S20 ...) go out afterwards in mn.a() (MinecraftServer's world loop: mt.b(), mt.h(), mn.a(); the network tick nc.c() after
+  // every world; all bytecode-read). So a status leads the tick's tracker packets, after the S13 flush of the player's update (`lead` packets). A mob whose S0F is in this pass (it joined the
+  // view now) keeps its status behind the spawn: natively either the spawn came first (made in the loop) or the player was not yet in the entry's set (the status was never sent to it).
+  putStatuses(v, out, lead) {
+    const t = this.tracker, early = [];
+    let spawned = null;
+    for (const { e, status } of this.statuses) {
+      if (!t.entries.get(e)?.entry.set.has(v.watcher)) continue;
+      const row = { type: 'mobStatus', i: num(e), status };
+      if (spawned === null) { spawned = new Set(); for (let k = lead | 0; k < out.length; k++) if (out[k].type === 'spawn') spawned.add(out[k].i); }
+      if (spawned.has(row.i)) out.push(row); else early.push(row);
+    }
+    if (early.length) out.splice(lead | 0, 0, ...early);
   }
   // b89 mpobjects89: the target's getEyeHeight for the reach check's canEntityBeSeen ray: the crystal's is 0 (wz has no sa.g()F override, bytecode-read); a living mob's
   // is its setSize height * 0.85F (sv.g()F). The old read of a height field on the record was undefined on the server, so the ray ended at NaN for every mob.

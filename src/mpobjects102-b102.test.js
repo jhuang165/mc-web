@@ -31,6 +31,7 @@ test("hanging: a tracked frame stays tracked while the player's own entry has no
   f.p.position.x += 3; // under 4 blocks
   assert.equal(f.send()?.hdel, undefined);
   f.p.position.x += 3; // 6 blocks from the last list
+  assert.equal(f.send()?.hdel, undefined); // b103: the S13 waits one tick (destroyedItemsNetCache)
   assert.deepEqual(f.send().hdel, ["h" + f.e.id]);
 });
 
