@@ -1,4 +1,5 @@
 import { makeStack } from "./inventory.js";
+import { isCreativeMode } from "./ability-flags.js"; // b103 abilities103
 import { isFrozen } from "./saved-order.js"; // b62: unloaded chunks' entities are in no chunk list
 import { ringEntityActive } from './streaming-ticks.js';
 import { orderTargets, stampEntity } from "./candidate-order.js"; // b72
@@ -624,4 +625,5 @@ export function releaseBow({ survival, arrows, ticks, feet, yaw, pitch }) {
 }
 // ItemBow.onItemRightClick (abm.a(add, ahb, yz)): the draw starts in Creative or with an arrow (the Infinity
 // shortcut applies only on release, as in the original, so the draw itself still needs one).
-export const canDraw = (survival) => survival.creative || survival.count(ARROW) > 0;
+export const canDraw = (survival) => isCreativeMode(survival.creative) || // b103 abilities103: ItemBow reads capabilities.isCreativeMode
+   survival.count(ARROW) > 0;

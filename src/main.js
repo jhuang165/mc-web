@@ -264,7 +264,7 @@ const finishDrinking = (player) => finishDrinkingItem(player, finishBucketDrinki
 import { captureBucketTarget } from "./buckets-simulation.js";
 import { HUNGER, POISON } from "./status-effects.js";
 import { PlayerMotion, fovMultiplier, setAbilitySpeeds, shownAbilitySpeeds } from "./player-movement.js";
-import { setAbilityFlags, allowsFlight, isCreativeMode } from "./ability-flags.js"; // b101 abilities101
+import { setAbilityFlags, allowsFlight, isCreativeMode, disablesDamage } from "./ability-flags.js"; // b101 abilities101
 import { abilitySpeedsOf, abilityRecordFields, clientModeOf } from "./multiplayer/abilities.js"; // b100 abilities100
 import { drainKnockback } from "./player-knockback.js";
 import { deathThrow, hitPoseSource } from "./death-throw.js";
@@ -3718,7 +3718,7 @@ function predictPlace() {
     const out = dryPlace(state, { id: held, item: ITEMS[held], target }, {});
     cells = out.placed ? out.cells : [];
   }
-  const plan = heldPlan({ kind, stack: survival.held, creative: survival.creative, placed: kind === 'bucket' ? !!bucket?.used : kind === 'flint' ? true : cells.length > 0, took: bucket?.took ?? 0 });
+  const plan = heldPlan({ kind, stack: survival.held, creative: survival.creative, itemCreative: isCreativeMode(survival.creative), placed: kind === 'bucket' ? !!bucket?.used : kind === 'flint' ? true : cells.length > 0, took: bucket?.took ?? 0 });
   const undoHeld = applyHeldPlan(survival.inventory, plan);
   if (undoHeld) renderHotbar();
   if (!cells.length && !undoHeld && !smokeDone && !eggDone) return null;
@@ -4187,7 +4187,7 @@ function movementTick(controls) {
     random: Math.random,
     predicted: !!multiplayer, // b64: a connected client's eat / drink is animation only
   }).use;
-  if (screen !== "dead" && useHold.tick(binds.isDown("key.use"), !!eating, !survival.creative && !!ITEMS[heldId()]?.food)) clickEdit(true);
+  if (screen !== "dead" && useHold.tick(binds.isDown("key.use"), !!eating, !disablesDamage(survival.creative) && !!ITEMS[heldId()]?.food)) clickEdit(true);
   if (survival.health <= 0) die();
   // EntityRenderer.updateFovModifierHand: once a tick, toward getFOVMultiplier (flight, sprint, bow).
   easeFov(bowFovState, fovMultiplier({ flying, sprinting: motion.sprinting, potion: survival.effects?.moveSpeedMultiplier?.() ?? 1, bow: eating?.bow ? bowFov(eating.ticks) : 1 }));
@@ -4622,7 +4622,7 @@ function tickMusic(dt) {
   for (musicTime += dt; musicTime >= PHYSICS.tick; musicTime -= PHYSICS.tick) {
     musicTicker.update(ambientMusicType({
       credits: screen === "credits", inWorld: screen !== "home" || tripLoading, dimension: world?.dimension ?? 0,
-      bossName: bossStatus.name, bossFrames: bossStatus.length, creative: !!survival?.creative,
+      bossName: bossStatus.name, bossFrames: bossStatus.length, creative: isCreativeMode(!!survival?.creative), allowFlying: allowsFlight(!!survival?.creative),
     }));
     if (screen !== "home") (cartSounds ??= new CartSounds(sounds)).tick(minecarts?.carts ?? [], rider);
     sounds.tick();
