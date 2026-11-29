@@ -195,7 +195,7 @@ function javaMobFromNbtBase(entity, { shiftX = 0, shiftZ = 0, convertItem = () =
         const buy = tagValue(r, 'buy', NBT.COMPOUND), sell = tagValue(r, 'sell', NBT.COMPOUND), buyB = tagValue(r, 'buyB', NBT.COMPOUND);
         const b = buy && convertItem(buy, { allowEmpty: true }), s = sell && convertItem(sell, { allowEmpty: true }), b2 = buyB ? convertItem(buyB, { allowEmpty: true }) : null; // b103 entnbt103 (executed): Count 0 and -1 are kept
         if (!b || !s) return []; // b102 entnbt102 (executed): a buyB that loads as no stack (`buyB:{}`, an unknown id) is only absent, the trade stays (MerchantRecipe's buyB is null)
-        const native = (stack, tag) => ({ ...stack, id: tagValue(tag, 'id', NBT.SHORT, 0), damage: Math.max(0, tagValue(tag, 'Damage', NBT.SHORT, 0)) });
+        const native = (stack, tag) => ({ ...stack, count: tagValue(tag, 'Count', NBT.BYTE, 0) /* b103 entnbt103 (executed): a trade stack keeps its Count byte raw, 100 too */, id: tagValue(tag, 'id', NBT.SHORT, 0), damage: Math.max(0, tagValue(tag, 'Damage', NBT.SHORT, 0)) });
         return [{ buy: native(b, buy), ...(b2 ? { buyB: native(b2, buyB) } : {}), sell: native(s, sell), uses: tagValue(r, 'uses', NBT.INT, 0), maxUses: tagValue(r, 'maxUses', NBT.INT, 7) }];
       });
     }
@@ -211,6 +211,7 @@ function javaMobFromNbtBase(entity, { shiftX = 0, shiftZ = 0, convertItem = () =
     // EntityPigZombie.writeEntityToNBT / readEntityFromNBT: only the short Anger (1.7.10 has no HurtBy tag); the sword is Equipment[0].
     record.angerLevel = tagValue(entity, 'Anger', NBT.SHORT, 0);
     record.growingAge = tagValue(entity, 'IsBaby', NBT.BYTE, 0) !== 0 ? -1 : 0; // a baby pigman is a Zombie child (yq.a(dh) reads IsBaby)
+    zombieConversionFields(entity, record); // b103 entnbt103 (executed): yq.a(dh) reads IsVillager and ConversionTime for a pigman too (the port never counts a pigman's cure down)
     record.canBreakDoors = tagValue(entity, 'CanBreakDoors', NBT.BYTE, 0) !== 0; // yq.a(dh) reads it for a pigman too; its AI is off, so only saved
     const equipment = tagValue(entity, 'Equipment', NBT.LIST);
     if (equipment?.elementType === NBT.COMPOUND && equipment.items[0]) record.held = convertItem(equipment.items[0]) ?? null;
@@ -237,6 +238,15 @@ function javaMobFromNbtBase(entity, { shiftX = 0, shiftZ = 0, convertItem = () =
     // EntityZombie.readEntityFromNBT: IsBaby, IsVillager and ConversionTime (read, and the countdown restarted, only when
     // above -1); a zombie child is growingAge < 0 here (a zombie never ages up).
     record.growingAge = tagValue(entity, 'IsBaby', NBT.BYTE, 0) !== 0 ? -1 : 0;
+    zombieConversionFields(entity, record);
+    record.canBreakDoors = tagValue(entity, 'CanBreakDoors', NBT.BYTE, 0) !== 0; // setBreakDoorsAItask(getBoolean): the break-door task
+  }
+  Object.assign(record, gearNbtFields(entity, shiftX, shiftZ), mobGearNbtFields(entity, type, convertItem), portalCooldownFields(entity));
+  return record;
+}
+
+// EntityZombie.readEntityFromNBT (a pigman inherits it, yq.a(dh)): IsVillager, then ConversionTime, whose startConversion adds Strength after ActiveEffects were read.
+function zombieConversionFields(entity, record) {
     record.villager = tagValue(entity, 'IsVillager', NBT.BYTE, 0) !== 0;
     const conversion = tagValue(entity, 'ConversionTime', NBT.INT, -1);
     if (conversion > -1) {
@@ -248,12 +258,7 @@ function javaMobFromNbtBase(entity, { shiftX = 0, shiftZ = 0, convertItem = () =
       else if (own.amplifier < 0) { own.amplifier = 0; own.duration = conversion; }
       else if (own.amplifier === 0 && own.duration < conversion) own.duration = conversion;
     }
-    record.canBreakDoors = tagValue(entity, 'CanBreakDoors', NBT.BYTE, 0) !== 0; // setBreakDoorsAItask(getBoolean): the break-door task
-  }
-  Object.assign(record, gearNbtFields(entity, shiftX, shiftZ), mobGearNbtFields(entity, type, convertItem), portalCooldownFields(entity));
-  return record;
 }
-
 // b103 entnbt103 (executed, bytecode-read yl): SkeletonType is a byte kept raw (2b, -1b and 127b are written back); only 1 is the wither skeleton,
 // every other value plays as a regular skeleton (yl.cb() == 1 is the only test), so the port keeps the raw byte on a skeleton record for the save.
 const rawSkeletonType = (tag) => { const v = tagValue(tag, 'SkeletonType', NBT.BYTE, 0); return v === 0 || v === 1 ? undefined : v; };
