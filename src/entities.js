@@ -70,6 +70,7 @@ import { PIGMAN, MAGMA, isPigman, isMagma, magmaDamage, magmaJumpMotion, pigmanE
 import { pigmanFields, pigmanFieldsFrom, pigmanHurt, pigmanTick, pigStrike } from "./nether-melee-live.js";
 import { isLegacyCreature, legacyThink } from "./legacy-creature.js";
 import { keptCopy94 } from "./mpperf94-fast.js"; // b94 mpperf94
+import { fast103, fail103, lavaAround103 } from "./mpperf103-fast.js"; // b103 mpperf103
 import { SQUID, BAT, squidCanSpawn, batCanSpawn, legacyBodyTurn, squidWet, squidLivingUpdate } from "./squid-bat.js";
 import { ENDER_CRYSTAL_TYPE, crystalUpdate, crystalAttack } from "./ender-crystal-mobs.js";
 import { installMooshroomGolem } from "./mooshroom-golem-live.js";
@@ -623,7 +624,8 @@ function moveEntityBody(world, e, w, h, dx, dy, dz, step, hooks, s) {
     const sx = dx, sy = dy, sz = dz, flat = s ? copyBox(s.flat, bb) : bb.slice();
     dx = odx; dy = step; dz = odz;
     if (s) copyBox(bb, start);
-    else bb.splice(0, 6, ...start);
+    else if (fast103.mode === "off") bb.splice(0, 6, ...start);
+    else copyBox(bb, start); // b103 mpperf103: the six numbers copied in place, no spread array
     list = collisionBoxes(world, growInto(s ? s.query : [0, 0, 0, 0, 0, 0], bb, odx, step, odz), e, s);
     for (let oi = 0; oi < list.length; oi++) { const o = list[oi]; dy = offsetY(o, bb, dy); } // b84 mpperf84: indexed, no iterator
     shift(bb, 0, dy, 0);
@@ -637,7 +639,8 @@ function moveEntityBody(world, e, w, h, dx, dy, dz, step, hooks, s) {
     if (sx * sx + sz * sz >= dx * dx + dz * dz) {
       dx = sx; dy = sy; dz = sz;
       if (s) copyBox(bb, flat);
-      else bb.splice(0, 6, ...flat);
+      else if (fast103.mode === "off") bb.splice(0, 6, ...flat);
+      else copyBox(bb, flat); // b103 mpperf103
     }
   }
   e.x = (bb[0] + bb[3]) / 2;
@@ -645,7 +648,8 @@ function moveEntityBody(world, e, w, h, dx, dy, dz, step, hooks, s) {
   e.z = (bb[2] + bb[5]) / 2;
   if (e.bb) e.bb = s && bb === s.bb ? bb.slice() : bb;
   else if (s) keepBox(e, bb, w, h);
-  else boxes.set(e, [bb.slice(), w, h]);
+  else if (fast103.mode === "off") boxes.set(e, [bb.slice(), w, h]);
+  else keepBox(e, bb, w, h); // b103 mpperf103: copied into the kept record (private to this file: keptBox hands out copies) instead of a fresh slice
   e.collidedH = odx !== dx || odz !== dz;
   e.onGround = ody !== dy && ody < 0;
   if (odx !== dx) e.vx = 0;
@@ -840,6 +844,7 @@ export function moveEntityWithHeading(world, e, w, h, forward, hooks, motion) { 
     if (e.collidedH && climbableOf(world, e)) e.vy = LADDER_CLIMB;
     // A client entity whose chunk is not loaded hovers instead (World.isRemote and the chunk's isChunkLoaded, entity-tracker.js ClientEntity).
     if (e.clientUnloaded) e.vy = e.y > 0 ? -0.1 : 0;
+    else if (fast103.mode !== "off") { const vy = (e.vy - 0.08) * 0.9800000190734863; if (fast103.mode === "verify") { let r = e.vy; r -= 0.08; r *= 0.9800000190734863; if (!Object.is(r, vy)) fail103("vy"); } e.vy = vy; e.vx *= friction; e.vz *= friction; return landed; } // b103 mpperf103: one store of the same double expression (the multiplies below folded in; each double store into an entity field is a 16-byte HeapNumber)
     else e.vy -= 0.08;
     e.vy *= 0.9800000190734863;
     e.vx *= friction;
@@ -1905,7 +1910,7 @@ export class EntityWorld {
     if (fireproof(e)) {
       e.fire = 0;
       e.burn = 0;
-      e.inLava = e.type === "magma_cube" ? false : lavaIn(this.world, e.x - t.width / 2, e.y, e.z - t.width / 2, e.x + t.width / 2, e.y + t.height, e.z + t.width / 2); // b81 mpperf81: inLava on six numbers
+      e.inLava = e.type === "magma_cube" ? false : fast103.mode !== "off" ? lavaAround103(this.world, e.x, e.y, e.z, t.width / 2, t.height) : lavaIn(this.world, e.x - t.width / 2, e.y, e.z - t.width / 2, e.x + t.width / 2, e.y + t.height, e.z + t.width / 2); // b81 mpperf81: inLava on six numbers
       if (e.inLava) e.fallDistance *= 0.5;
       return;
     }
@@ -1916,7 +1921,7 @@ export class EntityWorld {
       e.fire--;
     }
     const r = t.width / 2;
-    if ((e.inLava = lavaIn(this.world, e.x - r, e.y, e.z - r, e.x + r, e.y + t.height, e.z + r))) { // b81 mpperf81: inLava on six numbers
+    if ((e.inLava = fast103.mode !== "off" ? lavaAround103(this.world, e.x, e.y, e.z, r, t.height) : lavaIn(this.world, e.x - r, e.y, e.z - r, e.x + r, e.y + t.height, e.z + r))) { // b81 mpperf81: inLava on six numbers
       this.hazard(e, 4, "lava");
       setMobFire(e, 15); // setOnFireFromLava: setFire(15), shortened by Fire Protection
       e.fallDistance *= 0.5;

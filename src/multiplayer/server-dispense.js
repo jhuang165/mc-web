@@ -378,9 +378,11 @@ export class ServerDispense {
   // b84 mpthrown84: the live entities of the tracker lane, with their OBJECT_KINDS names (b86 lanes86: of any lane; rockets, eyes and hooks belong to this instance's own)
   thrownList(lane = this) {
     const out = [];
-    for (const a of lane.arrows.list) if (!a.dead) out.push({ e: a, kind: 'arrow' });
-    for (const b of lane.balls.balls) if (!b.dead && ['snowball', 'egg', 'enderPearl'].includes(b.kind)) out.push({ e: b, kind: b.kind });
-    for (const b of lane.potions?.projectiles.balls ?? []) if (!b.dead && (b.kind === 'potion' || b.kind === 'expBottle')) out.push({ e: b, kind: b.kind });
+    // b103 mpperf103: indexed loops over the live lists (same order, an entry pushed during the walk is still reached) and no literal array per ball; unflagged, as the b84 loops were
+    const arrows = lane.arrows.list, balls = lane.balls.balls, potions = lane.potions?.projectiles.balls;
+    for (let i = 0; i < arrows.length; i++) { const a = arrows[i]; if (!a.dead) out.push({ e: a, kind: 'arrow' }); }
+    for (let i = 0; i < balls.length; i++) { const b = balls[i]; if (!b.dead && (b.kind === 'snowball' || b.kind === 'egg' || b.kind === 'enderPearl')) out.push({ e: b, kind: b.kind }); }
+    if (potions) for (let i = 0; i < potions.length; i++) { const b = potions[i]; if (!b.dead && (b.kind === 'potion' || b.kind === 'expBottle')) out.push({ e: b, kind: b.kind }); }
     if (lane !== this) return out;
     for (const r of this.rockets.rockets) if (!r.dead) out.push({ e: r, kind: 'firework' });
     for (const e of this._eyes?.system.eyes ?? []) if (!e.dead) out.push({ e, kind: 'eyeOfEnder' });
@@ -401,7 +403,9 @@ export class ServerDispense {
   flush() {
     for (const lane of this.lanes) this.drainArrows(lane); // a skeleton's shot (made during the mobs' tick) is heard in the tick it was made
     const fx = this.fx.splice(0), taken = (this.collected ?? []).splice(0);
-    for (const b of [...(this.mobs._fireballs?.list ?? []), ...(this.mobs._skulls?.list ?? [])]) if (!b.dead) b.track ??= skullEntry(b); // b81 mpcopies81: the S0E angles of the join (a ball that never ran the tickOne hooks)
+    const fireballs = this.mobs._fireballs?.list, skulls = this.mobs._skulls?.list; // b103 mpperf103: the two lists walked in place, no spread copy (the copy was only a snapshot; skullEntry adds nothing to either list)
+    if (fireballs) for (let i = 0; i < fireballs.length; i++) { const b = fireballs[i]; if (!b.dead) b.track ??= skullEntry(b); }
+    if (skulls) for (let i = 0; i < skulls.length; i++) { const b = skulls[i]; if (!b.dead) b.track ??= skullEntry(b); } // b81 mpcopies81: the S0E angles of the join (a ball that never ran the tickOne hooks)
     this.tntTracks.update(this.primed); // b92 console92
     this.golemTracks.update(this.mobs._golemBalls?.balls ?? []); // b93 console93: a snowball entry per golem ball (64 / 10 / velocity), after the entity pass
     this.ballTracks.update([...(this.mobs._fireballs?.list ?? []), ...(this.mobs._skulls?.list ?? [])]); // b81 blast81: the balls' shared tracker entries, after the entity pass; b82 mpball82: the one entry also sends the look packets and the burning flag's S1C (fireball-copy.js), and sets `lookSent` for skullWire

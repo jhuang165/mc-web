@@ -23,6 +23,7 @@ import { mhSin, mhCos } from "./lighting.js";
 import { World, WATER } from "./world.js";
 import { BoxPool, constCellTable, lavaIn } from "./mpperf81-fast.js";
 import { fast86, fail86 } from "./mpperf86-fast.js"; // b86 mpperf86
+import { fast103, lavaAround103 } from "./mpperf103-fast.js"; // b103 mpperf103
 import { fast87, fail87, sameBxz } from "./mpperf87-fast.js"; // b87 mpperf87
 import { keptBaseSave, keptBaseRestore } from "./entity-base-nbt.js"; // b88 entnbt88
 
@@ -394,7 +395,7 @@ export class ItemEntities {
   lavaAt86(world, e) {
     const mode = fast86.mode;
     if (mode === "off" || this.box !== ItemEntities.prototype.box || typeof world.get !== "function") return inLava(world, this.box(e));
-    const v = lavaIn(world, e.x - W, e.y, e.z - W, e.x + W, e.y + H, e.z + W);
+    const v = fast103.mode !== "off" ? lavaAround103(world, e.x, e.y, e.z, W, H) : lavaIn(world, e.x - W, e.y, e.z - W, e.x + W, e.y + H, e.z + W); // b103 mpperf103: the six doubles are made inside, not boxed as arguments
     if (mode === "verify" && v !== inLava(world, this.box(e))) fail86("item lava");
     return v;
   }

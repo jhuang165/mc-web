@@ -780,7 +780,7 @@ export class DedicatedSimulation {
     return { type: 'tick', tick: this.ticks, time: this.time, ...flushed, players: this.presence(), weather: this.weather.save(), redstone: { lit: flushedLit }, ...this.itemsField(), ...this.serverItems.tickFields(), ...this.containers.actionsField() };
   }
   // `items` rides in a tick while any exist, and once more (empty) after the last one is gone.
-  itemsField() { const list = this.itemList(); for (const e of this.items.items) e.velocityChanged = false; /* b83 tracker83: EntityTrackerEntry clears it after its S12 (my.a(List) tail), once a tick */ if (!list.length && !this.itemsSent) return {}; this.itemsSent = list.length; return { items: list }; }
+  itemsField() { const list = this.itemList(); { const items = this.items.items; for (let i = 0; i < items.length; i++) items[i].velocityChanged = false; } /* b103 mpperf103: indexed */ /* b83 tracker83: EntityTrackerEntry clears it after its S12 (my.a(List) tail), once a tick */ if (!list.length && !this.itemsSent) return {}; this.itemsSent = list.length; return { items: list }; }
   presence(dimension = 0) {
     const mode = fast97.mode;
     if (mode === 'off') return this.presenceRef(dimension);
