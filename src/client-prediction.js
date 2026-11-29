@@ -234,8 +234,9 @@ export const dryBucket = (state, eye, dir) => dryBucketUse(state, eye, dir).cell
 // bucket when it was the only one in the stack; a full bucket that placed (or fizzed in the Nether) becomes an empty bucket. Returns { dCount, swap } or null.
 const EMPTY_BUCKET = 340;
 export const filledBucketOf = (block) => Object.values(ITEMS).find((i) => i?.bucket === 'filled' && i.contains === block)?.id ?? 0;
-export function heldPlan({ kind, stack, creative, placed = false, took = 0 }) {
-  if (!stack || creative || !(stack.count > 0)) return null;
+export function heldPlan({ kind, stack, creative, itemCreative = creative, placed = false, took = 0 }) {
+  // b103 abilities103: a block click (place, use, pot, flint) is restored by PlayerControllerMP for the game mode `creative`; a bucket or throw is the item's own isCreativeMode test (`itemCreative`).
+  if (!stack || (kind === 'bucket' || kind === 'throw' ? itemCreative : creative) || !(stack.count > 0)) return null;
   if (kind === 'flint') { const max = ITEMS[stack.id]?.durability || 0; return max && !stack.unbreakable && (stack.damage | 0) + 1 < max ? { dCount: 0, dDamage: 1 } : null; } // ItemStack.damageItem(1) on the client (a breaking tool is left to the server)
   if (kind === 'pot') return placed ? { dCount: -1 } : null;
   if (kind === 'place' || kind === 'use' || kind === 'throw') return kind === 'throw' || placed ? { dCount: -1 } : null;

@@ -31,6 +31,7 @@ import { LILY_PAD, WATER } from './world.js';
 import { traceBucket } from './buckets.js';
 import { lilyPadCell } from './lily-use.js';
 import { dryBucketUse, tracedBucket, heldPlan } from './client-prediction.js';
+import { isCreativeMode } from './ability-flags.js'; // b103 abilities103: every item here tests capabilities.isCreativeMode
 import { Boats, BOAT_ITEM, boatRay } from './boats.js';
 import { ITEM_GLASS_BOTTLE, ITEM_POTION, isSplashDamage } from './potions.js';
 import { isThrowable } from './player-throw-simulation.js';
@@ -45,7 +46,7 @@ import { dragonListed } from './dragon-part-query.js';
 
 // { cells: [{ x, y, z, block, meta }], plan: heldPlan-style change or null }. `state`: { world, survival, held, eye, dir, yaw, playerBox, blocked(box) }.
 export function clientUseItem(state) {
-  const { world, survival, held, eye, dir } = state, id = held?.id ?? 0, creative = !!survival?.creative, none = { cells: [], plan: null };
+  const { world, survival, held, eye, dir } = state, id = held?.id ?? 0, creative = isCreativeMode(!!survival?.creative), none = { cells: [], plan: null };
   if (!id || !(held.count > 0) || !eye || !dir) return none;
   if (id === LILY_PAD) {
     const cell = lilyPadCell(world, eye, dir);

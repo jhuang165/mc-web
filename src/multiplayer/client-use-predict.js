@@ -4,6 +4,7 @@
 // The server then sends the food, effects and the burp (random.burp reaches the eater: `except: null`), so a predicted use never applies them.
 import { ITEMS } from '../survival.js';
 import { BOW, canDraw } from '../bow.js';
+import { disablesDamage } from '../ability-flags.js'; // b103 abilities103: EntityPlayer.canEat reads capabilities.disableDamage
 import { MILK_BUCKET, DRINK_TICKS } from '../buckets.js';
 import { ITEM_POTION, isSplashDamage } from '../potions.js';
 
@@ -15,7 +16,7 @@ export function predictUse(held, survival) {
   if (id === BOW) return canDraw(survival) ? { id, ticks: 0, bow: true } : null;
   if (id === MILK_BUCKET) return { id, ticks: DRINK_TICKS, drink: true };
   if (id === ITEM_POTION) return isSplashDamage(held.damage | 0) ? null : { id, ticks: DRINK_TICKS, drink: true };
-  if (item?.food && !survival.creative && (survival.food < 20 || item.alwaysEdible) && survival.usable(id)) return { id, ticks: 32 };
+  if (item?.food && !disablesDamage(survival.creative) && (survival.food < 20 || item.alwaysEdible) && survival.usable(id)) return { id, ticks: 32 };
   return null;
 }
 
