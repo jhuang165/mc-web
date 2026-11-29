@@ -8,9 +8,9 @@ import { Effects } from "./status-effects.js";
 const C = PLAY_FRAME.clientbound;
 const ids = (r) => r.map(([i]) => i);
 
-test("a same-dimension respawn counts S39, S07, S08, S05, S1F, S03, S30, S2F, S1F", () => {
+test("a same-dimension respawn counts S39, S07, S08, S05, S1F, S03, S30, S2F (the second S1F is the first update's, console103)", () => {
   const respawn = { rain: false }; Object.defineProperty(respawn, "slots", { value: new Array(45).fill(null), enumerable: false });
-  assert.deepEqual(ids(writePackets({ type: "abilities", respawn }, {})), [57, 7, 8, 5, 31, 3, 48, 47, 31]);
+  assert.deepEqual(ids(writePackets({ type: "abilities", respawn }, {})), [57, 7, 8, 5, 31, 3, 48, 47]);
   assert.deepEqual(ids(writePackets({ type: "abilities", respawn: { ...respawn, rain: true } }, {})).slice(5, 9), [3, 43, 43, 43]);
   assert.deepEqual(ids(writePackets({ type: "abilities" }, {})), [57]);
 });

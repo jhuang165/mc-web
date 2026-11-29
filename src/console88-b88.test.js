@@ -54,7 +54,7 @@ test("the port's estimates equal the executed samples byte for byte", () => {
   assert.equal(writePacketBytes({ type: "openWindow", title: "container.chest", kind: "chest" }), sample("S2D container.chest"));
   assert.equal(writePacketBytes({ type: "chunkUnload", columns: [{ x: 0, z: 0 }] }), sample("S21 unload, one biome"));
   assert.equal(writePacketBytes({ type: "welcome" }), sample("S01 default") + 10 + 34); // b100 abilities100: + the join's S39 (10 bytes); b102 horse102: + the join's S08 (34 bytes, nh.a(DDDFF))
-  assert.equal(writePacketBytes({ type: "dimRespawn" }), sample("S07 default") + 34); // b102 horse102: + oi.a(mw, int) setPlayerLocation S08
+  assert.equal(writePacketBytes({ type: "dimRespawn" }), sample("S07 default") + 34 + 17 + 4 + 6 + 2); // b102 horse102: + oi.a(mw, int) setPlayerLocation S08; b103 console103: + S03 (17), an empty S30 (4), the cursor S2F (6), S09 (2) of oi.b / oi.f
   assert.equal(writePacketBytes({ type: "fishHooks", hooks: [{}] }), sample("S0E data 1"), "a hook's data int is its angler, so the velocity shorts follow");
   assert.equal(writePacketBytes({ type: "mobs", packets: [{ type: "spawn" }] }), sample("S0F empty watcher"));
   const stone = { id: 1, count: 64 };
