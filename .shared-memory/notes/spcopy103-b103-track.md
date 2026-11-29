@@ -23,7 +23,7 @@ So the number of integrated-server ticks = the `u()` calls that start after the 
 
 ## Verification
 - `node --test --test-concurrency=2 src/spcopy103-b103.test.js`: 3 pass. With `redstone.js` and `redstone-runtime.js` reverted tests 2 and 3 fail (1 pass).
-- Related (46 files naming redstone, redstone-runtime or redstone-live): see the lead reply for counts.
+- Related: `node --test --test-concurrency=2` over the 46 test files naming redstone, redstone-runtime or redstone-live (list built with grep, echoed, non-empty): 695 tests, 695 pass, 0 fail. No old test edited.
 - Probe: `javac`/`java` over `tools/research/tripwire-probe/{probe,classes}` plus the libs of `tools/verify-tripwire.mjs`; output saved as `public/research/plates-corpse-reference.json`. No build (no new imports), no full `npm test`, no browser.
 
 ## Found wrong in the batch 102 list
