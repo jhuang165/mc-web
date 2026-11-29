@@ -15,7 +15,7 @@ function tameSaddled(side, type = 0) {
   const e = spawn(side, "horse"); e.horse.tame = true; e.horse.saddled = true; e.horse.type = type; e.horse.speed = 0.3; e.horse.jump = 0.7; e.health = 30; e.growingAge = 0; e.onGround = true;
   return e;
 }
-const mountIt = (side, e) => { side.p.survival.inventory.main[0] = null; serverClick(side, e); };
+const mountIt = (side, e) => { side.p.survival.inventory.main[0] = null; serverClick(side, e); side.p.s08 = null; /* b103 horse103: the client's C06 for mountEntity's S08 */ };
 
 test("an empty hand on a tame saddled horse seats the player; sneaking lets go", () => {
   const side = makeSide(), e = tameSaddled(side);

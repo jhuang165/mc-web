@@ -19,7 +19,7 @@ test("a sneaking cart rider gets the S08 / S1B / S08 message at the spot it stan
   const { s, p } = makeSide();
   const cart = s.vehicles.spawnVehicle("minecart", p.position.x, p.position.y, p.position.z);
   s.tick(); s.vehicles.queue("a", { v: `c${cart.id}`, hit: false }); s.tick();
-  assert.ok(p.mount, "mounted");
+  assert.ok(p.mount, "mounted"); p.s08 = null; // b103 horse103: C06 for mountEntity's S08
   p.dimOut = null;
   s.input("a", input({ sneak: true }));
   const real = s.vehicles.dismount.bind(s.vehicles); let at = null;
@@ -36,7 +36,7 @@ test("a sneaking pig rider gets it too (the mob tick's riderSneakOff, then after
   const e = s.mobs.mobs.create("pig", 66.5, 10, 64.5); e.saddled = true; s.mobs.mobs.entities.push(e);
   p.survival.inventory.main[0] = { id: SADDLE, count: 1, damage: 0 }; p.survival.inventory.current = 0;
   s.queueAnimUse("a", Number(String(e.id).replace(/^mob-/, "")), false); s.tick();
-  assert.ok(p.mount?.mob === e, "mounted");
+  assert.ok(p.mount?.mob === e, "mounted"); p.s08 = null; // b103 horse103
   for (let i = 0; i < 3; i++) s.tick();
   p.dimOut = null;
   s.input("a", input({ sneak: true })); s.tick();

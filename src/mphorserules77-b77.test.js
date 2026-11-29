@@ -10,7 +10,7 @@ import { setEntityRandom } from "./entities.js";
 const tick = (s, n = 1) => { for (let i = 0; i < n; i++) s.tick(); };
 function ridden(side) {
   const e = spawn(side, "horse"); Object.assign(e.horse, { tame: true, saddled: true, type: 0, speed: 0.3, jump: 0.7 }); e.health = 30; e.growingAge = 0; e.onGround = true;
-  side.p.survival.inventory.main[0] = null; serverClick(side, e); tick(side.s, 2);
+  side.p.survival.inventory.main[0] = null; serverClick(side, e); side.p.s08 = null; /* b103 horse103: C06 for mountEntity's S08 */ tick(side.s, 2);
   assert.ok(side.p.mount?.mob === e);
   side.p.survival.protection = 0; // no spawn protection
   return e;

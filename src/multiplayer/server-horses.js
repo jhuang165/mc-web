@@ -20,6 +20,7 @@
 import { HorseContainer, canInteract, horseChestTitle } from '../horse-gear.js';
 import { horseSeatsFor } from '../horse-live.js';
 import { serverRiderFall } from './server-rider-fall.js';
+import { sendPosLook } from './server-pos-look.js'; // b103 horse103
 
 const f = Math.fround;
 
@@ -39,6 +40,7 @@ export class ServerHorses {
     if (!seats.mount(e, rider)) return false;
     p.mount = { key: 'm' + String(e.id).replace(/^mob-/, ''), mob: e, rider };
     rider.fallHit ??= serverRiderFall(this.host, p).hit; // b77: EntityHorse.fall damages the rider by the horse's own amount (horse-live.js horseLand)
+    sendPosLook(this.host, p); // b103 horse103: mountEntity's S08
     this.vehicles.seat(p);
     return true;
   }

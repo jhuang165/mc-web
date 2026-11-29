@@ -9,6 +9,7 @@
 // (entities.js fall: EntityPig); `flyPig` is awarded when a pig with a rider lands from more than 5 blocks (achievements-live.js pigFall, main.js onLand).
 import { pigFall } from '../achievements-live.js';
 import { CARROT_ON_A_STICK } from '../pig-saddle.js';
+import { sendPosLook } from './server-pos-look.js'; // b103 horse103
 
 export class ServerRiding {
   // `host`: the DedicatedSimulation. `vehicles`: ServerVehicles (riderOf, seat).
@@ -31,7 +32,7 @@ export class ServerRiding {
     const rider = sv.riderOf(p), seats = this.mobs.horseSeats;
     seats.player = rider;
     if (!this.mobs.pigMount(e, seats)) return false;
-    if (!p.mount) { p.mount = { key: 'm' + String(e.id).replace(/^mob-/, ''), mob: e, rider }; sv.seat(p); }
+    if (!p.mount) { p.mount = { key: 'm' + String(e.id).replace(/^mob-/, ''), mob: e, rider }; sendPosLook(this.host, p); /* b103 horse103: mountEntity's S08 */ sv.seat(p); }
     return true;
   }
   // The pig is not yet dead (b80: Entity.updateRidden lets go once the mount isDead, so a corpse keeps its rider until its deathTime 20) and still holds this rider.
