@@ -125,7 +125,9 @@ export function gearNbtFields(tag, shiftX = 0, shiftZ = 0) {
 // (mob-equipment.js); a tag with none of the three keys leaves the type's default gear. `convertItem` validates and tallies each stack.
 export const MOB_GEAR_NBT_KEYS = ['Equipment', 'DropChances', 'CanPickUpLoot'];
 export function mobGearNbtFields(tag, type, convertItem = () => null, other = false) {
-  if (!MOB_GEAR_NBT_KEYS.some((k) => tag.has(k))) return {};
+  // b103 entnbt103 (executed, entnbt102-reference.json `{}` rows): a compound read through readFromNBT never runs onSpawnWithEgg, so a skeleton or pigman with no Equipment tag holds nothing
+  // (the default bow / sword is that method's); only a record with none of the three keys that is not one of these NBT readers' mobs keeps the type's default gear.
+  if (!MOB_GEAR_NBT_KEYS.some((k) => tag.has(k))) return !other && GEAR_TYPES.has(type) ? emptyGear() : {};
   if (!other && !GEAR_TYPES.has(type)) { // b77 spdispense77: any other EntityLiving (not the witch's own potion slot) keeps CanPickUpLoot and worn stacks; an all-default tag stays field-free
     const g = mobGearNbtFields(tag, 'zombie_other', convertItem, true);
     if (type === 'witch' && g.equipment) g.equipment[0] = null; // b92 entnbt92: slot 0 is the witch's `held` potion (witch-potion code); slots 1-4, DropChances and CanPickUpLoot stay as EntityLiving holds them

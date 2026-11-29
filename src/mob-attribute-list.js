@@ -78,6 +78,11 @@ export function nbtTagText(t) {
     default: return "";
   }
 }
+// b103 entnbt103 (executed, entnbt102-reference.json Zombie ConversionTime rows): startConversion adds Strength through addPotionEffect, whose attribute modifier ("potion.damageBoost <amp>",
+// amount 1.3 x (amp + 1), operation 2, the fixed Strength UUID) native writes into the attackDamage list for as long as the cure runs. The port derives it from the effect (its attack damage
+// already counts Strength once), so a loaded copy is not stored again (it would count twice) and an ActiveEffects-only Strength, which native never gives a modifier, writes none.
+export const STRENGTH_MODIFIER_UUID = "648d7064-6a60-4f59-8abe-c2c23a6dd7a9";
+const strengthEffect = (e) => (Number.isInteger(e.conversionTime) && e.conversionTime > -1 ? (e.effects ?? []).find((x) => x.id === 5 && x.amplifier >= 0) : undefined);
 const modifierName = (m) => { const t = m.get("Name"); return !t ? "" : t.type === NBT.STRING ? t.value : nbtTagText(t); };
 const OWN_MAX_HEALTH_IDS = new Set(["Wolf", "Slime", "LavaSlime", "EntityHorse"]);
 const isZombieLike = (id) => id === "Zombie" || id === "PigZombie";
@@ -101,6 +106,8 @@ function modifiersFor(e, javaId, name, base) {
   const stored = cleanModifiers(e.modifiers)?.filter((m) => m.attribute === name) ?? [];
   const out = stored.map((m) => ({ name: m.name, amount: m.amount, operation: m.operation, uuid: m.uuid }));
   if (name === N.S && isZombieLike(javaId) && (e.growingAge ?? 0) < 0 && !out.some((m) => m.uuid === BABY_BOOST.uuid)) out.push({ name: BABY_BOOST.name, amount: BABY_BOOST.amount, operation: BABY_BOOST.operation, uuid: BABY_BOOST.uuid });
+  const cure = name === N.A && javaId === "Zombie" ? strengthEffect(e) : undefined;
+  if (cure) out.push({ name: `potion.damageBoost ${cure.amplifier}`, amount: 1.3 * (cure.amplifier + 1), operation: 2, uuid: STRENGTH_MODIFIER_UUID });
   if (!stored.length) {
     if (name === N.F && Number.isFinite(e.followRange) && base > 0 && Math.abs(e.followRange - Math.min(2048, base)) > 1e-9) /* b101 entnbt101 (executed): a saved base above the 2048 maximum is only clamped, it is no spawn bonus */ out.push({ name: SPAWN_BONUS, amount: e.followRange / base - 1, operation: 1, uuid: deriveUuid(`followRange|${e.uuid ?? e.id ?? ""}`) });
     // The final value less the base (an imported base override already counts once).
@@ -158,6 +165,7 @@ export function livingAttributeFields(compound, record, javaId) {
       // The child flag stands for the baby boost of a baby zombie or pigman; an adult keeps a saved one (EntityZombie.readEntityFromNBT calls setChild
       // only for IsBaby true, so the modifier stays: probed `babyBoost`, movementSpeed 0.345 on an adult zombie).
       if (uuid === BABY_BOOST.uuid && name === BABY_BOOST.attribute && amount === BABY_BOOST.amount && operation === BABY_BOOST.operation && isZombieLike(javaId) && (record.growingAge ?? 0) < 0) continue;
+      if (uuid === STRENGTH_MODIFIER_UUID && name === N.A && javaId === "Zombie" && strengthEffect(record)) continue; // the cure's Strength modifier is derived from the effect (above)
       const at = modifiers.findIndex((x) => x.attribute === name && x.uuid === uuid);
       if (at >= 0) modifiers.splice(at, 1); // b97 entnbt97 (executed): a second modifier with the same UUID on one attribute replaces the first
       modifiers.push({ attribute: name, name: modifierName(m), amount, operation, uuid });
