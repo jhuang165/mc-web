@@ -105,7 +105,7 @@ test('C02 on a saddled pig seats the player, even holding a saddle; sneaking let
   const s = pigFixture(), p = join(s, 'a', 1), e = pig(s);
   give(p, SADDLE, 1);
   s.queueAnimUse('a', wireId(e), false); s.tick();
-  assert.ok(p.mount?.mob === e && e.rider, 'mounted');
+  assert.ok(p.mount?.mob === e && e.rider, 'mounted'); p.s08 = null; // b103 horse103: C06 for mountEntity's S08
   assert.equal(p.survival.inventory.main[0].count, 1, 'the saddle was not used up');
   tick(s, 3);
   assert.ok(Math.hypot(p.position.x - e.x, p.position.z - e.z) < 0.5, 'the player sits on the pig');

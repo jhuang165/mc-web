@@ -37,7 +37,7 @@ import { CartTracker, setVehicleInfo, joinWatcher, stringChange } from './server
 import { ServerHanging } from './server-hanging.js'; // b68 mppaintings: paintings, item frames and knots of this dimension
 import { boatPlaceEntities, mobBallLists, playerListed, crystalBox } from '../boat-place-entities.js'; // b87 boatcheck87 (b88 boatray88: playerListed)
 import { serverPosY, SLEEP_BOX } from '../sleeper-eye.js';
-import { expectPosLook } from './server-pos-look.js'; // b102 horse102
+import { expectPosLook, sendPosLook } from './server-pos-look.js'; // b102 horse102
 
 const f = Math.fround;
 export const PLACEABLE_CARTS = new Set([0, 1, 2, 3, 5, 6]); // plain, chest, furnace, TNT and hopper carts (b62: chest and hopper carts open server windows, openCart)
@@ -244,6 +244,7 @@ export class ServerVehicles {
     const rider = this.riderOf(p);
     if (!system.mount(v, rider, { sneaking: !!p.input?.sneak })) return false;
     p.mount = { key, boat: !!v.boat, rider };
+    sendPosLook(this.host, p); // b103 horse103: mw.a(sa) mountEntity(vehicle) sends S1B then setPlayerLocation (S08) at the player's own pre-seat pose (bytecode-read)
     this.seat(p);
     return true;
   }
