@@ -44,6 +44,7 @@ export class ServerSurvival {
     if (!p.vitals) this.attach(p);
     const s = p.survival;
     s.difficulty = this.sim.difficulty ?? NORMAL;
+    s.deferCounters = true; // b103 mobrec103: the hurt-window countdown is EntityPlayerMP.onUpdate in the world walk (server-mobs.js tick -> EntityWorld.tickMobs), not this movement-packet part (survival.js tick)
     if (!p.dead) {
       const env = tickPlayerEnvironment({ world: p.world, weather: this.sim.weather, position: p.position, survival: s, motion: p.motion, flying: p.flying, sleeping: !!p.sleeping }, moved, { tickWeather() {} });
       // b95 horse95 (Executed: Horse95Probe, horse95-reference.json): EntityLivingBase.onEntityUpdate (sv.C 278-310) ends the water branch with `!isRemote && isRiding() && ridingEntity instanceof
