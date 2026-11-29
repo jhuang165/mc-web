@@ -151,6 +151,7 @@ test("/summon Painting, ItemFrame and LeashKnot work on the server and reach the
   const knot = f.sim.mobs.mobs.knotList[0], id = Number(msg.hset.find((r) => r.t === 77).k.slice(1));
   assert.equal(f.sim.vehicles.act(f.p, { v: "k" + id, hit: true }), true); // any hit kills a knot
   assert.equal(knot.dead, true);
+  assert.equal(f.send()?.hdel, undefined); // b103: the S13 goes through destroyedItemsNetCache, flushed by the next onUpdate
   assert.deepEqual(f.send().hdel, ["k" + id]);
 });
 

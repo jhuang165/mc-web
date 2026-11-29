@@ -46,7 +46,7 @@ export class ServerHanging {
     this.views = new Map(); // player id -> { known: Map(key -> JSON) }
   }
   get entities() { return this.h.entities; }
-  addPlayer(p) { this.views.set(p.id, { known: new Map(), seen: new Set(), ref: null }); }
+  addPlayer(p) { this.views.set(p.id, { known: new Map(), seen: new Set(), ref: null, late: [] }); }
   removePlayer(p) { this.views.delete(p.id); }
   save() { return this.h.toJSON(); }
   owns(e) { return this.h.entities.includes(e); }
@@ -143,6 +143,17 @@ export class ServerHanging {
   }
   // The key is tested when the player re-lists, the entity is new to the tracker (not in `view.seen`), or the player already tracks it (its record may change).
   testable(view, relist, key) { return relist || !view.seen.has(key) || view.known.has(key); }
+  // b103 mpobjects103: tryStartWachingThis starts a tracker entry only when PlayerManager.isPlayerWatchingChunk(player, entity.chunkCoordX, chunkCoordZ) (my.b(mw) offsets 82..113,
+  // bytecode-read: `o.contains` false, then `d(mw)` (mq.a(mw, ah, aj)) or `sa.n` (forceSpawn)). Nothing but a player's riding entity at login sets forceSpawn (the only putfield sa.n in the jar is
+  // oi.a(mw, nbt), "Riding"), so a hanging entity starts only in a column the player was sent. A key already tracked stays tracked (the `o.contains` branch returns), as before.
+  sent(id, t) { const cv = this.host.chunkViews; return !cv || cv.sees(id, Math.floor(t.x / 16), Math.floor(t.z / 16)); }
+  // b103 mpobjects103: every S13 of an entity (EntityTrackerEntry.a() on death, a(mw) on leaving) goes through EntityPlayerMP.d(sa) into destroyedItemsNetCache, flushed by the player's next
+  // onUpdate (mw.d, bytecode-read; the port's default player-first order as the mobs and items: one tick later than the rest). `hdel` keys wait one track() in `view.late`; a key tracked
+  // again meanwhile is not deleted.
+  settle(view, hdel, gone) {
+    const due = view.late ?? []; view.late = gone;
+    for (const key of due) if (!view.known.has(key)) hdel.push(key);
+  }
   // One `hset` / `hdel` delta for each player (their own packet fields to merge into `p.vehPackets`). Called after the tick; a dead entity has left `entities`.
   track(playerOf) {
     const live = this.h.entities.filter(e => !e.dead).map(e => ({ key: 'h' + e.id, x: e.x, z: e.z, record: () => hangingRecord(e) }));
@@ -157,16 +168,19 @@ export class ServerHanging {
     if (fast88.mode !== 'off') { this.views.forEach((view, id) => this.trackOne88(view, id, playerOf, live, range, out)); return out; } // b88 mpperf88: no entry pair, iterator or key copy per player
     for (const [id, view] of this.views) {
       const p = playerOf(id);
-      if (!p) { view.known.clear(); view.seen.clear(); view.ref = null; continue; } // a player of another dimension: the client rebuilt its world
+      if (!p) { view.known.clear(); view.seen.clear(); view.ref = null; view.late = []; continue; } // a player of another dimension: the client rebuilt its world
       const hset = [], hdel = [], seen = new Set(), relist = this.relists(view, id, p);
       for (const t of live) {
         if (!this.testable(view, relist, t.key)) continue;
         if ((relist || !view.known.has(t.key)) && (Math.abs(t.x - p.position.x) > range || Math.abs(t.z - p.position.z) > range)) continue; // a tracked entity stays tracked until a re-list
+        if (!view.known.has(t.key) && !this.sent(id, t)) continue; // b103: not tracked yet and the column was not sent
         const record = t.record(), json = JSON.stringify(record);
         seen.add(t.key);
         if (view.known.get(t.key) !== json) { view.known.set(t.key, json); hset.push(record); }
       }
-      for (const key of [...view.known.keys()]) if (!seen.has(key)) { view.known.delete(key); hdel.push(key); }
+      const gone = [];
+      for (const key of [...view.known.keys()]) if (!seen.has(key)) { view.known.delete(key); gone.push(key); }
+      this.settle(view, hdel, gone);
       view.seen = new Set(live.map(t => t.key));
       if (hset.length || hdel.length) out.set(id, { ...(hset.length ? { hset } : {}), ...(hdel.length ? { hdel } : {}) });
     }
@@ -175,17 +189,20 @@ export class ServerHanging {
   // b88 mpperf88: one player's pass of track() with index and forEach loops. Deleting the key being visited inside Map.forEach visits the rest as the copied key list did.
   trackOne88(view, id, playerOf, live, range, out) {
     const p = playerOf(id);
-    if (!p) { view.known.clear(); view.seen.clear(); view.ref = null; return; }
+    if (!p) { view.known.clear(); view.seen.clear(); view.ref = null; view.late = []; return; }
     const hset = [], hdel = [], seen = new Set(), known = view.known, relist = this.relists(view, id, p);
     for (let k = 0; k < live.length; k++) {
       const t = live[k];
       if (!this.testable(view, relist, t.key)) continue;
       if ((relist || !known.has(t.key)) && (Math.abs(t.x - p.position.x) > range || Math.abs(t.z - p.position.z) > range)) continue;
+      if (!known.has(t.key) && !this.sent(id, t)) continue; // b103: not tracked yet and the column was not sent
       const record = t.record(), json = JSON.stringify(record);
       seen.add(t.key);
       if (known.get(t.key) !== json) { known.set(t.key, json); hset.push(record); }
     }
-    if (known.size !== seen.size) known.forEach((_, key) => { if (!seen.has(key)) { known.delete(key); hdel.push(key); } }); // every known key was seen when the sizes match
+    const gone = [];
+    if (known.size !== seen.size) known.forEach((_, key) => { if (!seen.has(key)) { known.delete(key); gone.push(key); } }); // every known key was seen when the sizes match
+    this.settle(view, hdel, gone);
     const now = new Set(); for (let k = 0; k < live.length; k++) now.add(live[k].key); view.seen = now;
     if (hset.length || hdel.length) out.set(id, { ...(hset.length ? { hset } : {}), ...(hdel.length ? { hdel } : {}) });
   }
