@@ -1,4 +1,4 @@
-import { readNbt as readHorseNbt } from './horse.js';
+import { readNbt as readHorseNbt, SADDLE_ID, HORSE_ARMOR_IDS, canCarryChest } from './horse.js';
 // Java entity NBT -> saved browser mob records, for the entities whose live behaviour this build ports from 1.7.10:
 // JAVA_MOBS have their own readers here (Villager yv, VillagerGolem wt, Zombie yq with its zombie villager state, ...);
 // JAVA_SUMMON_MOBS reuse summonedMobRecord. The record is what EntityWorld's
@@ -51,39 +51,50 @@ export function horseNbtFields(tag, convertItem = () => null) {
   const b = (k) => tagValue(tag, k, NBT.BYTE, 0) !== 0;
   const idOf = (k) => { const c = tagValue(tag, k, NBT.COMPOUND); return c ? { id: tagValue(c, 'id', NBT.SHORT, 0) } : undefined; };
   const h = readHorseNbt({ EatingHaystack: b('EatingHaystack'), ChestedHorse: b('ChestedHorse'), HasReproduced: b('HasReproduced'), Bred: b('Bred'),
-    Type: tagValue(tag, 'Type', NBT.INT, 0), Variant: tagValue(tag, 'Variant', NBT.INT, 0), Temper: tagValue(tag, 'Temper', NBT.INT, 0), Tame: b('Tame'),
+    Type: (tagValue(tag, 'Type', NBT.INT, 0) << 24) >> 24 /* b103 entnbt103 (executed): the type is stored as a datawatcher byte, 128 reads -128 and 300 reads 44 */, Variant: tagValue(tag, 'Variant', NBT.INT, 0), Temper: tagValue(tag, 'Temper', NBT.INT, 0), Tame: b('Tame'),
     OwnerUUID: String(tagValue(tag, 'OwnerUUID', NBT.STRING, '')).trim(), Saddle: b('Saddle'), SaddleItem: idOf('SaddleItem'), ArmorItem: idOf('ArmorItem') });
-  if (h.type < 0 || h.type > 4) h.type = 0;
+  // A type outside 0..4 (5, -1, 127) is kept raw by the class (executed): the port plays it as a plain horse and keeps the byte as `rawType` for the save.
+  if (h.type < 0 || h.type > 4) { h.rawType = h.type; h.type = 0; }
   const list = tagValue(tag, 'Attributes', NBT.LIST);
   for (const a of list?.elementType === NBT.COMPOUND ? list.items : []) {
     const name = tagValue(a, 'Name', NBT.STRING, ''), base = tagValue(a, 'Base', NBT.DOUBLE);
     if (base === undefined) continue;
     if (name === 'generic.maxHealth') h.maxHealth = base; else if (name === 'generic.movementSpeed') h.speed = base; else if (name === 'horse.jumpStrength') h.jump = base;
   }
-  const { age, health, inLove, eating, rearing, ...rest } = h;
-  // AnimalChest.loadChestFromNBT: Items stacks by Slot (2 to 16) for a chested horse; the saddle and armour stacks come from the flags.
-  if (rest.chested) {
-    const items = [];
+  const { age, health, inLove, rearing, ...rest } = h;
+  // EntityHorse.readEntityFromNBT (wi.a(dh), bytecode-read and executed, entnbt103-reference.json): every stack goes through loadItemStackFromNBT and the AnimalChest
+  // (InventoryBasic.setInventorySlotContents): a Count of 0 or a negative byte is kept, a count above 64 is lowered to 64, an unknown item id loads null (and so clears an
+  // earlier stack of the same slot). A negative Damage reads 0 (convertItem).
+  const loadStack = (c) => {
+    let stack = convertItem(c, { allowEmpty: true });
+    // A registered item keeps whatever Damage the save holds (ItemStack.loadItemStackFromNBT -> setItemDamage; stone with Damage 5, wool above 15, a saddle with 32767): the port
+    // has no such variant, so the stack loads as the item at damage 0 and `rawDamage` writes the saved value back on export.
+    const raw = tagValue(c, 'Damage', NBT.SHORT, 0);
+    if (!stack && raw > 0) {
+      const plain = new Map(c); plain.set('Damage', { type: NBT.SHORT, value: 0 });
+      stack = convertItem(plain, { allowEmpty: true });
+      if (stack) stack.rawDamage = raw;
+    }
+    return stack ? { ...stack, count: Math.min(tagValue(c, 'Count', NBT.BYTE, 0), 64) } : null;
+  };
+  const slots = [];
+  // The saddle slot takes a saddle item only, the armour slot a horse armour only (their ids; any Count, Damage and tag).
+  for (const [key, slot, ok] of [['SaddleItem', 0, (id) => id === SADDLE_ID], ['ArmorItem', 1, (id) => !!HORSE_ARMOR_IDS[id]]]) {
+    const c = tagValue(tag, key, NBT.COMPOUND);
+    if (c && ok(tagValue(c, 'id', NBT.SHORT, 0))) slots[slot] = loadStack(c);
+  }
+  // wi.cM: the AnimalChest has 17 slots only for a chested donkey or mule (Type 1 or 2), else 2, so Items load into [2, 17) for those two types alone (a chested type 0, 3, 4 or a raw type keeps
+  // the ChestedHorse flag and no stacks).
+  const chest = rest.chested && canCarryChest(rest.type);
+  if (chest) {
     const stacks = tagValue(tag, 'Items', NBT.LIST);
     for (const c of stacks?.elementType === NBT.COMPOUND ? stacks.items : []) {
-      // EntityHorse.readEntityFromNBT: Slot & 255 in [2, size) goes to AnimalChest.setInventorySlotContents(slot, loadItemStackFromNBT): a Count of 0 or a
-      // negative byte is kept, a count above 64 is lowered to 64, an unknown item id loads null and so clears an earlier stack of the same slot
-      // (horse-items-nbt-reference.json). A negative Damage reads 0 (convertItem).
       const slot = tagValue(c, 'Slot', NBT.BYTE, -1) & 255;
       if (slot < 2 || slot >= 17) continue;
-      let stack = convertItem(c, { allowEmpty: true });
-      // A registered item keeps whatever Damage the save holds (ItemStack.loadItemStackFromNBT -> setItemDamage; stone with Damage 5, wool above 15): the port
-      // has no such variant, so the stack loads as the item at damage 0 and `rawDamage` writes the saved value back on export.
-      const raw = tagValue(c, 'Damage', NBT.SHORT, 0);
-      if (!stack && raw > 0) {
-        const plain = new Map(c); plain.set('Damage', { type: NBT.SHORT, value: 0 });
-        stack = convertItem(plain, { allowEmpty: true });
-        if (stack) stack.rawDamage = raw;
-      }
-      items[slot] = stack ? { ...stack, count: Math.min(stack.count, 64) } : null;
+      slots[slot] = loadStack(c);
     }
-    if (items.length) rest.items = Array.from({ length: 17 }, (_, i) => items[i] ?? null);
   }
+  if (slots.some(Boolean)) rest.items = Array.from({ length: chest ? 17 : 2 }, (_, i) => slots[i] ?? null);
   return { horse: { ...rest, owner: rest.owner ? 'player' : '' }, growingAge: tagValue(tag, 'Age', NBT.INT, 0), love: tagValue(tag, 'InLove', NBT.INT, 0) };
 }
 
@@ -193,7 +204,9 @@ function javaMobFromNbtBase(entity, { shiftX = 0, shiftZ = 0, convertItem = () =
     if (offersTag) {
       record.offers = (offers?.elementType !== NBT.COMPOUND ? [] : offers.items).flatMap((r) => {
         const buy = tagValue(r, 'buy', NBT.COMPOUND), sell = tagValue(r, 'sell', NBT.COMPOUND), buyB = tagValue(r, 'buyB', NBT.COMPOUND);
-        const b = buy && convertItem(buy, { allowEmpty: true }), s = sell && convertItem(sell, { allowEmpty: true }), b2 = buyB ? convertItem(buyB, { allowEmpty: true }) : null; // b103 entnbt103 (executed): Count 0 and -1 are kept
+        // A registered item keeps whatever Damage the save holds (emerald with Damage 5): the stack loads at damage 0 here and `native` below writes the saved Damage back.
+        const conv = (c) => convertItem(c, { allowEmpty: true }) ?? (tagValue(c, 'Damage', NBT.SHORT, 0) > 0 ? convertItem(new Map([...c, ['Damage', { type: NBT.SHORT, value: 0 }]]), { allowEmpty: true }) : null);
+        const b = buy && conv(buy), s = sell && conv(sell), b2 = buyB ? conv(buyB) : null; // b103 entnbt103 (executed): Count 0 and -1 are kept
         if (!b || !s) return []; // b102 entnbt102 (executed): a buyB that loads as no stack (`buyB:{}`, an unknown id) is only absent, the trade stays (MerchantRecipe's buyB is null)
         const native = (stack, tag) => ({ ...stack, count: tagValue(tag, 'Count', NBT.BYTE, 0) /* b103 entnbt103 (executed): a trade stack keeps its Count byte raw, 100 too */, id: tagValue(tag, 'id', NBT.SHORT, 0), damage: Math.max(0, tagValue(tag, 'Damage', NBT.SHORT, 0)) });
         return [{ buy: native(b, buy), ...(b2 ? { buyB: native(b2, buyB) } : {}), sell: native(s, sell), uses: tagValue(r, 'uses', NBT.INT, 0), maxUses: tagValue(r, 'maxUses', NBT.INT, 7) }];

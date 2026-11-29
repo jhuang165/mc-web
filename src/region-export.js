@@ -143,9 +143,11 @@ function payloadIn(state,ox,oz,report,blockAt) {
   if(e.type==='ocelot'){n.Sitting=byte(e.sitting?1:0);n.CatType=int(e.catType??0);n.OwnerUUID=str(ownerText(e,!!e.owner,report.playerUuid??exportPlayerUuid({})));}
   // EntityHorse.writeEntityToNBT (horse.js writeNbt): Type, Variant, Temper, Tame, flags, Saddle/Armor items and the attribute list.
   if(e.type==='horse'&&e.horse){const h=e.horse,it=id=>comp({id:short(id),Count:byte(1),Damage:short(0)});
-   Object.assign(n,{Type:int(h.type),Variant:int(h.variant),Temper:int(h.temper),Tame:byte(h.tame?1:0),Bred:byte(h.bred?1:0),ChestedHorse:byte(h.chested?1:0),HasReproduced:byte(h.reproduced?1:0),EatingHaystack:byte(0),
+   Object.assign(n,{Type:int(h.type===0&&Number.isInteger(h.rawType)?h.rawType:h.type),Variant:int(h.variant),Temper:int(h.temper),Tame:byte(h.tame?1:0),Bred:byte(h.bred?1:0),ChestedHorse:byte(h.chested?1:0),HasReproduced:byte(h.reproduced?1:0),EatingHaystack:byte(h.eating?1:0),
     OwnerUUID:str(ownerText(e,!!h.owner,report.playerUuid??exportPlayerUuid({})))});
-   if(h.saddled)n.SaddleItem=it(329);if(h.armor)n.ArmorItem=it(416+h.armor);
+   // b103 entnbt103 (executed): the saddle and armour slots keep the stack's Count (64 stays, 100 reads 64, 0 and -1 stay), Damage and tag; a record with flags only writes a plain stack.
+   const gear=i=>{const m=Array.isArray(h.items)&&h.items[i]?stackNbt(h.items[i],undefined,report):null;return m?tag(NBT.COMPOUND,m):null;};
+   if(h.saddled)n.SaddleItem=gear(0)??it(329);if(h.armor)n.ArmorItem=gear(1)??it(416+h.armor);
    if(h.chested)n.Items=list(NBT.COMPOUND,(Array.isArray(h.items)?h.items:[]).map((st,i)=>i>=2?stackNbt(st,i,report):null).filter(Boolean));}
   // EntityVillager.writeEntityToNBT: Profession, Riches and Offers.Recipes (MerchantRecipe: buy, optional buyB, sell, uses, maxUses, in original item ids); EntityAgeable's Age is written above, InLove is EntityAnimal's.
   if(e.type==='villager'){n.Profession=int(e.profession??0);n.Riches=int(e.riches??0);delete n.InLove;
