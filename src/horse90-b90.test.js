@@ -51,7 +51,7 @@ test("dedicated server: a sneaking pig rider is still aboard while the pig updat
   const e = s.mobs.mobs.create("pig", 66.5, 10, 64.5); e.saddled = true; s.mobs.mobs.entities.push(e);
   p.survival.inventory.main[0] = { id: SADDLE, count: 1, damage: 0 }; p.survival.inventory.current = 0;
   s.queueAnimUse("a", Number(String(e.id).replace(/^mob-/, "")), false); s.tick();
-  assert.ok(p.mount?.mob === e && e.rider, "mounted");
+  assert.ok(p.mount?.mob === e && e.rider, "mounted"); p.s08 = null; // b103 horse103: C06 for mountEntity's S08
   for (let i = 0; i < 3; i++) s.tick();
   const seen = [];
   const tickMobs = s.mobs.mobs.tick;
@@ -67,7 +67,7 @@ test("dedicated server: a sneaking cart rider is still aboard while the cart tic
   const p = s.addPlayer("a", "ax", key(1)); p.position.copy({ x: 64.5, y: 10, z: 70.5 }); p.previous.copy(p.position); s.input("a", input());
   const cart = s.vehicles.spawnVehicle("minecart", 64.5, 10, 70.5);
   s.tick(); s.vehicles.queue("a", { v: `c${cart.id}`, hit: false }); s.tick();
-  assert.ok(p.mount, "mounted");
+  assert.ok(p.mount, "mounted"); p.s08 = null; // b103 horse103
   const seen = [];
   const carts = s.vehicles.carts, tickCarts = carts.tick;
   carts.tick = function (...a) { seen.push(!!p.mount && !!cart.rider); return tickCarts.apply(this, a); };

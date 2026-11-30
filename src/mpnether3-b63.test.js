@@ -31,6 +31,7 @@ test('Nether experience orbs: spawned into the Nether, ticked, collected by a Ne
   const { s, a, b, n } = fixture({ other: true });
   s.dimensions.within(a, () => s.serverItems.xp.spawn(7, { x: 62.2, y: 70.2, z: 64.5 })); // a little off: the orb homes in once it is 20 ticks old (EntityXPOrb)
   assert.ok(n.xp.orbs.length >= 1, 'the orbs are the Nether\'s');
+  for (const o of n.xp.orbs) o.vx = o.vz = 0; // b103 lead: EntityXPOrb's random spawn motion (Math.random) sometimes left it near the 8-block edge, where the pull is too weak to bring it in (a test flake, 1 in 30 on main)
   assert.equal(s.serverItems.xp.orbs.length, 0, 'none in the Overworld set');
   const total = a.experience.total;
   let sentToNether = false;

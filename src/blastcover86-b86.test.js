@@ -200,7 +200,7 @@ test("blastcover86: a burning arrow's TNT on the server takes the shooter (aob.a
   sim.dispense.igniteBlockTnt(64, 11, 63, p);
   assert.equal(sim.dispense.primed[0].placer, p);
   const src = readFileSync(new URL("./multiplayer/server-dispense.js", import.meta.url), "utf8");
-  assert.match(src, /ctx\.tntPlacer = this\.ownerOf\(a\)/);
+  assert.match(src, /ctx\.tntPlacer = a\.ownerBody \?\? this\.ownerOf\(a\)/); // b103 credit103: a dead or logged-out shooter's body or record
   assert.match(src, /igniteTnt: lane === this \? \(x, y, z, shooter\) => this\.igniteBlockTnt\(x, y, z, ctx\.tntPlacer \?\? /); // b87 blast87: a mob shooter when no player owns the arrow
 });
 
