@@ -80,7 +80,7 @@ import { takeRideMove } from "./horse-live.js";
 import { HORSE_ENTITY, horseArmorValue, horseRideThink, steeringRider, horseCanMate, horseSpawn, horseFields, horseFieldsFrom, horseChildFields, installHorse } from "./horse-live.js";
 import { hurtSoundName as horseHurtSoundName } from "./horse.js";
 import { dragonUpdate, dragonHit, installDragonMobs } from "./dragon-mobs.js";
-import { blazeUpdate, blazeThink, ghastUpdate, fireballMobTalk, installFireballMobs } from "./blaze-ghast-mobs.js";
+import { blazeUpdate, blazeThink, ghastUpdate, ghastFly, fireballMobTalk, installFireballMobs } from "./blaze-ghast-mobs.js";
 import { witherUpdate, witherPost, witherTalk, witherRanged, installWither } from "./wither-boss-mobs.js";
 import { squidBatUpdate, squidBatTalk, installSquidBat } from "./squid-bat-mobs.js";
 import { corpseEntityUpdate, corpseEffects, corpseLivingHead, corpseLivingTail, squidCorpse } from "./corpse-living.js";
@@ -2301,8 +2301,9 @@ export class EntityWorld {
       if (c.inWater === false && inWater(this.world, c, w, h)) { c.inWater = true; enterWater(null, { x: c.x, z: c.z, minY: c.y, width: w, mx: c.vx, my: c.vy, mz: c.vz }, c.rand); }
     }
     else if (m.type === "ghast") {
+      const wasGround = c.onGround, below = wasGround ? this.world.get(Math.floor(c.x), Math.floor(c.y) - 1, Math.floor(c.z)) : 0; // b104 mobrec104 (bytecode-read sr.e): the friction is chosen before the move, from the flag the last move left
       moveEntity(this.world, c, w, h, c.vx, c.vy, c.vz);
-      const friction = c.inWater ? 0.8 : c.onGround ? f(f(0.6) * f(0.91)) : f(0.91);
+      const friction = c.inWater ? 0.8 : wasGround ? f(slipperiness(below) * f(0.91)) : f(0.91);
       c.vx *= friction; c.vy *= friction; c.vz *= friction;
     } else {
       const mx = [c.vx, c.vy, c.vz];
@@ -2932,7 +2933,8 @@ export class EntityWorld {
     // that runs its AI again resumes the task phase it had.
     if (!horse || (e.horse?.saddled && steeringRider(e)) || e.rearing || e.horse?.eating) e.aiSkipped = (e.aiSkipped || 0) + 1;
     const squid = e.type === "squid";
-    if (squid) squidCorpse(this, e, t); // b83: ws.e(FF) is moveEntity(motion), then the push, ws.e's tail and the walking-direction body turn (corpse-living.js); no limb swing
+    if (e.type === "ghast") { if (Math.abs(e.vx) < 0.005) e.vx = 0; if (Math.abs(e.vy) < 0.005) e.vy = 0; if (Math.abs(e.vz) < 0.005) e.vz = 0; ghastFly(this, e, t); } // b104 mobrec104: EntityFlying's move for a ghast corpse (blaze-ghast-mobs.js)
+    else if (squid) squidCorpse(this, e, t); // b83: ws.e(FF) is moveEntity(motion), then the push, ws.e's tail and the walking-direction body turn (corpse-living.js); no limb swing
     else this.walk(e, t, 0, horse ? () => (e.horse?.saddled && steeringRider(e) ? horseRideThink(this, e) : e.rearing || e.horse?.eating ? (e.moveForward = 0) : this.ai.think(e)) : undefined);
     if (slime) this.slimeSquishFinish(e, entityRandom(e));
     if (!squid) this.push(e, t);
