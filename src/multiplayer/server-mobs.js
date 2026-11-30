@@ -481,10 +481,12 @@ export class ServerMobs {
   noteStatus(c) {
     const e = c.position;
     if (!e?.type || c.clientOnly || !this.mobs.entities.includes(e)) return;
-    if (c.sound === hurtOf(e)) this.statuses.push({ e, status: 2, seq: c.seq }); else if (c.sound === deathOf(e)) this.statuses.push({ e, status: 3, seq: c.seq });
+    if (c.sound === hurtOf(e)) this.statuses.push({ e, status: 2, seq: c.seq, pre: this.setNow(e) }); else if (c.sound === deathOf(e)) this.statuses.push({ e, status: 3, seq: c.seq, pre: this.setNow(e) });
   }
   // EntityWorld.mobStatus (World.setEntityState): 6 / 7 smoke or hearts of taming, 18 the hearts of love.
-  status(e, status) { this.statuses.push({ e, status, seq: this.mobs.nextStatusSeq?.() }); }
+  status(e, status) { this.statuses.push({ e, status, seq: this.mobs.nextStatusSeq?.(), pre: this.setNow(e) }); }
+  // b104 mpobjects104: the players in the entry's set when setEntityState ran (before this tick's tracker pass); null = the entry is made later (a new mob: native made it at the spawn)
+  setNow(e) { const en = this.tracker.entries.get(e); return en ? new Set(en.entry.set) : null; }
   // Entity.velocityChanged knockback of a mob hit this tick is sent by `track`; for a PLAYER hit by a mob the server's copy takes it before the next movePlayer
   // (EntityPlayerMP.knockBack on the server entity, the S12 the client applies is the position stream here: the server moves the player). Dead players drop it.
   knock(p) {
@@ -595,8 +597,9 @@ export class ServerMobs {
   putStatuses(v, out, lead) {
     const t = this.tracker, early = [];
     let spawned = null;
-    for (const { e, status } of this.statuses) {
+    for (const { e, status, pre } of this.statuses) {
       if (!t.entries.get(e)?.entry.set.has(v.watcher)) continue;
+      if (pre && !pre.has(v.watcher) && v.watcher.looked !== t.tick) continue; // b104: joined through this pass's re-list: setEntityState ran before it, so natively the player was not in trackingPlayers (a player tried at its own slot, `looked`, is in the set for the entities after it: kept)
       const row = { type: 'mobStatus', i: num(e), status };
       if (spawned === null) { spawned = new Set(); for (let k = lead | 0; k < out.length; k++) if (out[k].type === 'spawn') spawned.add(out[k].i); }
       if (spawned.has(row.i)) out.push(row); else early.push(row);
