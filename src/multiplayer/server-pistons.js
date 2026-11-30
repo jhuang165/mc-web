@@ -55,7 +55,7 @@ export class ServerPistons {
       entities: { mobs: () => ctx.mobs()?.mobs, extra: () => [...players(), ...pistonPushExtras(world, game)] },
     });
     // b67 pistons4: BlockPistonMoving.getCollisionBoundingBoxFromPool joins World.getCollidingBoundingBoxes of this dimension's world (moving-boxes.js).
-    setWorldMovingBoxes(world, box => this.pistons.collisionBoxes(box));
+    setWorldMovingBoxes(world, box => this.pistons.collisionBoxes(box), box => this.pistons.collisionBoxesRO(box)); // b104 mpperf104: the read-only twin for entities.js collisionBoxes
     this.seen = new WeakMap(); // player -> WeakSet of the moving blocks it was sent
     // S24: BlockPistonBase.onBlockEventReceived answered true.
     for (const id of [ORIGINAL_PISTON, ORIGINAL_STICKY]) {

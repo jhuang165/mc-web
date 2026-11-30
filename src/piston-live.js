@@ -61,6 +61,7 @@ import { ENTITY_TYPES, pushBox, moveEntity } from "./entities.js";
 import { pistonTile, RedstoneWorld } from "./redstone.js";
 import { walkLoadedTiles, sameBoxLists, verifying82, fail82 } from "./mpperf82-fast.js"; // b82 mpperf82
 import { pushPlayer, pushServerPlayer } from "./piston-push.js";
+import { fast104, fail104, EMPTY104 } from "./mpperf104-fast.js"; // b104 mpperf104
 
 const f32 = Math.fround;
 export const ORIGINAL_PISTON = 33, ORIGINAL_STICKY = 29, ORIGINAL_HEAD = 34, ORIGINAL_MOVING = 36;
@@ -263,8 +264,8 @@ export function installPistons({ redstone, scene = null, world = null, entities 
   wrap();
 
   // BlockPistonMoving.getCollisionBoundingBoxFromPool for every moving tile of `tiles` whose box meets `box` (`all`: `tiles` is loadedTiles, other kinds skipped).
-  const movingTileBoxes = (tiles, all, box) => {
-    const out = [];
+  const movingTileBoxes = (tiles, all, box, readOnly = false) => {
+    let out = null; // b104 mpperf104: made on the first box; none in range answers the shared empty list to a read-only caller
     for (let k = 0; k < tiles.length; k++) {
       const t = tiles[k];
       if (all && t.kind !== "piston") continue;
@@ -273,9 +274,9 @@ export function installPistons({ redstone, scene = null, world = null, entities 
       // An invalidated tile is no longer returned by World.getTileEntity.
       if (t.invalid || t.x < Math.floor(box[0]) || t.x > Math.floor(box[3]) || t.y < Math.floor(box[1]) - 1 || t.y > Math.floor(box[4]) || t.z < Math.floor(box[2]) || t.z > Math.floor(box[5])) continue;
       const b = movingCollisionBox(t, boundsOf(t), tileProgress(t, 0));
-      if (b && b[3] > box[0] && b[0] < box[3] && b[4] > box[1] && b[1] < box[4] && b[5] > box[2] && b[2] < box[5]) out.push(b);
+      if (b && b[3] > box[0] && b[0] < box[3] && b[4] > box[1] && b[1] < box[4] && b[5] > box[2] && b[2] < box[5]) (out ??= []).push(b);
     }
-    return out;
+    return out ?? (readOnly && fast104.mode !== "off" ? EMPTY104 : []);
   };
   const api = {
     // Parts for the scene this frame; also handed to scene.setMovingBlocks.
@@ -302,6 +303,12 @@ export function installPistons({ redstone, scene = null, world = null, entities 
       // b82 mpperf82: the RedstoneWorld's loadedTiles walked in place (other kinds skipped) instead of the pistonTiles() filter copy; MC_MPPERF82=verify compares.
       const all = walkLoadedTiles(redstone, RedstoneWorld.prototype.pistonTiles), out = movingTileBoxes(all ? redstone.loadedTiles : redstone.pistonTiles(), all, box);
       if (all && verifying82() && !sameBoxLists(out, movingTileBoxes(redstone.pistonTiles(), false, box))) fail82("piston collisionBoxes");
+      return out;
+    },
+    // b104 mpperf104: collisionBoxes for a caller that only reads the list (entities.js collisionBoxes through moving-boxes.js movingBoxesRO): the shared empty list when nothing moves.
+    collisionBoxesRO(box) {
+      const all = walkLoadedTiles(redstone, RedstoneWorld.prototype.pistonTiles), out = movingTileBoxes(all ? redstone.loadedTiles : redstone.pistonTiles(), all, box, true);
+      if (fast104.mode === "verify" && !sameBoxLists(out, this.collisionBoxes(box))) fail104("piston collisionBoxesRO");
       return out;
     },
     // Moving tiles in a JSON-able list: world position, stored ORIGINAL block and metadata, facing, progress, extending

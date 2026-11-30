@@ -3,17 +3,19 @@
 // (sa.h(sa)). EntityBoat.J returns its box, so players and mobs stand on and bump into boats; EntityMinecart.J returns null, so
 // they walk through carts (a cart's own h(other) only matters to the cart's movement, minecarts.js). Verified by BoatProbe's
 // collide records (public/research/boat-reference.json), replayed in boats.test.js.
+import { fast104, EMPTY104 } from "./mpperf104-fast.js"; // b104 mpperf104
 const intersects = (a, b) => b[3] > a[0] && b[0] < a[3] && b[4] > a[1] && b[1] < a[4] && b[5] > a[2] && b[2] < a[5];
 
 // `boats`: the Boats list. The provider returns the boxes of the live boats the mover `e` overlaps, except the boat it rides.
-export function boatBoxProvider(boats) {
+// b104 mpperf104: `readOnly` (the server's per-world provider, read by entities.js collisionBoxes and fireworks-live.js, which copy it) answers the shared empty list when no boat is in range.
+export function boatBoxProvider(boats, readOnly = false) {
   return (box, e) => {
-    const out = [];
+    let out = null;
     for (const boat of boats?.carts ?? []) {
       if (boat.dead || !boat.bb || e === boat || boat.rider === e || e.vehicle === boat || e.ridingEntity === boat) continue;
-      if (intersects(box, boat.bb)) out.push(boat.bb);
+      if (intersects(box, boat.bb)) (out ??= []).push(boat.bb);
     }
-    return out;
+    return out ?? (readOnly && fast104.mode !== "off" ? EMPTY104 : []);
   };
 }
 
@@ -33,5 +35,5 @@ export function clientBoatBoxProvider(copies, live) {
 // b67 boatstand: the dedicated server's boats, found by the world the mover walks in (the Overworld, the Nether and the End each have their own Boats).
 // `registerBoatWorld(world, boats)` is called by ServerVehicles; `worldBoatBoxes` is installed once through entities.js setWorldEntityBoxes.
 const boatWorlds = new WeakMap();
-export const registerBoatWorld = (world, boats) => { if (world && boats) boatWorlds.set(world, boatBoxProvider(boats)); };
-export const worldBoatBoxes = (box, e, world) => boatWorlds.get(world)?.(box, e) ?? [];
+export const registerBoatWorld = (world, boats) => { if (world && boats) boatWorlds.set(world, boatBoxProvider(boats, true)); };
+export const worldBoatBoxes = (box, e, world) => boatWorlds.get(world)?.(box, e) ?? (fast104.mode !== "off" ? EMPTY104 : []); // b104 mpperf104: read-only result (both callers copy it)
