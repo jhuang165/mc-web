@@ -23,7 +23,7 @@ export const HORSE_ENTITY = {
   health: H.HORSE_BASE_HEALTH, width: f(H.HORSE_WIDTH), height: f(H.HORSE_HEIGHT), // setSize(1.4F, 1.6F): float sizes, so a foal's f(width * scale) matches the native float product movement: H.HORSE_BASE_SPEED,
   ai: { wander: 0.7, panic: 1.2, mate: 1, follow: 1 }, damage: 0, drop: 0,
 };
-const KEEP = ["items", "type", "variant", "temper", "tame", "saddled", "chested", "armor", "owner", "bred", "reproduced", "speed", "jump", "maxHealth"];
+const KEEP = ["items", "type", "variant", "temper", "tame", "saddled", "chested", "armor", "rawType", "owner", "bred", "reproduced", "speed", "jump", "maxHealth"];
 const GRASS = 1; // the project's grass block id (ai.js)
 const seedFrom = (random) => new JavaRandom(Math.floor(random() * 2 ** 31));
 
@@ -70,8 +70,8 @@ export function horseFieldsFrom(e, fresh) {
     ...fresh.horse, type,
     variant: Number.isInteger(s.variant) ? s.variant & 0xffff : fresh.horse.variant,
     temper: Math.trunc(num(s.temper, 0, 0, H.MAX_TEMPER)),
-    tame: s.tame === true, saddled: s.saddled === true, chested: s.chested === true && H.canCarryChest(type),
-    armor: H.canWearArmor(type) && [0, 1, 2, 3].includes(s.armor) ? s.armor : 0,
+    tame: s.tame === true, saddled: s.saddled === true, chested: s.chested === true, // b104 entnbt104 (executed, bytecode-read wi.a(dh) l(flag)): ChestedHorse is read for every Type; only the 17 slots (wi.cM) need Type 1 or 2
+    armor: H.canWearArmor(Number.isInteger(s.rawType) && (s.rawType < 0 || s.rawType > 4) ? s.rawType : type) && [0, 1, 2, 3].includes(s.armor) ? s.armor : 0,
     // b103 entnbt103 (executed): EatingHaystack (the watcher's eating bit, cleared by the 50 tick counter in the live update) and a raw Type byte outside 0..4 (5, -1, 127; played as type 0)
     // survive a restore, so the next save writes them as read.
     ...(s.eating === true ? { eating: true } : {}), ...(type === 0 && Number.isInteger(s.rawType) && s.rawType >= -128 && s.rawType <= 127 && (s.rawType < 0 || s.rawType > 4) ? { rawType: s.rawType } : {}),
@@ -412,7 +412,7 @@ export function installHorse(EntityWorld) {
       // The inventory screen opens (horse-gear-live.js); without a screen host the saddle or armour is equipped from the held stack.
       if (ctx.open) ctx.open(e);
       else if (id === H.SADDLE_ID && !e.horse.saddled) { e.horse.saddled = true; take(1); }
-      else if (H.HORSE_ARMOR_IDS[id] && H.canWearArmor(e.horse.type) && !e.horse.armor) { e.horse.armor = H.HORSE_ARMOR_IDS[id]; take(1); }
+      else if (H.HORSE_ARMOR_IDS[id] && H.canWearArmor(H.nativeType(e.horse)) && !e.horse.armor) { e.horse.armor = H.HORSE_ARMOR_IDS[id]; take(1); }
     } else if (out.action === "mount") {
       if (this.nameTagUse?.(e, survival)) return true; // wi.a: a name tag is tried before mounting
       if (ctx.horses?.player) ctx.horses.mount(e, ctx.horses.player);

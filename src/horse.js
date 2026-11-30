@@ -33,7 +33,10 @@ export const HORSE_DROPS = { 0: 334, 1: 334, 2: 334, 3: 367, 4: 352 }; // wi.u()
 
 export const canWearArmor = (type) => type === 0; // wi.cB
 export const canCarryChest = (type) => type === 1 || type === 2; // wi.cC
-export const isUndeadOrMule = (type) => type >= 2; // wi.cF
+export const isUndeadOrMule = (type) => type === 2 || type === 3 || type === 4; // wi.cF (cE() || bZ() == 2): a raw Type (5, -1, 127) is none of them
+// b104 entnbt104 (bytecode-read wi.cB / cC / cE / cF / cT / a(wf) / a(rx)): a raw Type byte outside 0..4 is kept as `rawType` (the record plays as type 0 for sounds, drops and the
+// base attributes, which wi.t / aT / aU / u / cv do natively through their default branch); every predicate below reads the raw byte.
+export const nativeType = (h) => (Number.isInteger(h?.rawType) ? h.rawType : h?.type);
 export const isUndead = (type) => type === 3 || type === 4; // wi.cE
 
 const nd = (r) => r.nextDouble();
@@ -122,8 +125,8 @@ export function interactHorse(h, heldId, { sneak = false } = {}) {
   const wildUndead = isUndead(h.type) && !h.tame;
   const held = heldId != null;
   if (!h.tame && held && !isUndead(h.type)) return { result: true, action: "rear", horse: { ...h, rearing: true } };
-  if (h.tame && HORSE_ARMOR_IDS[heldId] && canWearArmor(h.type)) return { result: true, action: "gui", horse: h };
-  if (h.tame && heldId === 54 && canCarryChest(h.type) && !h.chested && !(sneak && adult)) return { result: true, action: "chest", horse: { ...h, chested: true }, consume: 1 };
+  if (h.tame && HORSE_ARMOR_IDS[heldId] && canWearArmor(nativeType(h))) return { result: true, action: "gui", horse: h };
+  if (h.tame && heldId === 54 && canCarryChest(nativeType(h)) && !h.chested && !(sneak && adult)) return { result: true, action: "chest", horse: { ...h, chested: true }, consume: 1 };
   if (wildUndead || !adult) return { result: false, action: "none", horse: h };
   if (h.tame && (sneak || heldId === SADDLE_ID)) return { result: true, action: "gui", horse: h };
   return { result: true, action: "mount", horse: h };
@@ -154,8 +157,11 @@ export const heldJumpPower = (counter) => (counter < 10 ? f(counter * f(0.1)) : 
 // wi.a(rx) createChild type/variant/attribute rules over plain states.
 export function childOf(a, b, r) {
   const child = blankHorse();
-  child.type = a.type === b.type ? a.type : a.type + b.type === 1 ? 2 : 0; // other mixes stay the default type 0 (probe pairs 2x0, 0x3)
-  if (child.type === 0) {
+  // wi.a(rx): the same Type, 2 for a horse and a donkey (either way round), else the constructor's 0 (probe pairs 2x0, 0x3). b104: two parents of one raw Type give that raw Type.
+  const ta = nativeType(a), tb = nativeType(b);
+  child.type = ta === tb ? (ta >= 0 && ta <= 4 ? ta : 0) : (ta === 0 && tb === 1) || (ta === 1 && tb === 0) ? 2 : 0;
+  if (ta === tb && (ta < 0 || ta > 4)) child.rawType = ta;
+  if (child.type === 0 && child.rawType === undefined) { // wi.a(rx) rolls the foal's colour and marking only for Type 0 (a raw Type foal draws nothing here)
     const i1 = r.nextInt(9);
     const colour = i1 < 4 ? a.variant & 255 : i1 < 8 ? b.variant & 255 : r.nextInt(7);
     const j1 = r.nextInt(5);
@@ -171,12 +177,13 @@ export function childOf(a, b, r) {
 
 // wi.cT(): ready to breed.
 export const canBreed = (h, ridden = false) =>
-  !ridden && h.tame && h.age >= 0 && !isUndeadOrMule(h.type) && h.health >= (h.liveMaxHealth ?? h.maxHealth);
+  !ridden && h.tame && h.age >= 0 && !isUndeadOrMule(nativeType(h)) && h.health >= (h.liveMaxHealth ?? h.maxHealth);
 // wi.a(wf) canMateWith (love is checked by the caller).
 export function canMateWith(a, b, rideA = false, rideB = false) {
   if (a === b) return false;
   if (!canBreed(a, rideA) || !canBreed(b, rideB)) return false;
-  return a.type === b.type || a.type + b.type === 1;
+  const ta = nativeType(a), tb = nativeType(b);
+  return ta === tb || (ta === 0 && tb === 1) || (ta === 1 && tb === 0); // wi.a(wf)
 }
 
 export const fallDamage = (distance) => Math.max(0, Math.ceil(f(distance * 0.5) - 3)); // wi.b(float)

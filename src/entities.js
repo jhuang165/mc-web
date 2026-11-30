@@ -380,7 +380,7 @@ function pushServerPlayer(p, o, at = p, playerCollides = false) {
   m.z = copy.vz;
 }
 // b78: an upper bound of the half width pushMeets can read for o (type width x slime size / 2; vehicles 0.75; a type without a table entry is "big", always a candidate).
-export const pushHalf = (o) => (isVehicle(o) ? 0.75 : ENTITY_TYPES[o.type] ? (ENTITY_TYPES[o.type].width * (isSlimeLike(o) ? o.size : 1)) / 2 : Infinity);
+export const pushHalf = (o) => (isVehicle(o) ? 0.75 : ENTITY_TYPES[o.type] ? (ENTITY_TYPES[o.type].width * (isSlimeLike(o) ? mobScale(o) : 1)) / 2 : Infinity);
 export const pushable = (o) => o.type !== "bat" && o.type !== "ender_crystal" && o.type !== "ender_dragon" && (o.health > 0 || (o.death ?? 0) < 20); // EntityBat.canBePushed is false
 // Chunk.canBlockSeeTheSky without a height map (weather.js `canSeeSky` is the real one
 // that main.js hooks in): no solid block at or above (x, y, z).

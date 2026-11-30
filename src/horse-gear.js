@@ -6,7 +6,7 @@ import { Container, Slot, StackArray, copyStack } from "./inventory.js";
 import { translate } from "./lang.js";
 import { ORIGINAL_ITEMS } from "./original-items.js";
 import { originalOfLive } from "./item-names.js";
-import { HORSE_ARMOR_IDS, SADDLE_ID, canWearArmor, canCarryChest } from "./horse.js";
+import { HORSE_ARMOR_IDS, SADDLE_ID, canWearArmor, canCarryChest, nativeType } from "./horse.js";
 
 export const SADDLE_SLOT = 0, ARMOR_SLOT = 1, CHEST_FIRST = 2, BASE_SIZE = 2, CHEST_SIZE = 17;
 // EntityHorse.func_110226_cD (wi.cN) builds AnimalChest("HorseChest", n) and then renames it to getCommandSenderName (zt.a(String)
@@ -28,7 +28,8 @@ export const liveOf = (original) => ORIGINAL_ITEMS[original] ?? original;
 export const originalId = (stack) => (stack ? originalOfLive(stack.id)?.id ?? null : null);
 
 // ---- the gear list: e.horse.items holds the real stacks (saddle, armour, then 15 chest slots) ----
-export const gearSize = (h) => (h.chested ? CHEST_SIZE : BASE_SIZE);
+// wi.cM: 17 slots only for a chested donkey or mule; a chested type 0, 3, 4 or raw Type keeps the flag (and drops the chest) with the 2 base slots.
+export const gearSize = (h) => (h.chested && canCarryChest(nativeType(h)) ? CHEST_SIZE : BASE_SIZE);
 // A record saved with flags only (older worlds, /summon Saddle) gets the matching stacks the first time its screen opens.
 export function ensureItems(h) {
   const size = gearSize(h);
@@ -55,7 +56,7 @@ export function syncGear(h) {
   // EntityHorse.func_110232_cE (wi.cE, from AnimalChest.onInventoryChanged) sets the saddled flag from "slot 0 holds any stack", not the id
   // (leads3-reference.json horseNeg: a stick moved into slot 0 reads saddled); slot validity is what keeps other items out of it.
   h.saddled = !!h.items[SADDLE_SLOT];
-  h.armor = HORSE_ARMOR_IDS[originalId(h.items[ARMOR_SLOT])] ?? 0;
+  if (canWearArmor(nativeType(h))) h.armor = HORSE_ARMOR_IDS[originalId(h.items[ARMOR_SLOT])] ?? 0; // wi.cO: d(stack) only when cB()
   return h;
 }
 // wi.cN (setChested then the chest is rebuilt): the new AnimalChest keeps the first slots and adds 15 empty ones.
@@ -71,14 +72,14 @@ export function attachChest(h) {
 export function slotValid(h, slot, stack, occupied = false) {
   const id = originalId(stack);
   if (slot === SADDLE_SLOT) return id === SADDLE_ID && !occupied;
-  if (slot === ARMOR_SLOT) return !!HORSE_ARMOR_IDS[id] && canWearArmor(h.type);
+  if (slot === ARMOR_SLOT) return !!HORSE_ARMOR_IDS[id] && canWearArmor(nativeType(h));
   return slot < gearSize(h);
 }
-export const slotEnabled = (h, slot) => (slot === ARMOR_SLOT ? canWearArmor(h.type) : true);
+export const slotEnabled = (h, slot) => (slot === ARMOR_SLOT ? canWearArmor(nativeType(h)) : true);
 // aam: slots at (8, 18) saddle, (8, 36) armour, then the 3 x 5 chest slots at (80 + 18c, 18 + 18r); 27 + 9 inventory slots at y 84.
 export function layout(h) {
   const rows = [{ slot: 0, x: 8, y: 18, enabled: true }, { slot: 1, x: 8, y: 36, enabled: slotEnabled(h, 1) }];
-  if (h.chested) for (let i = 0; i < 15; i++) rows.push({ slot: 2 + i, x: 80 + (i % 5) * 18, y: 18 + Math.floor(i / 5) * 18, enabled: true });
+  if (gearSize(h) > BASE_SIZE) for (let i = 0; i < 15; i++) rows.push({ slot: 2 + i, x: 80 + (i % 5) * 18, y: 18 + Math.floor(i / 5) * 18, enabled: true });
   const first = rows.length;
   for (let row = 0; row < 3; row++) for (let col = 0; col < 9; col++) rows.push({ slot: first + col + row * 9, x: 8 + col * 18, y: 84 + row * 18, enabled: true });
   for (let col = 0; col < 9; col++) rows.push({ slot: first + 27 + col, x: 8 + col * 18, y: 142, enabled: true });
@@ -113,7 +114,7 @@ export class HorseContainer extends Container {
     this.tile = new StackArray(ensureItems(h), () => { syncGear(h); onChange?.(); });
     this.addSlot(new HorseSlot(this.tile, SADDLE_SLOT, 8, 18, h));
     this.addSlot(new ArmourSlot(this.tile, ARMOR_SLOT, 8, 36, h));
-    if (h.chested) for (let i = 0; i < 15; i++) this.addSlot(new HorseSlot(this.tile, 2 + i, 80 + (i % 5) * 18, 18 + Math.floor(i / 5) * 18, h));
+    if (gearSize(h) > BASE_SIZE) for (let i = 0; i < 15; i++) this.addSlot(new HorseSlot(this.tile, 2 + i, 80 + (i % 5) * 18, 18 + Math.floor(i / 5) * 18, h));
     this.addPlayerSlots(8, 84);
   }
   get size() { return this.tile.size; }

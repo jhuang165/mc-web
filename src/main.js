@@ -2513,7 +2513,7 @@ function openContainer(container, kind, key = null, gui = new ContainerScreen(co
       : kind === "furnace"
       ? '<i class="furnace-flame" id="furnace-flame"></i><i class="furnace-arrow" id="furnace-arrow"></i>'
       : kind === "horse"
-      ? `${container.horse.chested ? '<i class="horse-chest-bg"></i>' : ""}${horseWearsArmor(container.horse.type) ? '<i class="horse-armor-bg"></i>' : ""}`
+      ? `${container.horse.chested ? '<i class="horse-chest-bg"></i>' : ""}${horseWearsArmor(container.horse.rawType ?? container.horse.type) ? '<i class="horse-armor-bg"></i>' : ""}`
       : kind === "chest" || kind === "dispenser" || kind === "hopper"
         ? '<i class="chest-bottom" aria-hidden="true"></i>'
         : "";
