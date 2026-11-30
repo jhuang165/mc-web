@@ -20,7 +20,7 @@ import { planSave, savePlayerData, STOP_LOG, STOP_KICK, worldSaveLine } from '..
 import { readPacketBytes, writePacketBytes } from '../src/multiplayer/net-packet-ids.js'; // b88 console88: /netstat's native record sizes
 import { readPackets, writePackets, kickPacket } from '../src/multiplayer/net-packet-ids.js'; // b89 console89: one /netstat record per native packet, kicks as S40
 import { watchSweep, kindRecords, drainDestroyed, xpMark, xpSyncRecords } from '../src/multiplayer/net-packet-ids.js';
-import { startRespawnStream, stepRespawnStream, realStreamBusy, dimNet } from '../src/multiplayer/server-respawn-chunks.js'; // b103 console103: S1F on lastExperience, the dimension transfer's records and a respawn's S26 stream // b92 console92: the S1C of a changed watcher on the native schedule
+import { startRespawnStream, stepRespawnStream, realStreamBusy, dimNet, oldViewUnloads } from '../src/multiplayer/server-respawn-chunks.js'; // b103 console103: S1F on lastExperience, the dimension transfer's records and a respawn's S26 stream // b92 console92: the S1C of a changed watcher on the native schedule
 import { hooks as watchHooks, watchState } from '../src/multiplayer/net-watch-bytes.js'; // b92 console92
 import { witherState } from '../src/wither-boss-mobs.js'; // b92 console92: the head targets (watchers 17-19)
 import { chunkSourceFor } from '../src/multiplayer/net-native-bytes.js'; // b89 console89: the receiving player's world for the deflated chunk data
@@ -206,7 +206,8 @@ export async function createDedicatedServer({ port = 8089, bind = '127.0.0.1', t
     if (ws.bufferedAmount > 2 * 1024 * 1024) { ws.terminate(); return; }
     const text = JSON.stringify(message);
     if (message.type === 'dimRespawn') { ws.netObjs?.clear(); ws.netPeers?.clear(); } // b92 console92: the rebuilt world holds no tracked objects (the rows are spawned again)
-    xpMark(ws.netXp ??= { due: false }, message); // b103 console103
+    xpMark(ws.netXp ??= {}, message); // b103 console103; b104 console104: { last } = lastExperience
+    if (message.type === 'abilities' && message.respawn) for (const [packetId, bytes] of writePackets({ type: 'chunkUnload', columns: oldViewUnloads(simulation, ws.netId) }, {})) simulation.admin.netStats.write(packetId, bytes); // b104 console104: the old player's PlayerManager.removePlayer sends its S21s first
     if (message.type === 'abilities' && message.respawn) ws.netRs = startRespawnStream(simulation, simulation.players.get(ws.netId)); // b103 console103: the new player's own S26 stream
     for (const [packetId, bytes] of (ws.netRs && (message.type === 'chunkBulk' || message.type === 'chunkUnload') ? [] : writePackets(message, { ...(message.type === 'dimRespawn' ? { dim: dimNet(simulation, ws.netId, message) } : {}), self: ws.netId, tick: autosave.ticks + 1 /* the tick counter MinecraftServer.u() has raised (S03 every 20) */, chunks: chunkSourceFor(simulation, simulation.players.get(ws.netId)?.dimension | 0), ...(message.type === 'mobs' ? { watch: mobWatch(ws) } : {}), ...(message.type === 'tick' ? { peers: (ws.netPeers ??= new Set()) /* b95 console95: tracked player ids, their S13 is sent at once */ } : {}), ...(message.type === 'dispEnts' ? { objs: (ws.netObjs ??= new Map()) } : {}), ...(message.type === 'dispEnts' || message.type === 'mobs' || message.type === 'tick' || message.type === 'vehicles' ? { destroyed: (ws.netDestroyed ??= { n: 0, next: 0 }) /* b93 console93, b94 console94: every kind's S13 ids of the tick share one queue */ } : {}) }) ?? [])) simulation.admin.netStats.write(packetId, bytes); // b86 console86: /netstat (the encoder fa records each packet); b87 offline87: under its native id; b88: native bytes; b89 console89: one record per native packet the message stands for
     ws.send(text);
@@ -398,7 +399,7 @@ export async function createDedicatedServer({ port = 8089, bind = '127.0.0.1', t
         player.refusal = null; player.blocks = null; player.openSign = null; player.openBeacon = null; player.effectsOut = null; player.cracksOut = null; player.collectedOut = null; player.soundsOut = null; player.itemsOut = null; player.mobPackets = null;
         if (ws) { // b103 console103: the update's S26 bulks of a respawned player's new view square, then its S1F (lastExperience test)
           if (ws.netRs) { const cols = stepRespawnStream(ws.netRs); if (cols?.length) for (const [packetId, bytes] of writePackets({ type: 'chunkBulk', columns: cols }, { chunks: chunkSourceFor(simulation, player.dimension | 0) })) simulation.admin.netStats.write(packetId, bytes); else if (!realStreamBusy(ws.netRs, pid)) ws.netRs = null; }
-          for (const [packetId, bytes] of xpSyncRecords(ws.netXp)) simulation.admin.netStats.write(packetId, bytes);
+          for (const [packetId, bytes] of (player.dead ? [] : xpSyncRecords(ws.netXp, player.experience?.total))) simulation.admin.netStats.write(packetId, bytes);
         }
         if (ws?.netDestroyed) for (const [packetId, bytes] of drainDestroyed(ws.netDestroyed)) simulation.admin.netStats.write(packetId, bytes); // b93 console93, b94 console94: the player's onUpdate sends the S13 ids queued last tick together with the ones the port already held (every kind), counted after this slot's mob, vehicle and entity messages
       }

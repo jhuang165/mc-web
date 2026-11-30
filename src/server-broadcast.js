@@ -243,8 +243,9 @@ export class ServerSocial {
         if (removed || original === -1) op("clear", original, original === -1 ? -1 : damage);
         return removed;
       },
-      addExperience: (n) => op("addExperience", n),
-      addLevels: (n) => op("addLevels", n),
+      // b104 console104: the server's own Experience takes the change too (EntityPlayer.addExperience / addExperienceLevel on the EntityPlayerMP): saves, S1F and the death drop read p.experience
+      addExperience: (n) => { p?.experience?.add(n); return op("addExperience", n); },
+      addLevels: (n) => { p?.experience?.addLevels(n); return op("addLevels", n); },
       addEffect: (effectId, ticks, amplifier) => {
         const e = { id: effectId, duration: ticks, amplifier };
         if (effectId === 6 || effectId === 7) return op("addEffect", effectId, ticks, amplifier); // instant health / damage are applied by the client's own record

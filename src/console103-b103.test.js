@@ -8,16 +8,16 @@ import { startRespawnStream, stepRespawnStream, realStreamBusy, dimNet } from ".
 const ids = (r) => r.map(([i]) => i);
 
 test("S1F follows the lastExperience test: one per update after a gain, a level change, a respawn, a transfer or a join", () => {
-  const x = { due: false };
-  assert.deepEqual(xpSyncRecords(x), []);
+  // b104 console104: the mark is the connection's lastExperience, tested against the server's experienceTotal (the op-based mark of batch 103 also fired at the int cap)
+  const x = {};
+  assert.deepEqual(xpSyncRecords(x, 0), []);
   assert.deepEqual(ids(writePackets({ type: "playerOp", op: "addExperience", args: [3] }, {})), []); // wire only
-  xpMark(x, { type: "playerOp", op: "addExperience", args: [3] }); xpMark(x, { type: "playerOp", op: "addExperience", args: [5] });
-  assert.deepEqual(ids(xpSyncRecords(x)), [31]); // two gains in a tick: one S1F
-  assert.deepEqual(xpSyncRecords(x), []);
-  xpMark(x, { type: "playerOp", op: "addExperience", args: [0] }); assert.deepEqual(xpSyncRecords(x), []); // total unchanged
-  xpMark(x, { type: "playerOp", op: "addLevels", args: [-2] }); assert.equal(xpSyncRecords(x).length, 1); // mw.a(int): lastExperience = -1
-  for (const m of [{ type: "welcome" }, { type: "dimRespawn" }, { type: "abilities", respawn: {} }]) { xpMark(x, m); assert.equal(xpSyncRecords(x).length, 1, m.type); }
-  xpMark(x, { type: "abilities" }); xpMark(x, { type: "playerOp", op: "give", args: [] }); assert.deepEqual(xpSyncRecords(x), []);
+  xpMark(x, { type: "welcome" }); xpSyncRecords(x, 0);
+  assert.deepEqual(ids(xpSyncRecords(x, 8)), [31]); // two gains in a tick: one S1F
+  assert.deepEqual(xpSyncRecords(x, 8), []); // total unchanged
+  xpMark(x, { type: "playerOp", op: "addLevels", args: [-2] }); assert.equal(xpSyncRecords(x, 8).length, 1); // mw.a(int): lastExperience = -1
+  for (const m of [{ type: "welcome" }, { type: "dimRespawn" }, { type: "abilities", respawn: {} }]) { xpMark(x, m); assert.equal(xpSyncRecords(x, 8).length, 1, m.type); }
+  xpMark(x, { type: "abilities" }); xpMark(x, { type: "playerOp", op: "give", args: [] }); assert.deepEqual(xpSyncRecords(x, 8), []);
 });
 
 test("two C0A in one tick are two S0B", () => {
