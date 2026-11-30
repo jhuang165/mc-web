@@ -511,6 +511,7 @@ const entityIds = new EntityIds(); // Entity.nextEntityID: one counter for every
 let fire,fluids,farming,experience=new Experience(),xpOrbs=new ExperienceOrbs(undefined,undefined,entityIds),xpRenderer,playerTicks=0;
 let weather = new Weather(), trees, plants, falling, foreignTicks;
 const bedSleep = new BedSleep(); // EntityPlayer's sleeping state and bed spawn point (bed.js)
+const playerHitBox = () => { const lying = bedSleep.sleeping, w = lying ? 0.1 : PHYSICS.width / 2; return [position.x - w, position.y, position.z - w, position.x + w, position.y + (lying ? 0.2 : PHYSICS.height), position.z + w]; }; // b104 credit104 (yz.a(III) setSize(0.2, 0.2)): a lying player is a 0.2 x 0.2 projectile target
 // EntityTNTPrimed entities (explosion.js primeTnt). Explosions draw ray lengths,
 // drops, chained fuses and sound pitch from the saved weather.random World.rand.
 let primed = [], genPrimed = null;
@@ -543,7 +544,7 @@ function bindObjectTracker() {
     // vehicleTargets: their own boxes; the live boat or cart only while the client player rides it). EntityBoat, EntityMinecart, EntityHanging answer attackEntityFrom with true on a
     // client world (executed, tracker-hits-reference.json). The renderers still draw the live entities.
     out.push(...objectTracker.vehicleTargets((live) => rider.vehicle === live));
-    out.push({ ref: "player", box: [position.x - PHYSICS.width / 2, position.y, position.z - PHYSICS.width / 2, position.x + PHYSICS.width / 2, position.y + PHYSICS.height, position.z + PHYSICS.width / 2], immune: survival.creative });
+    out.push({ ref: "player", box: playerHitBox(), immune: survival.creative });
     return out;
   };
   // Batch 47: what the tracker follows besides the lists trackObjects passes: the live boats and carts, paintings and item frames, and the leash knots (a summoned knot stands on its floored tile)
@@ -799,7 +800,7 @@ function mpCopyTargets() {
     out.push({ ref: c, box: [c.x - w / 2, c.y, c.z - w / 2, c.x + w / 2, c.y + h, c.z + w / 2] });
   }
   for (const [id, e] of remotePlayers?.entries ?? []) if (e.body) out.push({ ref: e, kind: "player", box: mpPlayerBoxOf(e), answers: true });
-  out.push({ ref: "player", box: [position.x - PHYSICS.width / 2, position.y, position.z - PHYSICS.width / 2, position.x + PHYSICS.width / 2, position.y + PHYSICS.height, position.z + PHYSICS.width / 2], immune: survival.creative });
+  out.push({ ref: "player", box: playerHitBox(), immune: survival.creative });
   return out;
 }
 function mpCopyRefOf(sh) {

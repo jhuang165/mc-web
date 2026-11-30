@@ -81,7 +81,8 @@ export function installServerGolems(sm, limit) {
     for (const v of sm.views.values()) {
       const p = v.player;
       if (!p?.survival || p.dead || p.survival.health <= 0) continue;
-      out.push({ ref: p, box: [p.position.x - hw, p.position.y, p.position.z - hw, p.position.x + hw, p.position.y + Math.fround(1.8), p.position.z + hw] });
+      const w = p.sleeping ? Math.fround(0.1) : hw, h = p.sleeping ? Math.fround(0.2) : Math.fround(1.8); // b104 credit104: a lying player's 0.2 x 0.2 box (yz.a(III) setSize)
+      out.push({ ref: p, box: [p.position.x - w, p.position.y, p.position.z - w, p.position.x + w, p.position.y + h, p.position.z + w] });
     }
     return out;
   };
