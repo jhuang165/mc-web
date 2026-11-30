@@ -25,3 +25,6 @@ export function applyGameType(mode) {
   if (creative) { flags.allowFlying = true; flags.creative = true; flags.disableDamage = true; }
   else { flags.allowFlying = false; flags.creative = false; flags.disableDamage = false; flags.flying = false; }
 }
+// b104 abilities104: ContainerRepair / ContainerEnchantment and their screens (GuiRepair bey.b: "Too Expensive!", the red cost, the take check; GuiEnchantment bfq.a: the button level check) read
+// thePlayer.capabilities.isCreativeMode (yw.d, bytecode-read), i.e. the S39 flag on a multiplayer client. `mode` is the game-mode getter; the result is the containers' `creative` option.
+export const capabilityCreative = (mode) => () => isCreativeMode(!!mode());
