@@ -177,6 +177,22 @@ Batch 101 (2026-11-27, ten tracks in `../wt101-<name>` on `batch101-<track>101`,
 - Verification: one full `npm test` on the merged tree: 11071/11071. Build and bridge tests ok. No browser checks.
 - Open: "Still open from batch 101" in `public/research/remaining-gaps.md`.
 
+Batch 104 (2026-11-29, ten tracks in `../wt104-<name>` on `batch104-<track>104`, cut from e1d083b9e, merged --no-ff on `batch104-lead`; track agents ran on Sonnet; shared rules `../artifacts/b104-lead/track-rules.md`; lead note `b104-lead-track.md`; no browser checks or full test runs in tracks):
+- 0.133.0, by track (details in the `*-b104-track.md` notes and "Done in batch 104" in `public/research/remaining-gaps.md`):
+  - horse104: `Horse104Probe`; the seat follows the mount's update, not the click; a horse copies its look to the rider (`mount-look.js`).
+  - abilities104: anvil and enchanting cost text read S39 `isCreativeMode`; entity middle-click pick (`entity-pick.js`, `bao.ao` table); S39 before S07 pinned.
+  - console104: respawn S21 per old chunk; S1F only on a real experienceTotal change; `/xp` updates the server's experience.
+  - mpobjects104: no S19 to a player who started tracking the mob in the same pass.
+  - credit104: projectiles charge reputation to their own shooter; sleeping player is a 0.2 box target; single-player dragon kill credit.
+  - mpperf104: shared empty collision lists, in-place own `bb`, behind `MC_MPPERF104=on|off|verify`; hashes unchanged, heap about 3% lower.
+  - spcopy104: TNT lit before death keeps the dead body as placer after the respawn.
+  - tiles104: container Items keep raw counts above the maximum or at or below 0 (4819 executed records).
+  - entnbt104: raw horse Type predicates, chested flag kept on restore, slime signed byte size; pigman ConversionTime and Owner already native.
+  - mobrec104: per-player hurt countdown on the server; 183 landing/PvP records; ghast records and four ghast fixes.
+- Lead: no merge conflicts. Post-merge fix: `region-import.test.js` follows tiles104's raw counts.
+- Verification: one full `npm test` on the merged tree: 11268/11269; the failure fixed in the test file and rerun 8/8. Build and bridge tests ok. No browser checks.
+- Open: "Still open from batch 104" in `public/research/remaining-gaps.md`.
+
 Batch 103 (2026-11-29, ten tracks in `../wt103-<name>` on `batch103-<track>103`, cut from 4cb4ca6b9, merged --no-ff on `batch103-lead`; track agents ran on Sonnet; shared rules `../artifacts/b103-lead/track-rules.md`; lead note `b103-lead-track.md`; no browser checks or full test runs in tracks):
 - 0.132.0, by track (details in the `*-b103-track.md` notes and "Done in batch 103" in `public/research/remaining-gaps.md`):
   - horse103: mounting sends S1B then one S08 (`mw.a(sa)`); Overworld to End sends the extra S08 at (100, 50, 0) (`mw.b(int)`); the gate's 40-tick fallback kept.
