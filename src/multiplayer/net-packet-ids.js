@@ -352,7 +352,7 @@ const SERVER_BYTES = {
 const each = (id, xs, f) => list(xs).map((x) => [id, f(x)]);
 const s30 = (slots) => C[48] + slots.reduce((n, s) => n + itemSize(s), 0), cursor = (s) => [47, C[47] - 2 + itemSize(s)]; // S30, then the cursor's S2F (window -1)
 const CLIENT_PACKETS = {
-  playerOp: (m) => (m.op === 'addExperience' || m.op === 'addLevels' ? [] : [[m.op === 'setGameMode' ? 43 : 31, m.op === 'setGameMode' ? C[43] : C[31]]]), // b103 console103: the xp ops are wire only; the S1F is counted by xpSyncRecords (EntityPlayerMP.onUpdate's lastExperience test) // b101 abilities101: the game-mode op stands for S2B reason 3 (S39 goes before it as its own `abilities` message)
+  playerOp: (m) => (m.op === 'setGameMode' ? [[43, C[43]]] : []), // b104 console104: every op but the game mode is wire only (a give, clear, kill, effect, enchant or look is no S1F; the packets those commands cause are counted by their own messages); b103 console103: the xp ops are wire only; the S1F is counted by xpSyncRecords (EntityPlayerMP.onUpdate's lastExperience test) // b101 abilities101: the game-mode op stands for S2B reason 3 (S39 goes before it as its own `abilities` message)
   welcome: (m, ctx) => [[1, C[1]] /* S01 with WorldType "default" (the base row's static instance) */, [57, C[57]] /* b100 abilities100: S39 after S05, from initializeConnectionToPlayer */, [8, C[8]] /* b102 horse102: setPlayerLocation's S08 */, ...bulks(m.world?.columns, ctx)],
   // b102 console102 (bytecode-read oi.a(mw, int, boolean), oi.b(mw, mt), mw.l_): a same-dimension respawn sends S39 (setGameType), S07, S08, S05, S1F, then sendWorldInfo (S03, and S2B 1 / 7 / 8 while raining),
   // addSelfToInternalCraftingInventory (S30, the cursor's S2F), and the first update sends S1F again (lastExperience starts at -99999999) and S06 (counted by its own `health` message).
@@ -405,9 +405,16 @@ export const readPacketBytes = (m, ctx) => sum(readPackets(m, ctx));
 export const writePacketBytes = (m, ctx) => sum(writePackets(m, ctx));
 
 /**
- * b103 console103 (bytecode-read mw.i, mw.a(int), mw.b(int), mw.a(yz, boolean), constructor): EntityPlayerMP sends S1F in its update whenever experienceTotal differs from lastExperience, then stores it.
- * lastExperience is -99999999 in a new EntityPlayerMP (join, respawn), and set to -1 by addExperienceLevel, a dimension transfer and clonePlayer. `x` = { due } is the connection's mark:
- * an addExperience of a positive amount, or any of those resets, sets `due`; the player's update (after the tick's other packets) sends one S1F and clears it.
+ * b103 console103, b104 console104 (bytecode-read mw.i, mw.a(int), mw.b(int), mw.a(yz, boolean), constructor): EntityPlayerMP.onUpdateEntity sends S1F when experienceTotal differs from
+ * lastExperience, then stores it. lastExperience is -99999999 in a new EntityPlayerMP (join, respawn) and set to -1 by addExperienceLevel, a dimension transfer and clonePlayer.
+ * `x` = { last } is the connection's lastExperience (undefined before the join). xpMark applies the resets; xpSyncRecords(x, total) is the update's test against the server's own
+ * experienceTotal (`p.experience.total`), so an addExperience at the int cap (total unchanged), a give, a clear or a kill count nothing.
  */
-export const xpMark = (x, m) => { if (m?.type === 'welcome' || m?.type === 'dimRespawn' || (m?.type === 'abilities' && m.respawn)) x.due = true; else if (m?.type === 'playerOp') { if (m.op === 'addLevels' || (m.op === 'addExperience' && Number(m.args?.[0]) > 0)) x.due = true; } };
-export const xpSyncRecords = (x) => { if (!x?.due) return []; x.due = false; return [[31, C[31]]]; };
+export const xpMark = (x, m) => {
+  if (m?.type === 'welcome' || (m?.type === 'abilities' && m.respawn)) x.last = -99999999;
+  else if (m?.type === 'dimRespawn' || (m?.type === 'playerOp' && m.op === 'addLevels')) x.last = -1;
+};
+export const xpSyncRecords = (x, total) => {
+  if (!x || x.last === undefined || !Number.isFinite(total) || total === x.last) return [];
+  x.last = total; return [[31, C[31]]];
+};

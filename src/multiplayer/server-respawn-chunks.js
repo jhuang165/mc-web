@@ -1,7 +1,7 @@
 // b103 console103 (bytecode-read oi.a(mw, int, boolean), mq.a(mw)): a same-dimension respawn builds a new EntityPlayerMP, whose PlayerManager entry queues the whole view square again and sends it
 // as S26 bulks of five columns (gz.c) from its updates. The port's client keeps its world, so nothing is sent; this stream only feeds /netstat. While it runs the real stream's
 // chunkBulk / chunkUnload messages of the connection are not counted (the new player's own square stands for them).
-import { ChunkWatch } from './server-chunk-view.js';
+import { ChunkWatch, chunkOf } from './server-chunk-view.js';
 import { encodeColumn } from './protocol.js';
 
 /** Starts the counted stream for player `p` of `simulation` (null when chunk views are off). */
@@ -27,4 +27,17 @@ export const realStreamBusy = (stream, playerId) => (stream?.views.watches.get(p
 export function dimNet(simulation, playerId, message) {
   const p = simulation.players.get(playerId), s = p?.survival, inv = s?.inventory;
   return { rain: (message.dimension | 0) === 0 && simulation.weather?.isRaining?.() === true, slots: [null, null, null, null, null, ...(inv?.armor ?? []), ...(inv?.main ?? [])], effects: s?.effects?.ordered ? [...s.effects.ordered()].length : 0 };
+}
+
+/**
+ * b104 console104 (bytecode-read oi.a(mw, int, boolean) 0..33, mq.c(mw), mr.b(mw)): the old EntityPlayerMP leaves the PlayerManager first. mq.c walks the square around its managed
+ * position (mw.d / mw.e, the ChunkWatch's mx / mz) and every PlayerInstance still holding the player (sent or still queued) sends it an S21 (full, mask 0) through the connection the
+ * new player inherits. Returns those [x, z] native columns (none when chunk views are off or the player has no view yet).
+ */
+export function oldViewUnloads(simulation, playerId) {
+  const entry = simulation.chunkViews?.watches.get(playerId);
+  if (!entry || simulation.rules?.chunkView === false) return [];
+  const w = entry.watch, cx = chunkOf(w.mx), cz = chunkOf(w.mz), r = w.radius, out = [];
+  for (let i = cx - r; i <= cx + r; i++) for (let j = cz - r; j <= cz + r; j++) if (w.exists(i, j)) out.push([i, j]);
+  return out;
 }
