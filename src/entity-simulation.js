@@ -29,7 +29,7 @@ export function tickOneTnt(world, primed, entity, { smoke = null, explode = () =
   const at = tickTnt(world, entity, smoke, { rain, fizz });
   if (!at) return;
   primed.splice(primed.indexOf(entity), 1);
-  explode(at.x, at.y, at.z, TNT_POWER, { exploder: entity, attacker: entity.placer });
+  explode(at.x, at.y, at.z, TNT_POWER, { exploder: entity, attacker: entity.placer, ...(entity.placerBody ? { placerBody: entity.placerBody } : {}) });
 }
 
 /**

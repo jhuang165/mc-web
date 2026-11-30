@@ -3093,7 +3093,7 @@ function showGameOver() {
 // when the respawn finishes (the Overworld's) and, for a Nether/End death, to the live lists he leaves behind.
 let pendingDeathBody = null;
 function deathBodyHere() { return { corpseOf: "player", dead: true, position: { x: position.x, y: position.y, z: position.z }, survival: { creative: !!survival.creative, held: survival.held ? { ...survival.held } : null, health: 0, inventory: { armor: (survival.inventory?.armor ?? []).map((a) => (a ? { ...a } : a)) } } }; } // b94 credit94: armour left after the death drop (keepInventory keeps it) for Bane on the body's arrows
-function giveDeathBody(body) { for (const b of projectiles.balls) if (!b.dead && !b.dispensed) b.ownerBody ??= body; for (const b of mobs?.potions?.projectiles?.balls ?? []) if (!b.dead && b.owner === "player") b.ownerBody ??= body; for (const a of arrows.list) if (!a.dead && a.shooter === "player") a.ownerBody ??= body; }
+function giveDeathBody(body) { for (const b of projectiles.balls) if (!b.dead && !b.dispensed) b.ownerBody ??= body; for (const b of mobs?.potions?.projectiles?.balls ?? []) if (!b.dead && b.owner === "player") b.ownerBody ??= body; for (const a of arrows.list) if (!a.dead && a.shooter === "player") a.ownerBody ??= body; for (const e of primed) if (e.placer === "player") e.placerBody ??= body; }
 async function respawnPlayer() {
     if (dimensionOf(active)) { // died in the Nether/End: back to the Overworld, then the usual respawn below
       if (!multiplayer) { pendingDeathBody = deathBodyHere(); giveDeathBody(pendingDeathBody); }
@@ -3937,10 +3937,10 @@ const cartHost = {
 // EntitySnowball/EntityEgg/EntityEnderPearl.onImpact on a cart, boat, painting or item frame: attackEntityFrom(thrown by the player, 0) wobbles a vehicle (a Creative thrower breaks it)
 // and breaks a painting (a frame with an item loses the item), entity-simulation.js. False for anything else (a mob).
 function thrownAtStruck(e, ball) { if (!thrownAtVehicleOrHanging(entityTick.state, e, entityTick.hooks, ball?.dispensed ? null : { player: true, creative: ball?.ownerBody ? ball.ownerBody.survival.creative : survival.creative })) return false; /* b89 credit89: a dispensed ball has no thrower */ saved = false; return true; }
-function explodeAt(x, y, z, size, { exploder = null, attacker = null, smoking = true, flaming = false, blue = false } = {}) {
+function explodeAt(x, y, z, size, { exploder = null, attacker = null, smoking = true, flaming = false, blue = false, placerBody = null } = {}) {
   applyExplosion({ world, weather, mobs, items, xpOrbs, arrows, projectiles, falling, primed, hanging, minecarts, boats,
     rockets, eyes, hooks: fishing.active && fishing.hook ? [fishing.hook] : [], // b82 spblast82: doExplosionA pushes these too (explosion-extras.js)
-    survival, position, velocity, farming, sleeping: bedSleep.sleeping }, { x, y, z, size, exploder, attacker, smoking, flaming, blue }, { // b68 fixes68: a lying player's posY, eye and 0.2 box
+    survival, position, velocity, farming, sleeping: bedSleep.sleeping }, { x, y, z, size, exploder, attacker, smoking, flaming, blue, placerBody }, { // b68 fixes68: a lying player's posY, eye and 0.2 box
     ignite: (fx, fy, fz) => fire.ignite(fx, fy, fz), // Explosion.isFlaming (ender crystal): fire on a third of the cells above an opaque block
     brokenTool: reportBrokenTool,
     vehicleDrop: (d) => { if (d.stack) items.spawn(copyStack(d.stack), d.x, d.posY, d.z, { delay: d.delay, motion: d.motion }); },
