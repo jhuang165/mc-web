@@ -2387,6 +2387,12 @@ export class EntityWorld {
   gearViewOf(e) { return (e && this.views?.get(e)) ?? e; } // the view gearViews() made of `e` (the aimed mob is compared by identity)
   // b92 mobrec92: is `o` after the player in loadedEntityList? What spawned after the player joined (a split child: no stamp yet, or a later one) is.
   afterPlayerSlot(o) { const P = this.orderSeqs?.get(this.playerKey) ?? this.playerStamp; if (P === undefined) return false; const s = this.orderSeqs?.get(o); return s === undefined || s > P; }
+  // b104 mobrec104: a dedicated world has several EntityPlayerMP in loadedEntityList; `extraTurns` ({ stamp, run }, set per tick by ServerMobs) are the players other than the lead (whose place is
+  // `playerStamp`). Each runs once, before the first entity at or after its stamp (an unstamped entity, a fresh spawn, is after), or at the end of the pass (`e` null).
+  runExtraTurns(e) {
+    const s = e ? this.orderSeqs?.get(e) : Infinity;
+    for (const t of this.extraTurns) if (!t.done && (s === undefined || s >= t.stamp)) { t.done = true; t.run(); }
+  }
   // EntityPlayerMP.onUpdate (the S13 flush) runs at the player's place in loadedEntityList: an entity removed before that place flushes in the same pass (entity-tracker.js `beforePlayer`)
   beforePlayer(e) { const s = this.orderSeqs?.get(e); return s !== undefined && s < (this.orderSeqs.get(this.playerKey) ?? this.playerStamp ?? 0); }
   // Batch 53: the player joins loadedEntityList at a definite place. At login the world's own entities (loaded with its chunks) are in the list first and the player is appended
@@ -2579,6 +2585,7 @@ export class EntityWorld {
       if (this.spawnsPending()) this.noteMobSpawns(!!this.slot && this.beforePlayer(this.slot)); // b56tm: a mob the entity before this one spawned
       const e = this.slot = order[oi]; // b55dt: whose update this is (a spawn made now is early or late against the player's flush, `joined`)
       if (!playerTurn && !this.beforePlayer(e)) { playerTurn = true; if (survival?.countersOwed) survival.countDown(); releaseSeats(seats); stampPlayerCell(player); skipOne = this.copyDeparts(); } // the player's place in the list: his mount no longer lists him. b92 spcopy92: a portal trip's transferPlayerToDimension runs here (copyDeparts)
+      if (this.extraTurns?.length) this.runExtraTurns(e); // b104 mobrec104: the other players of a dedicated world, each at his own place
       clearStaleRider(e, seats); // the mob's own turn: its mount does not list it either
       this.beforeMob?.(e); // host hook (multiplayer/server-mobs.js): the nearest of several players is the AI's player for this mob
       seat();
@@ -2737,6 +2744,7 @@ export class EntityWorld {
     }
     endPushGrid();
     if (!playerTurn) { if (survival?.countersOwed) survival.countDown(); releaseSeats(seats); stampPlayerCell(player); this.copyDeparts(); } // the player's place is after every entity of this pass
+    if (this.extraTurns?.length) this.runExtraTurns(null); // b104 mobrec104: the other players placed after every entity of this pass
     if (farMark >= 0) this.dropFarEvents(farMark);
     // Entity.updateRidden's tail for each rider: updateRiderPosition, then the rider turns with its mount.
     seat();

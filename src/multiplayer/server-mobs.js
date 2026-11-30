@@ -224,15 +224,15 @@ export class ServerMobs {
     // b103 mobrec103: the walk's player turn (EntityWorld.tickMobs) runs the owed hurt-window countdown (Survival.deferCounters, b102) of every player of this world at once; the view
     // forwards both to the real survivals (a countdown run on the view would shadow `countersOwed` there). Natively each player counts down at his own list place.
     Object.defineProperties(survival, {
-      countersOwed: { get: () => [...self.views.values()].some((v) => v.player.survival.countersOwed), configurable: true },
-      countDown: { value: () => { for (const v of self.views.values()) if (v.player.survival.countersOwed) v.player.survival.countDown(); }, configurable: true },
+      countersOwed: { get: () => p.survival.countersOwed, configurable: true },
+      countDown: { value: () => p.survival.countDown(), configurable: true }, // b104 mobrec104: this player's own countdown; the others run at their own list places (extraTurns, tick)
     });
     // b61: one SharedMobTracker for the world (one entry and one tick counter per mob, a watcher per player); the entry keeps its packets for the wire (the client half is remote-mobs.js)
     const watcher = this.tracker.addWatcher(p.id, () => p.position);
     const views = this.host.chunkViews; if (views) { watcher.watch.gate = (cx, cz) => views.sees(p.id, cx, cz); watcher.fresh = () => views.takeFresh(p.id, 'mobs'); } // b72 mpstream72: tracking needs the column sent
     { const at = this.host.ticks; watcher.sameTick = () => this.host.ticks === at; if (views) watcher.peek = () => !!views.watches?.get(p.id)?.fresh?.has('mobs'); } // b88 track88: the arrival's tick, and columns queued for this tick (SharedMobTracker.beforePass)
     dropViewList(this.views);
-    this.views.set(p.id, { player: p, view, survival, watcher, known: new Map(), destroys: [] });
+    this.views.set(p.id, { player: p, view, survival, watcher, known: new Map(), destroys: [], stamp: mobs.orderStamp() }); // b104 mobrec104: World.spawnEntityInWorld appends the player to loadedEntityList
     // b62: the creature that hurts this player is what the player's tamed wolves hit back (Survival.damage -> onRevenge; ai.js playerHurtBy would write to whichever view is current).
     p.survival.onRevenge = record => Object.assign(view, { hurtBy: record, hurtByTime: mobs.ai.clock });
   }
@@ -419,6 +419,11 @@ export class ServerMobs {
     this.use(first);
     this.tracker.beforePass(); // b88 track88: the equipment check of each update and the copies for a watcher whose slot comes first (server-mob-entries.js)
     const lead = first.player.position;
+    // b104 mobrec104: EntityPlayerMP.onUpdate (the countdown) runs at each player's own place in loadedEntityList; the lead's is the walk's player turn, the others' are `extraTurns`.
+    if (views.size > 1) {
+      if (mobs.playerStamp === undefined) { mobs.playerJoined(); mobs.playerStamp = first.stamp; mobs.orderSeqs.set(mobs.playerKey, first.stamp); } // the lead joined first: his place precedes theirs
+      mobs.extraTurns = [...views.values()].filter((v) => v !== first).map((v) => ({ stamp: v.stamp, run: () => { if (v.player.survival.countersOwed) v.player.survival.countDown(); } }));
+    } else mobs.extraTurns = null;
     mobs.tick({ x: lead.x, y: lead.y, z: lead.z }, first.survival, first.player.survival.held?.id ?? 0);
     const statusSounds = mobs.clientSounds.splice(0); // taken first: drainMobEvents would play them as server sounds
     // The orbs of a kill (ExperienceOrbs of server-items.js), the server's own sounds (S29) and explosions; the clients' status sounds become S19 below.
