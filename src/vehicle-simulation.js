@@ -69,7 +69,7 @@ export function dispatchVehicleAction(state, action, hooks = {}) {
   if (action.place && (cart.boat || cart.type === 0)) {
     syncRider(state);
     const mounted = minecarts.mount(cart, rider, { sneaking: action.sneak });
-    if (mounted) { applySeat(state); hooks.markUnsaved?.(); }
+    if (mounted) hooks.markUnsaved?.(); // b104 horse104 (Executed: horse104-reference.json): mountEntity only links; the rider is seated by the mount's World.updateEntity pass (this tick's riding step), not at the click
     return { handled: true, branch: mounted ? (cart.boat ? 'mount-boat' : 'mount-minecart') : 'occupied-or-sneaking-minecart' };
   }
   const result = action.boat ? useBoat(state, { place: action.place, boat: cart }, hooks) : useMinecart(state, { place: action.place, cart }, hooks);

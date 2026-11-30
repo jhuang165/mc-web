@@ -4,6 +4,7 @@
 // A horse record keeps `horse` (type, variant, temper, tame, saddled, chested, armor, owner, speed, jump, maxHealth),
 // with age in `growingAge`, health in `health` and love in `love` like every animal.
 import { JavaRandom } from "./java-random.js";
+export { mountLook } from "./mount-look.js"; // b104 horse104
 import { originalOfLive } from "./item-names.js";
 import { burst } from "./fx.js";
 import { JUMP_BOOST, landingStepSound } from "./damage-fx.js";

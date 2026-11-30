@@ -32,7 +32,7 @@ export class ServerRiding {
     const rider = sv.riderOf(p), seats = this.mobs.horseSeats;
     seats.player = rider;
     if (!this.mobs.pigMount(e, seats)) return false;
-    if (!p.mount) { p.mount = { key: 'm' + String(e.id).replace(/^mob-/, ''), mob: e, rider }; sendPosLook(this.host, p); /* b103 horse103: mountEntity's S08 */ sv.seat(p); }
+    if (!p.mount) { p.mount = { key: 'm' + String(e.id).replace(/^mob-/, ''), mob: e, rider }; sendPosLook(this.host, p); /* b103 horse103: mountEntity's S08; b104: the seat follows in this tick's afterRiders (Executed: horse104-reference.json) */ }
     return true;
   }
   // The pig is not yet dead (b80: Entity.updateRidden lets go once the mount isDead, so a corpse keeps its rider until its deathTime 20) and still holds this rider.

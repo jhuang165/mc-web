@@ -19,6 +19,7 @@
 // no rider (or this player) and cc() (tame).
 import { HorseContainer, canInteract, horseChestTitle } from '../horse-gear.js';
 import { horseSeatsFor } from '../horse-live.js';
+import { mountLook } from '../mount-look.js';
 import { serverRiderFall } from './server-rider-fall.js';
 import { sendPosLook } from './server-pos-look.js'; // b103 horse103
 
@@ -40,8 +41,10 @@ export class ServerHorses {
     if (!seats.mount(e, rider)) return false;
     p.mount = { key: 'm' + String(e.id).replace(/^mob-/, ''), mob: e, rider };
     rider.fallHit ??= serverRiderFall(this.host, p).hit; // b77: EntityHorse.fall damages the rider by the horse's own amount (horse-live.js horseLand)
-    sendPosLook(this.host, p); // b103 horse103: mountEntity's S08
-    this.vehicles.seat(p);
+    // b104 horse104 (Executed: horse104-reference.json, Bytecode-read wi.i(yz)): mountTo copies the horse's yaw and pitch into the rider before mountEntity, so the S08 carries them
+    const look = mountLook(e);
+    p.yaw = look.yaw; p.pitch = look.pitch;
+    sendPosLook(this.host, p); // b103 horse103: mountEntity's S08; the seat follows in this tick's afterRiders (b104: not at the click)
     return true;
   }
   // The `ctx` EntityWorld.horseInteract gets for this click: the mount, and the window instead of the quick equip.

@@ -245,7 +245,7 @@ export class ServerVehicles {
     if (!system.mount(v, rider, { sneaking: !!p.input?.sneak })) return false;
     p.mount = { key, boat: !!v.boat, rider };
     sendPosLook(this.host, p); // b103 horse103: mw.a(sa) mountEntity(vehicle) sends S1B then setPlayerLocation (S08) at the player's own pre-seat pose (bytecode-read)
-    this.seat(p);
+    // b104 horse104 (Executed: horse104-reference.json): Entity.mountEntity does not move the rider; World.updateEntity seats it right after the mount's own update (afterRiders, this tick)
     return true;
   }
 
