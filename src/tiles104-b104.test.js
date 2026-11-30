@@ -8,6 +8,10 @@ import { Dispensing, dispenserBehaviour, ITEM, DROPPER_BLOCK } from "./dispense.
 import { itemFromOriginal } from "./region-import.js";
 import { makeStack } from "./inventory.js";
 import { Survival, ITEMS } from "./survival.js";
+import { DedicatedSimulation } from "./multiplayer/simulation.js";
+import { worldCommandsHost } from "./multiplayer/server-worldcmds.js";
+import { skullTileNbt } from "./region-export.js";
+import { populationBlockMapperReady } from "./population-world.js";
 import { inventorySignal } from "./inventory-transfer.js";
 import { BrewingContainer } from "./brewing-container.js";
 import { PlayerInventory } from "./inventory.js";
@@ -17,6 +21,7 @@ import { overStackScript } from "../tools/tiles104-scripts.mjs";
 import { replayHopperScenario } from "./hopper-replay.js";
 import { hopperScenarios } from "../tools/tiles104-hopper.mjs";
 
+await populationBlockMapperReady;
 const ref = JSON.parse(await readFile(new URL("../public/research/tiles104-reference.json", import.meta.url)));
 const X = 10, Y = 64, Z = 10;
 const FACE = [[0, -1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1], [-1, 0, 0], [1, 0, 0]];
@@ -200,4 +205,47 @@ test("a dispenser leaves at most 64 of a loaded 127 stack (setInventorySlotConte
   engine.slotRandom = new JavaRandom(555);
   dispenserBehaviour(engine, false).updateTick(w, X, Y, Z);
   assert.equal(tile.items[0].count, 64);
+});
+
+// Skull and beacon rows of tiles102-reference.json (Tiles102Probe, executed), set by /setblock, saved by the dedicated server, loaded again and written as the exporter does.
+const ref102 = JSON.parse(await readFile(new URL("../public/research/tiles102-reference.json", import.meta.url)));
+const parseNbt = (j) => {
+  const unq = (s) => s.slice(1, -1).replace(/\\(["\\])/g, "$1");
+  switch (j.t) {
+    case 10: return { type: 10, value: new Map(Object.entries(j.v).map(([k, v]) => [k, parseNbt(v)])) };
+    case 9: return { type: 9, value: { elementType: j.v.length ? (j.v[0].t ?? 10) : 0, items: j.v.map((x) => parseNbt(x).value) } };
+    case 8: return { type: 8, value: unq(j.v) };
+    case 4: return { type: 4, value: BigInt(j.v.replace("L", "")) };
+    case 5: case 6: return { type: j.t, value: parseFloat(j.v) };
+    default: return { type: j.t, value: parseInt(j.v) };
+  }
+};
+const plainNbt = (t) => {
+  if (t.type === 10) return { t: 10, v: Object.fromEntries([...t.value].sort(([a], [b]) => (a < b ? -1 : 1)).filter(([k]) => !["x", "y", "z", "id"].includes(k)).map(([k, v]) => [k, plainNbt(v)])) };
+  if (t.type === 9) return { t: 9, v: t.value.items.map((i) => plainNbt({ type: t.value.elementType, value: i })) };
+  return { t: t.type, v: String(t.value) };
+};
+test("skull and beacon tags set by /setblock survive the dedicated save and load as the native tile writes them", () => {
+  const p = { dimension: 0 }, sim = new DedicatedSimulation({}, {}), host = worldCommandsHost(sim, p, () => ({}));
+  const rows = [];
+  let i = 0;
+  for (const r of ref102.records) {
+    if (!["Skull", "Beacon"].includes(r.id) || !r.loaded) continue;
+    const tag = parseNbt(r.in).value;
+    for (const k of ["id", "x", "y", "z"]) tag.delete(k);
+    const x = 2 + (i % 30) * 2, z = 2 + Math.floor(i / 30) * 2; i++;
+    assert.equal(host.setBlock(x, 70, z, r.id === "Skull" ? 144 : 138, 1, "replace", tag), true, r.label);
+    rows.push({ r, x, z });
+  }
+  const again = new DedicatedSimulation(JSON.parse(JSON.stringify(sim.save())), {}), host2 = worldCommandsHost(again, p, () => ({}));
+  const bad = [];
+  for (const { r, x, z } of rows) {
+    const want = plainNbt(parseNbt(r.nbt));
+    let got;
+    if (r.id === "Skull") got = plainNbt({ type: 10, value: skullTileNbt(again.tileEntities.skulls.toJSON().find((t) => t.x === x && t.z === z), x, 70, z) });
+    else got = plainNbt({ type: 10, value: host2.tileAt(x, 70, z) });
+    if (JSON.stringify(got) !== JSON.stringify(want)) bad.push(`${r.label}\n  port   ${JSON.stringify(got).slice(0, 240)}\n  native ${JSON.stringify(want).slice(0, 240)}`);
+  }
+  assert.ok(rows.length >= 45);
+  assert.equal(bad.length, 0, `${bad.length} rows differ\n` + bad.slice(0, 4).join("\n"));
 });
