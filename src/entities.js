@@ -47,7 +47,7 @@ import { creeperFields, creeperSavedFields, creeperTick, creeperFall, creeperDro
 import { SIZE, HEIGHT, hash, slipperiness, collisionBoxes as cellCollisionBoxes, normalCube, WOOL, isLiquid, DYE, BLOCKS, PUMPKIN, WATER, LEAVES2 } from "./world.js";
 import { isOnLadder, ladderClamp, LADDER_CLIMB } from "./ladders.js";
 import { mobStepEvents, isEntityMob } from "./mob-steps.js";
-import { setMovingBoxes, movingBoxes } from "./moving-boxes.js";
+import { setMovingBoxes, movingBoxes, movingBoxesRO } from "./moving-boxes.js";
 import { ITEMS } from "./survival.js";
 import { weaponEnchantments, arthropodSlowness, javaLikeRandom, creatureAttribute } from "./enchantment-effects.js";
 import { insideOpaqueBlock } from "./suffocation.js";
@@ -71,6 +71,7 @@ import { pigmanFields, pigmanFieldsFrom, pigmanHurt, pigmanTick, pigStrike } fro
 import { isLegacyCreature, legacyThink } from "./legacy-creature.js";
 import { keptCopy94 } from "./mpperf94-fast.js"; // b94 mpperf94
 import { fast103, fail103, lavaAround103 } from "./mpperf103-fast.js"; // b103 mpperf103
+import { fast104, fail104, pushAll104, setBox104 } from "./mpperf104-fast.js"; // b104 mpperf104
 import { SQUID, BAT, squidCanSpawn, batCanSpawn, legacyBodyTurn, squidWet, squidLivingUpdate } from "./squid-bat.js";
 import { ENDER_CRYSTAL_TYPE, crystalUpdate, crystalAttack } from "./ender-crystal-mobs.js";
 import { installMooshroomGolem } from "./mooshroom-golem-live.js";
@@ -435,8 +436,14 @@ export { setMovingBoxes };
 function collisionBoxes(world, b, e, s = null) {
   const out = entityBoxes && e ? entityBoxes(b, e) : s ? s.freshList() : [];
   if (s && out !== s.list) s.pool.reset();
-  if (worldEntityBoxes && e) out.push(...worldEntityBoxes(b, e, world));
-  out.push(...movingBoxes(b, world));
+  if (fast104.mode === "off") {
+    if (worldEntityBoxes && e) out.push(...worldEntityBoxes(b, e, world));
+    out.push(...movingBoxes(b, world));
+  } else {
+    // b104 mpperf104: the same boxes in the same order; the providers answer a shared empty list when empty, and no spread
+    if (worldEntityBoxes && e) pushAll104(out, worldEntityBoxes(b, e, world));
+    pushAll104(out, movingBoxesRO(b, world));
+  }
   if (s) blockBoxes81(world, b, out, cellCollisionBoxes, s.pool); // b81 mpperf81: constant cells from a per-id table, pooled boxes
   else blockBoxes(world, b, out, cellCollisionBoxes); // b79 mpperf79: the cell scan, air cells skipped (Block.addCollisionBoxesToList: fence arms etc. stay separate boxes)
   return out;
@@ -646,7 +653,15 @@ function moveEntityBody(world, e, w, h, dx, dy, dz, step, hooks, s) {
   e.x = (bb[0] + bb[3]) / 2;
   e.y = bb[1];
   e.z = (bb[2] + bb[5]) / 2;
-  if (e.bb) e.bb = s && bb === s.bb ? bb.slice() : bb;
+  if (e.bb) {
+    if (fast104.mode === "off") e.bb = s && bb === s.bb ? bb.slice() : bb;
+    else {
+      // b104 mpperf104: an entity's own box is moved in place (Entity.boundingBox is mutated in place natively too). Every holder of the array identity reads it within the call that built it (see the track note), none across a move.
+      const own = e.bb;
+      setBox104(own, bb);
+      if (fast104.mode === "verify") for (let k = 0; k < 6; k++) if (!Object.is(own[k], bb[k])) fail104("own box");
+    }
+  }
   else if (s) keepBox(e, bb, w, h);
   else if (fast103.mode === "off") boxes.set(e, [bb.slice(), w, h]);
   else keepBox(e, bb, w, h); // b103 mpperf103: copied into the kept record (private to this file: keptBox hands out copies) instead of a fresh slice
