@@ -37,7 +37,9 @@ export const slimeSizeToNbt = (size) => size - 1;
 // datawatcher holds (byte) s, so the next save writes (byte) s - 1 (Size 127 saves -129, 255 saves -1, 256 saves 0). The port plays any such slime at size 127 at most
 // (`size`) and keeps the raw int as `rawSize` for its health and its save; no rawSize means the size is the ordinary 1 to 127.
 export const slimeRawSize = (v) => (Math.max(0, Number.isFinite(v) ? Math.trunc(v) : 0) + 1) | 0;
-export const slimeRawFields = (v) => { const s = slimeRawSize(v); return s >= 1 && s <= 127 ? { size: s } : { size: Math.max(1, Math.min(127, s)), rawSize: s }; };
+// b104 entnbt104 (bytecode-read ym.a(int), bX, bT, B, bU, u): `size` is the datawatcher byte (byte) s, signed, so it plays as getSlimeSize does (a negative or 0 size never hurts, never splits,
+// drops nothing); the collision box was set once from the int s (0.6F * s, `mobScale` reads `rawSize`) and health is imul(s, s).
+export const slimeRawFields = (v) => { const s = slimeRawSize(v), b = (s << 24) >> 24; return s === b ? { size: s } : { size: b, rawSize: s }; };
 export const slimeSaveSize = (e) => (Number.isInteger(e.rawSize) ? ((e.rawSize << 24) >> 24) - 1 : (e.size ?? 1) - 1);
 export const slimeSizeFromNbt = (v) => Math.min(127, Math.max(0, Number.isFinite(v) ? Math.trunc(v) : 0) + 1); // capped at the datawatcher byte
 export const randomSize = (rand) => 1 << rand.nextInt(3);
@@ -162,7 +164,7 @@ export const SLIME_MODEL = Object.freeze({
 export const isSlimeLike = (e) => e?.type === "slime" || e?.type === "magma_cube";
 // Live-mob helpers (entities.js). The collision box scale: a slime is size times 0.6 x 0.6, an adult 1, a child 0.5.
 // EntityHorse (wi.a(boolean) -> ci()) overrides setScaleForAge: a foal's scale grows from 0.5 to 1 with its age (horse.js growthScale), not a flat 0.5.
-export const mobScale = (e) => (isSlimeLike(e) ? e.size : e.type === "horse" ? growthScale(e.growingAge ?? 0) : e.growingAge < 0 ? 0.5 : 1);
+export const mobScale = (e) => (isSlimeLike(e) ? (Number.isInteger(e.rawSize) ? e.rawSize : e.size) : e.type === "horse" ? growthScale(e.growingAge ?? 0) : e.growingAge < 0 ? 0.5 : 1);
 // The fields of one live slime. `size` null rolls the constructor's 1 << nextInt(3); the first jump delay is nextInt(20) + 10.
 // Health is size * size (setSlimeSize heals to full), restore() clamps a saved value afterwards.
 export function slimeFields(size, random) {
@@ -170,7 +172,7 @@ export function slimeFields(size, random) {
   return { size: s, health: slimeHealth(s), jumpDelay: Math.floor(random() * 20) + 10, ...slimeSquishFields(), wasOnGround: false, slimeForward: 0, slimeStrafe: 0 };
 }
 // A saved size (Size NBT + 1, kept as `size`): any integer from 1 up to the byte range Size can store.
-export const savedSize = (v) => (Number.isInteger(v) && v >= 1 && v <= 127 ? v : 1);
-export const slimeFieldsFrom = (e) => ({ size: savedSize(e.size), health: slimeHealth(savedSize(e.size)) });
+export const savedSize = (v, raw) => (Number.isInteger(raw) ? (raw << 24) >> 24 : Number.isInteger(v) && v >= 1 && v <= 127 ? v : 1);
+export const slimeFieldsFrom = (e) => ({ size: savedSize(e.size, e.rawSize), health: slimeHealth(savedSize(e.size, e.rawSize)) });
 // EntitySlime.readEntityFromNBT calls setSlimeSize, which heals to full: the saved Health is replaced by size * size.
-export const slimeRestore = (e, fresh) => ({ ...slimeFields(savedSize(e.size), () => 0), ...(Number.isInteger(e.rawSize) ? { rawSize: e.rawSize, health: Math.max(1, Math.imul(e.rawSize, e.rawSize)) } : {}), jumpDelay: fresh.jumpDelay });
+export const slimeRestore = (e, fresh) => ({ ...slimeFields(savedSize(e.size, e.rawSize), () => 0), ...(Number.isInteger(e.rawSize) ? { rawSize: e.rawSize, health: Math.max(1, Math.imul(e.rawSize, e.rawSize)) } : {}), jumpDelay: fresh.jumpDelay });

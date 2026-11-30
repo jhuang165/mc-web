@@ -145,7 +145,7 @@ test("item 4: SkeletonType and CatType raw bytes, Sitting without an owner, slim
   }
   // Size 127 is s = 128: health 128 * 128, the saved Size is (byte) 128 - 1 = -129 (written as read: native executed).
   const big = mob("Slime", { Size: i(127) });
-  assert.deepEqual([big.size, big.rawSize, big.health], [127, 128, 16384]);
+  assert.deepEqual([big.size, big.rawSize, big.health], [-128, 128, 16384]); // b104: size is the watcher byte (byte) 128
   assert.equal((await exported("Slime", "{Size:127}")).Size, "-129");
   assert.equal((await exported("Slime", "{Size:255}")).Size, "-1");
   assert.equal((await exported("Slime", "{Size:256}")).Size, "0");

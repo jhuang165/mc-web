@@ -22,9 +22,9 @@ const MARKINGS = [null, "white", "whitefield", "whitedots", "blackdots"];
 const BASE = "/media/1.7.10/entity/horse/";
 const ARMOR = [null, "iron", "gold", "diamond"];
 export function horseTextures(h) {
-  const t = h.type;
-  const coat = t === 0 ? BASE + "horse_" + COATS[(h.variant & 255) % 7] + ".png" : t === 1 ? BASE + "donkey.png" : t === 2 ? BASE + "mule.png" : t === 3 ? BASE + "horse_zombie.png" : BASE + "horse_skeleton.png";
-  const marking = t === 0 && MARKINGS[((h.variant & 65280) >> 8) % 5] ? BASE + "horse_markings_" + MARKINGS[((h.variant & 65280) >> 8) % 5] + ".png" : null;
+  const t = h.type, raw = Number.isInteger(h.rawType); // b104: RenderHorse falls to the white coat for a raw Type with no armour layer (client class not in the jar; recalled, not executed)
+  const coat = t === 0 ? BASE + "horse_" + COATS[raw ? 0 : (h.variant & 255) % 7] + ".png" : t === 1 ? BASE + "donkey.png" : t === 2 ? BASE + "mule.png" : t === 3 ? BASE + "horse_zombie.png" : BASE + "horse_skeleton.png";
+  const marking = t === 0 && !raw && MARKINGS[((h.variant & 65280) >> 8) % 5] ? BASE + "horse_markings_" + MARKINGS[((h.variant & 65280) >> 8) % 5] + ".png" : null;
   return { coat, marking, armor: ARMOR };
 }
 
