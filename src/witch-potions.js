@@ -76,8 +76,8 @@ export class WitchPotions {
     const targets = mobTargets(mobs.entities.filter((e) => e.health > 0), null);
     for (const t of targets) if (t.ref.type === "witch") t.thrower = true; // the thrower is skipped for the first 5 ticks (every witch here)
     if (player && survival && survival.health > 0) {
-      const hw = f(f(0.6) / 2);
-      targets.push({ ref: "player", playerThrower: true, box: [player.x - hw, player.y, player.z - hw, player.x + hw, player.y + f(1.8), player.z + hw] });
+      const hw = f(f(player.sleeping ? 0.2 : 0.6) / 2), h = f(player.sleeping ? 0.2 : 1.8); // b104 credit104: a lying player is 0.2 x 0.2 (yz.a(III) setSize)
+      targets.push({ ref: "player", playerThrower: true, box: [player.x - hw, player.y, player.z - hw, player.x + hw, player.y + h, player.z + hw] });
     }
     targets.push(...extra); // the carts and boats: EntityThrowable's sweep hits any collidable entity (entity-simulation.js vehicleTargets)
     p.tickOne(mobs.world, ball, targets);

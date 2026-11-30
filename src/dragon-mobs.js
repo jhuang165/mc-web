@@ -109,7 +109,14 @@ export function dragonHost(mobs, e, ctx = {}) {
       }, x, z);
     },
     onHurtSound: () => mobs.events.push({ sound: DRAGON_SOUNDS.hit, volume: DRAGON_SOUNDS.volume, pitch: 1, position: at }),
-    hurt: (d, a, source, h) => livingHurt(d, a, source, h),
+    // b104 credit104 (bytecode-read xa.a(wy, ro, F) 126-149 -> xa.e -> sw/sv.a(ro, F)): the part's hit IS EntityLivingBase.attackEntityFrom, so a hit that passes the hurt-resistance test sets recentlyHit (aS) 100 for a player
+    // source (a refused one does not) and the blow that takes the last health runs onDeath (kill credit, achievements, stats); `ctx.source` is the full damage source of the call (a crystal's blast has none).
+    hurt: (d, a, source, h) => {
+      const was = d.health, hit = livingHurt(d, a, source, h);
+      if (hit && source?.player) d.recentlyHit = 100;
+      if (hit && was > 0 && d.health <= 0) mobs.onDeath(d, ctx.source ?? { name: "explosion", explosion: true });
+      return hit;
+    },
   };
   return host;
 }
@@ -181,9 +188,8 @@ export function installDragonMobs(EntityWorld) {
     const name = source.name ?? "generic";
     // Only parts take hits (xa.a(ro, F) is a no-op): fire, falling and the like never reach the dragon.
     if (!source.player && name !== "explosion" && !source.attacker) return false;
-    const idx = partFor(e, source), host = dragonHost(this, e, { player: this.ai?.player, survival: this.ai?.survival });
+    const idx = partFor(e, source), host = dragonHost(this, e, { player: this.ai?.player, survival: this.ai?.survival, source });
     // b80: xa.a(wy, ro, F) has no health test (bytecode-read): a dying dragon's part still draws the new flight target and answers true; the hurt (sv.a, livingHurt) refuses it, so no recentlyHit.
-    if (source.player && e.health > 0) e.recentlyHit = 100;
     return attackFromPart(e, idx, { player: !!source.player, explosion: name === "explosion" }, amount, host);
   });
   around("serialize", function (base) {

@@ -25,7 +25,7 @@ export function currentName(sm) {
   const view = sm.mobs.ai.player;
   if (!view) return undefined;
   for (const v of sm.views.values()) if (v.view === view) return v.player.name;
-  return undefined;
+  return view.playerName; // a dead body's view (ServerMobs.corpseView)
 }
 
 // Called by ServerMobs' constructor, once per dimension's instance.

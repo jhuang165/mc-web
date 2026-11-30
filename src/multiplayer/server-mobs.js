@@ -268,6 +268,7 @@ export class ServerMobs {
     if (body.aiView) return body.aiView;
     const view = new this.mobs.ai.player.constructor();
     view.unticked = true; view.alive = false;
+    view.playerName = body.name; // b104 credit104: the village's reputation key for a dead body's hit (the record's name)
     Object.assign(view, { x: body.position.x, y: body.position.y, z: body.position.z });
     const survival = Object.create(body.survival);
     Object.assign(survival, { scaledDamage: () => false, damage: () => false, setFire() {} });

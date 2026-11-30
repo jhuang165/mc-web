@@ -166,14 +166,22 @@ export class ServerDispense {
     for (const p of this.sim.players.values()) {
       if (p.dead || !p.survival || p.survival.health <= 0 || (p.dimension | 0) !== lane.dim) continue;
       const q = p.position;
-      out.push({ ref: p, immune: !!p.survival.creative, box: [q.x - hw, q.y, q.z - hw, q.x + hw, q.y + f(1.8), q.z + hw] });
+      const w = p.sleeping ? f(0.1) : hw, h = p.sleeping ? f(0.2) : f(1.8); // b104 credit104 (bytecode-read yz.a(III): setSize(0.2, 0.2)): a lying player is a 0.2 x 0.2 target
+      out.push({ ref: p, immune: !!p.survival.creative, box: [q.x - w, q.y, q.z - w, q.x + w, q.y + h, q.z + w] });
     }
     out.push(...(this.hangingOf(lane.dim)?.targets() ?? [])); // b68 mppaintings: paintings and item frames are collidable
     if (ball && !ball.ownerBody) { const who = ball.thrower ?? ball.owner ?? this.ownerOf(ball); for (const t of out) if (t.ref === who) t.thrower = true; }
     return out;
   }
   // `attacker` of ServerAchievements: kills that happen inside `fn` are credited to `owner` (killEnemy, snipeSkeleton).
-  credit(owner, fn) { const a = this.sim.achievements, was = a?.attacker; if (a) a.attacker = owner ?? null; try { return fn(); } finally { if (a) a.attacker = was ?? null; } }
+  // b104 credit104 (bytecode-read yv.b(sv), wt.a(ro): the village's aggressor and the reputation key are the hit's source entity, the shooter): the AI's player for a hit inside `fn` is the
+  // shooter's view too (the old EntityPlayerMP body's after a respawn), not the one the last mob read, so a village villager's reputation and aggressor are the shooter's.
+  credit(owner, fn, body = null, lane = this) {
+    const a = this.sim.achievements, was = a?.attacker; if (a) a.attacker = owner ?? null;
+    const sm = lane === this ? this.sim.mobs : this.dimState(lane.dim)?.mobs, ai = sm?.mobs?.ai, view = body ? sm?.corpseView?.(body) : owner ? sm?.views?.get(owner.id) : null, was1 = ai?.player, was2 = ai?.survival;
+    if (view && ai) sm.use(view);
+    try { return fn(); } finally { if (a) a.attacker = was ?? null; if (view && ai) { ai.player = was1; ai.survival = was2; } }
+  }
 
   // EntityArrow's hit on a player (EntityArrow.onUpdate -> attackEntityFrom(causeArrowDamage)), through the same damagePlayer the mobs use. `ref` is the target's player record;
   // undefined for anything else. The source entity is the shooter (a mob, or the player as a named player entity so the death message and the knockback have one);
@@ -267,7 +275,7 @@ export class ServerDispense {
   tickLane(lane) {
     const dim = lane.dim, world = lane.world, mobs = lane.mobs;
     if (lane.balls.balls.length) {
-      for (const b of [...lane.balls.balls]) this.credit(this.ownerOf(b), () => lane.balls.tickOne(world, b, this.targets(lane, b), (e, ball) => this.ballHit(mobs, e, ball), imp => this.pearlImpact(lane, imp)));
+      for (const b of [...lane.balls.balls]) this.credit(this.ownerOf(b), () => lane.balls.tickOne(world, b, this.targets(lane, b), (e, ball) => this.ballHit(mobs, e, ball), imp => this.pearlImpact(lane, imp)), b.ownerBody, lane);
       lane.balls.reap();
       for (const h of lane.balls.drain()) { // EntityEgg.onImpact: the chicks join the mob list before the mob events drain; a splash sound goes to the clients
         if (h.sound) this.fx.push({ k: 'sound', name: h.sound, x: h.position.x, y: h.position.y, z: h.position.z, volume: h.volume, pitch: h.pitch, dim });
@@ -293,7 +301,7 @@ export class ServerDispense {
     if (a.ownerName && !a.owner) { a.owner = this.playerByName(a.ownerName) ?? undefined; if (a.owner) a.shooter = 'player'; } // a saved arrow finds its shooter again
     ctx.hanging = this.hangingOf(lane.dim)?.arrowHost((a.ownerBody ?? this.ownerOf(a))?.survival?.creative); // b68 mppaintings; b91 credit91: EntityHanging.attackEntityFrom reads the old shooter's capabilities (the body's frozen flag)
     ctx.tntPlacer = a.ownerBody ?? this.ownerOf(a) ?? (a.shooter === 'player' && a.owner?.survival ? a.owner : null); // b103 credit103 (zc.c is the old EntityPlayerMP after a respawn or a logout, still an EntityLivingBase): its body or stale record is the placer, as for TNT already primed (b90). b86 blastcover86: BlockTNT.onEntityCollidedWithBlock (aob.a(ahb,III,sa), bytecode-read): a burning arrow's TNT has the shooter as placer
-    this.credit(this.ownerOf(a), () => lane.arrows.tickOne(lane.world, a, ctx));
+    this.credit(this.ownerOf(a), () => lane.arrows.tickOne(lane.world, a, ctx), a.ownerBody, lane);
   }
   drainArrows(lane) { for (const ev of lane.arrows.drain()) if (ev.sound && ev.position) this.fx.push({ k: 'sound', name: ev.sound, x: ev.position.x, y: ev.position.y, z: ev.position.z, volume: ev.volume ?? 1, pitch: ev.pitch ?? 1, dim: lane.dim }); }
   // EntityArrow.onCollideWithPlayer: a stuck, still arrow (pickup 1, or 2 for a Creative player) goes into the inventory of a player touching it, with the pop sound (queued by
