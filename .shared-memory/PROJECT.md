@@ -177,6 +177,22 @@ Batch 101 (2026-11-27, ten tracks in `../wt101-<name>` on `batch101-<track>101`,
 - Verification: one full `npm test` on the merged tree: 11071/11071. Build and bridge tests ok. No browser checks.
 - Open: "Still open from batch 101" in `public/research/remaining-gaps.md`.
 
+Batch 103 (2026-11-29, ten tracks in `../wt103-<name>` on `batch103-<track>103`, cut from 4cb4ca6b9, merged --no-ff on `batch103-lead`; track agents ran on Sonnet; shared rules `../artifacts/b103-lead/track-rules.md`; lead note `b103-lead-track.md`; no browser checks or full test runs in tracks):
+- 0.132.0, by track (details in the `*-b103-track.md` notes and "Done in batch 103" in `public/research/remaining-gaps.md`):
+  - horse103: mounting sends S1B then one S08 (`mw.a(sa)`); Overworld to End sends the extra S08 at (100, 50, 0) (`mw.b(int)`); the gate's 40-tick fallback kept.
+  - abilities103: client item stack rules, bow, eating and music read the S39 flags; screens, HUD, reach and instant break follow the game mode; S2B rewrites the flags.
+  - console103: S1F on experienceTotal change; two C0A count two S0B; full `dimRespawn` records; respawn S26 bulks counted (`server-respawn-chunks.js`).
+  - mpobjects103: hanging entities gated on the sent column; their S13 one tick later; S19 leads the tick's tracker packets.
+  - credit103: `attackingPlayer` tracked; golem reputation only for a player's last hit; burning-arrow TNT names a dead or logged-out shooter; throwables wake sleepers.
+  - mpperf103: lava scan and `vy` store without allocations, in-place `bb` copy, behind `MC_MPPERF103=on|off|verify`; hashes unchanged.
+  - spcopy103: `PlateCorpse103Probe`; dying mobs press plates; bats press only weighted plates.
+  - tiles103: server saves flower pots in all dimensions; furnace keeps CookTime when fuel runs out; native timer widths; `Tiles103Probe`.
+  - entnbt103: gear-less skeleton/pigman/zombie, cure Strength modifier, raw horse/skeleton/cat types, Sitting, slime byte Size, Count 0 trades, HashSet modifier order (122 executed rows).
+  - mobrec103: server hurt countdown at the player's turn; 14 ocelot hunt records; three ocelot AI fixes.
+- Lead: no merge conflicts. Post-merge test fixes: horse90 acks the mount S08, blastcover86 regex follows credit103, mpnether3 orb flake (random spawn motion) made deterministic.
+- Verification: one full `npm test` on the merged tree: 11195/11200; four of the five failures fixed in test files, one (`mpnether-b61` over the wire) a load timeout that passes 16 of 16 alone. Build and bridge tests ok. No browser checks.
+- Open: "Still open from batch 103" in `public/research/remaining-gaps.md`.
+
 Batch 102 (2026-11-28, ten tracks in `../wt102-<name>` on `batch102-<track>102`, cut from 5b89c24c3, merged --no-ff on `batch102-lead`; track agents ran on Sonnet; shared rules `../artifacts/b102-lead/track-rules.md`; lead note `b102-lead-track.md`; no browser checks or full test runs in tracks):
 - 0.131.0, by track (details in the `*-b102-track.md` notes and "Done in batch 102" in `public/research/remaining-gaps.md`):
   - horse102: S08 `posLook` for /tp, pearls, beds and respawn (`server-pos-look.js`); join and portal S08 counted; one C06 per S08; movement input waits for the C06 (40-tick fallback).

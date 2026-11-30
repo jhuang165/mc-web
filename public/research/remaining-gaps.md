@@ -2,6 +2,48 @@
 
 Verified against `src/`, the generated parity catalogues and the research docs on branch b11-catalogue. This list is not a parity claim: rows marked Partial elsewhere in the catalogues still need audits that are not listed here. Where a research doc contradicts the code (for example `slime.md` saying magma cubes are missing, `eye-of-ender.md` saying there is no End), the code and tests were treated as authoritative and the doc is stale.
 
+## Done in batch 103
+
+Batch 103 covered these areas (track agents ran on Sonnet):
+- **Horses and teleports.** Mounting a horse, pig, boat or cart on the dedicated server sends S1B then one S08 (bytecode-read `mw.a(sa)`), and the client answers with one C06. Overworld to End sends an extra S08 at (100, 50, 0) before the transfer's own (`mw.b(int)`, `aqr.h()`), so two C06 are expected; the other portal trips and the End exit were already native. The movement gate's 40-tick fallback is kept for clients that never ack (native has no timeout).
+- **Abilities.** On the multiplayer client, item stack rules (buckets, throwables, potions, bows, spawn eggs and the rest), bow drawing, eating (`disableDamage`) and the music type (`bao.Y()`) read the S39 flags; the inventory screen, HUD, reach and instant break follow the game mode, as natively. An S2B game mode change rewrites the flags (`setGameType`).
+- **The dedicated server.** S1F follows `experienceTotal` against `lastExperience`, reset on join, respawn, travel and clone. Two C0A in one tick count two S0B. A `dimRespawn` counts S07, S08, S03, the weather S2B, S30, S2F, S09 and one S1D per effect. A respawn's S26 bulks are counted as a stream of the new view square, five columns per update.
+- **Multiplayer objects.** Paintings, item frames and leash knots start tracking only in a column sent to the player (`my.b(mw)`), and their S13 leaves one tick later through the destroy cache. S19 statuses lead the tick's tracker packets (`mt.h()` runs before `mn.a()`).
+- **Kill credit.** `attackingPlayer` is tracked as natively; a golem's death costs reputation only when a player was its last attacker, not a tamed wolf. A burning arrow's TNT names a dead or logged-out shooter. A snowball, egg or golem ball wakes a sleeping player. Minecart TNT (null placer), hazard kills inside the 100-tick window, fishing, anvils and fall messages were checked and are native.
+- **Server speed.** Behind `MC_MPPERF103=on|off|verify`: the lava scan no longer allocates its bounds, one `vy` store per move, and an in-place `bb` copy; three `next` tail sites became loops. Hashes unchanged; heap growth about 1.5% lower, time within noise.
+- **The single-player copy.** `PlateCorpse103Probe` (executed): a dying player keeps every plate pressed, as batch 102 claimed. Fixes: a dying mob still presses plates, and bats press only weighted plates.
+- **Tiles.** The dedicated server now saves flower pot records in all three dimensions (they were never saved). A furnace keeps CookTime when its last fuel burns out (`apg.h`). Furnace, hopper and brewing timers keep their native widths on load. `Tiles103Probe`: 115 of 116 replayed edge rows equal the native tile after save and load.
+- **Entity NBT.** Executed against the real classes, 122 rows round-trip: a skeleton, pigman or zombie with no Equipment holds nothing; the cure writes its Strength modifier; horse Type, saddle and armour stacks and EatingHaystack are kept, and only chested types 1 and 2 load Items; SkeletonType, CatType and Sitting on an unowned pet are kept; slime Size wraps as a byte; trade stacks keep Count 0 and below; modifiers save in `HashSet` order.
+- **Mob records.** Landing after the walk was already native. The dedicated server counts the hurt window down at the player's turn in the world walk. 14 executed ocelot hunting records replay clean after three fixes: `OcelotAttack.resetTask` keeps the attack target, a dead target stays until the next tick, and `Leap` keeps the target it chose.
+
+Found wrong in the batch 102 list:
+- "The dedicated server's pot save record follows the shared code": the server never saved pots.
+- "Plates under a corpse": true for players, but dying mobs were skipped and bats pressed wooden and stone plates.
+- "Minecart TNT read on the server side only": single player was already native.
+- "Modifiers are stable by operation" held only for equal-hash UUIDs; "potion modifiers are not saved" is false for the cure; the Owner crash rows came from the probe's null user cache.
+- `bao.Y()` is the music type, not a gameplay rule.
+
+Still open from batch 103:
+- **Multiplayer.**
+  - Teleports: a mounting player is seated at once (natively the next tick); `EntityHorse.mountTo` copying the horse's look to the rider is unchecked; the three `nh` re-teleports have no port analogue (no client position is trusted).
+  - The dedicated server: a respawn's S21 unloads and tracker spawns are not counted; the S1F's place inside the first update is approximate; other `playerOp` ops (give, clear, kill) still count an S1F; an addExperience at the cap still marks one; `/xp` does not update the server's `p.experience`.
+  - Multiplayer objects: a status for a mob that joins the view through a re-list in the same pass is still sent (natively never); S0B, S04 and S1C order against the loop's S19 is not re-checked; the hanging S13's flush slot in the entity loop is not modelled.
+  - Abilities: anvil and enchanting cost text still read the game mode; entity middle-click pick is not ported.
+  - Kill credit: village reputation is kept under "Player" only, so server players share it; server projectiles use the standing hitbox for a sleeping player.
+  - Mob records: every player counts down at the lead player's turn (natively each player's own place in the list).
+  - Speed: `moveEntityBody` boxing (needs an entity shape change), the own `e.bb` slice, about 60 small `next` tail sites.
+  - Server commands: /publish stays off. End island tails past 128 blocks are cut on some seeds (left for the user's decision). WebSocket compression stays off.
+  - Not seen in a browser: the mount and End-entry S08, the S39 item rules, plus the batch 67 to 102 lists.
+- **Single player.**
+  - The copy: the stats loading window stays one tick (natively 1, or 2 depending on the frame's phase against the server tick); the Nether destination's Teleporter terrain read stays on the page thread (worker columns are fully populated and would change what it sees).
+  - Kill credit: TNT placed before death and exploding after the respawn acts from the new player.
+  - Tiles: container item Count above the maximum or at or below 0 is clamped or dropped; skull and beacon rows are not in the replay.
+  - Entity NBT: a pigman's cure never counts down in play; a raw horse Type and a CatType outside 0 to 3 play as type 0 and the wild texture; a chested type 0, 3 or 4 horse loses the chest flag on a live restore; a slime above Size 126 plays at 127; any non-empty Owner is taken as the player.
+  - Mob records: no executed record of a landing on the same tick as a mob hit, or of PvP against the countdown.
+  - Not seen in a browser: plates under dying mobs, bats over plates, furnace progress after the fuel runs out, plus the batch 100 to 102 lists.
+- **Rendering.** No native pixel capture.
+- **Effects.** The game uses the Java 8 effect order; which JRE 1.7.10 players ran is not settled.
+
 ## Done in batch 102
 
 Batch 102 covered these areas (track agents ran on Sonnet):
@@ -20,24 +62,7 @@ Found wrong in the batch 101 list:
 - "The golem gate replays with no divergence" held only on the fake world.
 - "Kill credit: no ball-flight test" was a test gap, not a behaviour gap.
 
-Still open from batch 102:
-- **Multiplayer.**
-  - Teleports: `travelToDimension`'s own S08 is not modelled separately; the three re-teleports inside `nh` (invalid moves) have no port equivalent.
-  - The dedicated server: the respawning player's chunk S26 bulks are not counted; the second S1F is not at its exact position; a `dimRespawn` lacks the S1F, S03 and S30 records; two C0A in one tick count one S0B; S1F is counted only for XP gains and level changes.
-  - Multiplayer objects: hanging entities are not gated on the sent column and their S13 is not delayed one tick; the seq order covers S19 only.
-  - Abilities: the creative inventory and item-use rules on the client still follow the game mode, not S39.
-  - Speed: the `next` tail, `moveEntityBody` boxing, `bb.slice()` non-scratch path.
-  - Server commands: /publish stays off. End island tails past 128 blocks are cut on some seeds (left for the user's decision). WebSocket compression stays off.
-  - Not seen in a browser: the S08 look on teleports, the target-only game mode line, plus the batch 67 to 101 lists.
-- **Single player.**
-  - The copy: the stats loading window is one tick of wall time (natively 1 to 2 ticks of the integrated server); the Teleporter's terrain read beside the picked portal still needs the worker; the pressure plate claim for a corpse is port-read.
-  - Kill credit: minecart TNT was read on the server side only.
-  - Tiles: the dedicated server's pot save record follows the shared code by reading only.
-  - Entity NBT: skeleton and pigman default gear with no Equipment; slime Size 127 and above; `Sitting` on an unowned wolf; cat type 4 or -1; the cure's Strength attribute modifier; horse Type outside 0 to 4, saddle and armour Count and Damage; trade stacks with Count 0; native crash rows load in the port; modifier order on save.
-  - Mob records: whether landing hits run before the walk is not re-checked; the multiplayer client keeps the old countdown order.
-  - Not seen in a browser: the world ticking under the death screen, plates under a corpse, the stats one-tick run, plus the batch 100 and 101 lists.
-- **Rendering.** No native pixel capture.
-- **Effects.** The game uses the Java 8 effect order; which JRE 1.7.10 players ran is not settled.
+Still open from batch 102: carried into "Still open from batch 103" above, less what batch 103 fixed or found wrong.
 
 ## Done in batch 101
 
