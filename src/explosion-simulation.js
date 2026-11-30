@@ -178,7 +178,7 @@ export function applyExplosion(state, request, hooks = {}) {
   } = state;
   // `smoking` false (a creeper with gamerule mobGriefing off): WorldServer.newExplosion clears affectedBlockPositions
   // after doExplosionA, so nothing breaks or drops and the client draws no per-block particles.
-  const { x, y, z, size, exploder = null, attacker = null, smoking = true, flaming = false, blue = false } = request;
+  const { x, y, z, size, exploder = null, attacker = null, smoking = true, flaming = false, blue = false, placerBody = null } = request; // b104 spcopy104: placerBody = the old EntityPlayerMP of a respawned player's TNT (getExplosivePlacedBy is that dead body, not the new player)
   const {
     opaque = opaqueCube,
     ignite = null,
@@ -200,8 +200,8 @@ export function applyExplosion(state, request, hooks = {}) {
   // its own turn, so a nested blast (an ender crystal, a TNT cart) lands between the rows before it and the rows after it, as natively.
   const b = blastOf(world, x, y, z, size, exploder, attacker), mobHits = [], tntProcessed = [];
   const rows = [
-    ...mobRows(state, { x, y, z, size, exploder, attacker }, mobHits),
-    ...nonLivingRows(state, b, { creative: attacker === "player" && !!survival.creative, vehicleDrop: hooks.vehicleDrop }),
+    ...mobRows(placerBody ? { ...state, position: placerBody.position, survival: placerBody.survival } : state, { x, y, z, size, exploder, attacker, ...(placerBody ? { deadAttacker: true } : {}) }, mobHits), // b104: knockback origin and Looting of the dead body
+    ...nonLivingRows(state, b, { creative: attacker === "player" && !!(placerBody ? placerBody.survival?.creative : survival.creative), vehicleDrop: hooks.vehicleDrop }),
     ...tntRows(primed, b, tntProcessed),
   ];
   let playerHit = null;
@@ -222,7 +222,7 @@ export function applyExplosion(state, request, hooks = {}) {
       // b88 blast88 (bytecode-read ro.a(agw), sv.a(ro, F)): the player's own TNT is "explosion.player" with HIM as the entity ("X was blown up by X") and a knockback from his own
       // position (the coincident nudge); it was the plain "explosion" with none. rp.r() (isDifficultyScaled) is true only for a living entity that is not a player, so this one
       // is not scaled (a creeper's and the plain explosion's still are: Survival.scaledDamage).
-      if (!survival.creative && (attacker === "player" ? survival.damage(playerHit.damage, "an explosion", true, "explosion", { x: position.x, y: position.y, z: position.z }, { self: true }) : survival.scaledDamage(
+      if (!survival.creative && (attacker === "player" ? survival.damage(playerHit.damage, "an explosion", true, "explosion", placerBody ? { x: placerBody.position.x, y: placerBody.position.y, z: placerBody.position.z } : { x: position.x, y: position.y, z: position.z }, { self: true }) : survival.scaledDamage(
         playerHit.damage,
         attacker ? "a " + attacker.type : "an explosion", { source: "explosion", from: attacker || undefined },
       ))) brokenTool();
@@ -307,6 +307,7 @@ export function applyExplosion(state, request, hooks = {}) {
   const chainedTnt = [];
   for (const block of explosion.primed) {
     const entity = primeTnt(block.x, block.y, block.z, { fuse: block.fuse, placer: attacker });
+    if (placerBody) entity.placerBody = placerBody; // b104: a chained block keeps getExplosivePlacedBy
     primed.push(entity);
     chainedTnt.push(entity);
   }
