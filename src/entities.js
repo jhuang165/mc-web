@@ -81,7 +81,7 @@ import { takeRideMove } from "./horse-live.js";
 import { HORSE_ENTITY, horseArmorValue, horseRideThink, steeringRider, horseCanMate, horseSpawn, horseFields, horseFieldsFrom, horseChildFields, installHorse } from "./horse-live.js";
 import { hurtSoundName as horseHurtSoundName } from "./horse.js";
 import { dragonUpdate, dragonHit, installDragonMobs } from "./dragon-mobs.js";
-import { blazeUpdate, blazeThink, ghastUpdate, fireballMobTalk, installFireballMobs } from "./blaze-ghast-mobs.js";
+import { blazeUpdate, blazeThink, ghastUpdate, ghastFly, fireballMobTalk, installFireballMobs } from "./blaze-ghast-mobs.js";
 import { witherUpdate, witherPost, witherTalk, witherRanged, installWither } from "./wither-boss-mobs.js";
 import { squidBatUpdate, squidBatTalk, installSquidBat } from "./squid-bat-mobs.js";
 import { corpseEntityUpdate, corpseEffects, corpseLivingHead, corpseLivingTail, squidCorpse } from "./corpse-living.js";
@@ -2316,8 +2316,9 @@ export class EntityWorld {
       if (c.inWater === false && inWater(this.world, c, w, h)) { c.inWater = true; enterWater(null, { x: c.x, z: c.z, minY: c.y, width: w, mx: c.vx, my: c.vy, mz: c.vz }, c.rand); }
     }
     else if (m.type === "ghast") {
+      const wasGround = c.onGround, below = wasGround ? this.world.get(Math.floor(c.x), Math.floor(c.y) - 1, Math.floor(c.z)) : 0; // b104 mobrec104 (bytecode-read sr.e): the friction is chosen before the move, from the flag the last move left
       moveEntity(this.world, c, w, h, c.vx, c.vy, c.vz);
-      const friction = c.inWater ? 0.8 : c.onGround ? f(f(0.6) * f(0.91)) : f(0.91);
+      const friction = c.inWater ? 0.8 : wasGround ? f(slipperiness(below) * f(0.91)) : f(0.91);
       c.vx *= friction; c.vy *= friction; c.vz *= friction;
     } else {
       const mx = [c.vx, c.vy, c.vz];
@@ -2402,6 +2403,12 @@ export class EntityWorld {
   gearViewOf(e) { return (e && this.views?.get(e)) ?? e; } // the view gearViews() made of `e` (the aimed mob is compared by identity)
   // b92 mobrec92: is `o` after the player in loadedEntityList? What spawned after the player joined (a split child: no stamp yet, or a later one) is.
   afterPlayerSlot(o) { const P = this.orderSeqs?.get(this.playerKey) ?? this.playerStamp; if (P === undefined) return false; const s = this.orderSeqs?.get(o); return s === undefined || s > P; }
+  // b104 mobrec104: a dedicated world has several EntityPlayerMP in loadedEntityList; `extraTurns` ({ stamp, run }, set per tick by ServerMobs) are the players other than the lead (whose place is
+  // `playerStamp`). Each runs once, before the first entity at or after its stamp (an unstamped entity, a fresh spawn, is after), or at the end of the pass (`e` null).
+  runExtraTurns(e) {
+    const s = e ? this.orderSeqs?.get(e) : Infinity;
+    for (const t of this.extraTurns) if (!t.done && (s === undefined || s >= t.stamp)) { t.done = true; t.run(); }
+  }
   // EntityPlayerMP.onUpdate (the S13 flush) runs at the player's place in loadedEntityList: an entity removed before that place flushes in the same pass (entity-tracker.js `beforePlayer`)
   beforePlayer(e) { const s = this.orderSeqs?.get(e); return s !== undefined && s < (this.orderSeqs.get(this.playerKey) ?? this.playerStamp ?? 0); }
   // Batch 53: the player joins loadedEntityList at a definite place. At login the world's own entities (loaded with its chunks) are in the list first and the player is appended
@@ -2594,6 +2601,7 @@ export class EntityWorld {
       if (this.spawnsPending()) this.noteMobSpawns(!!this.slot && this.beforePlayer(this.slot)); // b56tm: a mob the entity before this one spawned
       const e = this.slot = order[oi]; // b55dt: whose update this is (a spawn made now is early or late against the player's flush, `joined`)
       if (!playerTurn && !this.beforePlayer(e)) { playerTurn = true; if (survival?.countersOwed) survival.countDown(); releaseSeats(seats); stampPlayerCell(player); skipOne = this.copyDeparts(); } // the player's place in the list: his mount no longer lists him. b92 spcopy92: a portal trip's transferPlayerToDimension runs here (copyDeparts)
+      if (this.extraTurns?.length) this.runExtraTurns(e); // b104 mobrec104: the other players of a dedicated world, each at his own place
       clearStaleRider(e, seats); // the mob's own turn: its mount does not list it either
       this.beforeMob?.(e); // host hook (multiplayer/server-mobs.js): the nearest of several players is the AI's player for this mob
       seat();
@@ -2752,6 +2760,7 @@ export class EntityWorld {
     }
     endPushGrid();
     if (!playerTurn) { if (survival?.countersOwed) survival.countDown(); releaseSeats(seats); stampPlayerCell(player); this.copyDeparts(); } // the player's place is after every entity of this pass
+    if (this.extraTurns?.length) this.runExtraTurns(null); // b104 mobrec104: the other players placed after every entity of this pass
     if (farMark >= 0) this.dropFarEvents(farMark);
     // Entity.updateRidden's tail for each rider: updateRiderPosition, then the rider turns with its mount.
     seat();
@@ -2939,7 +2948,8 @@ export class EntityWorld {
     // that runs its AI again resumes the task phase it had.
     if (!horse || (e.horse?.saddled && steeringRider(e)) || e.rearing || e.horse?.eating) e.aiSkipped = (e.aiSkipped || 0) + 1;
     const squid = e.type === "squid";
-    if (squid) squidCorpse(this, e, t); // b83: ws.e(FF) is moveEntity(motion), then the push, ws.e's tail and the walking-direction body turn (corpse-living.js); no limb swing
+    if (e.type === "ghast") { if (Math.abs(e.vx) < 0.005) e.vx = 0; if (Math.abs(e.vy) < 0.005) e.vy = 0; if (Math.abs(e.vz) < 0.005) e.vz = 0; ghastFly(this, e, t); } // b104 mobrec104: EntityFlying's move for a ghast corpse (blaze-ghast-mobs.js)
+    else if (squid) squidCorpse(this, e, t); // b83: ws.e(FF) is moveEntity(motion), then the push, ws.e's tail and the walking-direction body turn (corpse-living.js); no limb swing
     else this.walk(e, t, 0, horse ? () => (e.horse?.saddled && steeringRider(e) ? horseRideThink(this, e) : e.rearing || e.horse?.eating ? (e.moveForward = 0) : this.ai.think(e)) : undefined);
     if (slime) this.slimeSquishFinish(e, entityRandom(e));
     if (!squid) this.push(e, t);

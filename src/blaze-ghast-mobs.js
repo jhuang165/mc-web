@@ -3,6 +3,7 @@
 // public/research/blaze-ghast-reference.json); the fireballs in flight are fireballs.js. entities.js calls blazeUpdate, ghastUpdate,
 // fireballMobTalk and installFireballMobs; ai.js calls buildBlazeGhastTasks.
 import { ENTITY_TYPES, HOSTILE, moveEntity, entityRandom, livingSoundRoll, actorCollides } from "./entities.js";
+import { slipperiness } from "./world.js"; // b104 mobrec104
 import { JavaRandom } from "./java-random.js";
 import { mhSin, mhCos } from "./lighting.js";
 import { Fireballs } from "./fireballs.js";
@@ -116,7 +117,9 @@ export function ghastUpdate(m, e, t) {
   if (Math.abs(e.vy) < 0.005) e.vy = 0;
   if (Math.abs(e.vz) < 0.005) e.vz = 0;
   brain.despawnEntity();
-  const live = () => p?.alive && !survival.creative,
+  // b104 mobrec104 (bytecode-read yd.bq, executed in b97mr-ghast104-creative/dead): the held target is dropped only when it isDead (sa.K); the vulnerable-player filter (creative, dead) applies only to the
+    // lookup every 20 ticks, so a player who turns creative or dies keeps being aimed at (and shot) until the next lookup finds nobody.
+  const live = () => !!p && !p.left && (p.deadTicks ?? 0) <= 20, // as blazeThink's lookGone: the player entity is dead (sa.K) once it left or its death animation ended
     view = () => p && { x: p.x, minY: p.y, z: p.z, height: p.height, distSq: (p.x - e.x) ** 2 + (p.y - e.y) ** 2 + (p.z - e.z) ** 2 },
     out = ghastStep(s, rand, e, {
       // yd.a(DDDD): the box swept along the way to the waypoint, one block at a time.
@@ -136,14 +139,26 @@ export function ghastUpdate(m, e, t) {
     const look = lookVector(out.yaw, 0, mhSin, mhCos);
     m.fireballs.launch({ large: true, owner: e, x: e.x + look[0] * 4, y: e.y + f(t.height / 2) + 0.5, z: e.z + look[2] * 4, dx: out.fireball.dx, dy: out.fireball.dy, dz: out.fireball.dz, power: out.fireball.power });
   }
-  const hooks = m.moveHooks(e, t); // b83 rain83: the shared mob hooks (isWet with rain, the fizz) in place of wet: false
-  moveEntity(world, e, t.width, t.height, e.vx, e.vy, e.vz, undefined, hooks);
-  const friction = e.inWater ? 0.8 : e.onGround ? f(f(0.6) * f(0.91)) : f(0.91);
-  e.vx *= friction; e.vy *= friction; e.vz *= friction;
+  ghastFly(m, e, t);
   m.push(e, t);
   m.turnBody(e);
   m.swingLimbs(e);
   e.yaw = (-e.rotationYaw * Math.PI) / 180;
+}
+
+// EntityFlying.moveEntityWithHeading for a living ghast and for its corpse (b104 mobrec104, executed b97mr-ghast104-dead: a ghast at 0 health runs no action state but still
+// floats on with this move and friction, where the generic corpse walk applied gravity and drag).
+export function ghastFly(m, e, t) {
+  const world = m.world;
+  const hooks = m.moveHooks(e, t); // b83 rain83: the shared mob hooks (isWet with rain, the fizz) in place of wet: false
+  // b104 mobrec104 (bytecode-read sr.e): the friction is chosen BEFORE the move, from the onGround flag the last tick's move left and the slipperiness of the block under the box (aji.K * 0.91);
+  // the port read the flag after the move.
+  const wasGround = e.onGround, below = wasGround ? world.get(Math.floor(e.x), Math.floor(e.y) - 1, Math.floor(e.z)) : 0;
+  const from = { x: e.x, y: e.y, z: e.z };
+  moveEntity(world, e, t.width, t.height, e.vx, e.vy, e.vz, undefined, hooks);
+  m.moveSteps(e, from); // b104 (executed b97mr-ghast104-near): Entity.moveEntity's step tail runs for an EntityFlying too, so a ghast skimming the ground plays step sounds
+  const friction = e.inWater ? 0.8 : wasGround ? f(slipperiness(below) * f(0.91)) : f(0.91);
+  e.vx *= friction; e.vy *= friction; e.vz *= friction;
 }
 
 // The blaze and the ghast have no task list: the blaze runs EntityCreature's legacy flow (blazeThink) and the ghast its own (ghastUpdate).

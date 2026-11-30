@@ -67,6 +67,7 @@ class LogRandom extends JavaRandom {
 const TYPE_OF = { E: "enderman", W: "wolf", A: "wolf", T: "wolf", S: "wolf", O: "wolf", H: "sheep", Z: "zombie",
   C: "cow", M: "mooshroom", P: "pig", R: "horse", L: "ocelot", U: "ocelot", G: "iron_golem", B: "spider", I: "slime", f: "silverfish", g: "giant", z: "pigman", a: "blaze", N: "snow_golem", K: "witch", X: "creeper", c: "cow", p: "pig", m: "mooshroom", e: "sheep", h: "chicken", y: "chicken", // b95: a lamb; b96: chicken and chick
   J: "cave_spider", // b88 mobrec88
+  d: "ghast", // b104 mobrec104
   s: "squid", b: "bat", k: "wither_skeleton", w: "wither", // b93 mobrec93
   i: "slime", j: "slime", l: "magma_cube", u: "magma_cube", v: "magma_cube", // b91 mobrec91: slime 2 and 1, magma cube 2 and 4 (jump delay fixed to 20 in the probe)
   Q: "horse", q: "horse", D: "horse", F: "horse", Y: "horse", V: "horse", 3: "horse", 4: "horse", 5: "horse", 6: "horse" }; // b44: the other EntityAITasks mobs (lower case: a baby)
@@ -376,7 +377,7 @@ function run(r, opts) {
     const lambs = x95 && !x96 ? ew.entities.filter((x) => !ents.includes(x) && x.type === "sheep").length : 0; // b95: a lamb the mating task spawned (the probe prints its class, `wp`, as an other entity)
     const kids = ew.entities.filter((x) => !ents.includes(x) && x.type === "horse").map(horseFlags);
     ew.entities = ew.entities.filter((x) => ents.includes(x) || (x92 && kidEnts.includes(x)));
-    let sounds = ew.events.filter((e) => e.sound && !((x87 || x92) && e.splashBreak) && !(x89 && e.sound === "mob.ghast.fireball" && e.volume === 2) && e.sound !== "mob.bat.takeoff" && e.sound !== "mob.wither.spawn" && e.sound !== "mob.wither.shoot" && e.sound !== "mob.zombie.woodbreak").map((e) => [e.sound, e.volume, e.pitch]); // b89: the blaze's shot is World.playAuxSFX 1009 (pitch drawn on the client), which the probe's IWorldAccess sound log never sees
+    let sounds = ew.events.filter((e) => e.sound && !((x87 || x92) && e.splashBreak) && !(x89 && e.sound === "mob.ghast.fireball" && e.volume === 2) && !(x89 && (e.sound === "mob.ghast.charge" || e.sound === "mob.ghast.fireball") && e.volume === 10) && e.sound !== "mob.bat.takeoff" && e.sound !== "mob.wither.spawn" && e.sound !== "mob.wither.shoot" && e.sound !== "mob.zombie.woodbreak").map((e) => [e.sound, e.volume, e.pitch]); // b89: the blaze's shot is World.playAuxSFX 1009 (pitch drawn on the client), which the probe's IWorldAccess sound log never sees
     if (xcw) {
       // The events main.js drains (living-simulation.js drainMobEvents): sound, xp orbs, explosion, item drops, in queue order. An explosion queues its hurt sounds while it
       // damages the mobs and its random.explode last, as Explosion.doExplosionA runs before doExplosionB plays it.
@@ -384,7 +385,7 @@ function run(r, opts) {
       ew.events.unshift(...pending);
       for (let i = 0; i < ew.events.length; i++) {
         const ev = ew.events[i];
-        if (ev.sound && !((x87 || x92) && ev.splashBreak) && !(x89 && ev.sound === "mob.ghast.fireball" && ev.volume === 2) && ev.sound !== "mob.bat.takeoff" && ev.sound !== "mob.wither.spawn" && ev.sound !== "mob.wither.shoot" && ev.sound !== "mob.zombie.woodbreak") sounds.push([ev.sound, ev.volume, ev.pitch]); // b87: world event 2002's glass sound is the client's (the probe's playAuxSFX records no sound)
+        if (ev.sound && !((x87 || x92) && ev.splashBreak) && !(x89 && ev.sound === "mob.ghast.fireball" && ev.volume === 2) && !(x89 && (ev.sound === "mob.ghast.charge" || ev.sound === "mob.ghast.fireball") && ev.volume === 10) && ev.sound !== "mob.bat.takeoff" && ev.sound !== "mob.wither.spawn" && ev.sound !== "mob.wither.shoot" && ev.sound !== "mob.zombie.woodbreak") sounds.push([ev.sound, ev.volume, ev.pitch]); // b87: world event 2002's glass sound is the client's (the probe's playAuxSFX records no sound)
         if (ev.xp) orbs.spawn(ev.xp, ev.position, ev.xpWhole);
         if (ev.explode) boom(ev);
         if (ev.eatGrass) cells.push([ev.eatGrass.x, ev.eatGrass.y, ev.eatGrass.z, 0, 0]); // b95: EntityAIEatGrass's block edit (tall grass gone, or the grass block under the feet turned to dirt)
@@ -502,7 +503,7 @@ export function firstDivergence(r, got) {
       const [wb, ws, wc, wm] = want[5], [gb, gs, gc, gm] = have[5];
       if (wb.length) exploded = true;
       const bad = (k, a, b) => (!deepSame(a, b) ? [t, k, a, b] : null);
-      const d = bad("explosions", wb, gb) ?? bad("spawned", spawnedOf(ws), spawnedOf(gs)) ?? bad("changed cells", wc.map((c) => c.slice(0, 3)).sort(cmp), gc.map((c) => c.slice(0, 3)).sort(cmp)) ?? (exploded && !r.name.startsWith("b46mp") && !r.name.startsWith("b47sp") && !/^b(8[89]|90)mr/.test(r.name) && !/^b(4[89](pp|po)|50lb|51sf)/.test(r.name) ? bad("player motion", wm, gm) : null);
+      const d = bad("explosions", wb, gb) ?? bad("spawned", spawnedOf(ws), spawnedOf(gs)) ?? /* b104: a ghast fireball sets fire from Explosion.explosionRNG (an unseeded new Random(), not replayable) and the fire cells at y=0 are then burnt or blasted away */ bad("changed cells", wc.filter((c) => !((c[3] === 51 || c[3] === 0) && c[1] === 0 && /^b97mr-ghast104/.test(r.name))).map((c) => c.slice(0, 3)).sort(cmp), gc.map((c) => c.slice(0, 3)).sort(cmp)) ?? (exploded && !r.name.startsWith("b46mp") && !r.name.startsWith("b47sp") && !/^b(8[89]|90)mr/.test(r.name) && !/^b(4[89](pp|po)|50lb|51sf)/.test(r.name) ? bad("player motion", wm, gm) : null);
       const d2 = /^b(4[89](pp|po)|50lb|51sf)/.test(r.name) ? bad("player motion", wm, gm) ?? bad("server copy position", want[8], have.pos) ?? bad("moving tiles", want[9], have.pistons) : r.name.startsWith("b47sp") || r.name.startsWith("b46mp") || /^b(8[89]|90)mr/.test(r.name) ? bad("player motion", wm, gm) ?? bad("server copy position", want[8], have.pos) : null; // b47sp and b46mp (regenerated in batch 50 under the b47 harness): all three motion axes and the copy's resting position (row element 8)
       if (d) return d;
       if (d2) return d2; // the b46mp records compare the server copy's motion (x, z) every tick; the older sets only after a blast, the only push on a player their probe applied (its player is not ticked)

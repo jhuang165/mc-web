@@ -38,10 +38,11 @@ for (const s of ref.scenarios.filter((x) => x.kind === "ghastTurn")) {
     let launched = 0;
     w.fireballs.launch = () => { launched++; }; // the probe never flies the fireball it spawned: the record keeps the launch only
     const p = s.rel.length ? { x: 64.5 + s.rel[0], y: 40 + s.rel[1], z: 64.5 + s.rel[2], alive: true, width: 0.6, height: 1.8, eyeHeight: 1.62, isPlayer: true } : null;
-    const near = { x: 64.5 + 20, y: 40, z: 64.5, alive: true, width: 0.6, height: 1.8, eyeHeight: 1.62, isPlayer: true }; // a creative player is never a target and never despawns the mob
+    const near = { x: 64.5 + 20, y: 40, z: 64.5, alive: true, width: 0.6, height: 1.8, eyeHeight: 1.62, isPlayer: true }; // b104 mobrec104: the probe sets the player's isDead (pl.K) for ticks 151-200; this stands in for it (it used to be a creative player, which natively does not drop the held target: b97mr-ghast104-creative)
     for (let t = 0; t < 240; t++) {
-      if (!p || (t + 1 > 150 && t + 1 <= 200)) w.tick(near, creative);
-      else w.tick(p, surv);
+      w.ai.player.absent = !!p && t + 1 > 150 && t + 1 <= 200; // the probe's pl.K for ticks 151-200: the player entity is gone from the world
+      if (!p) w.tick({ ...near }, creative);
+      else w.tick(w.ai.player.absent ? near : p, surv);
       compare(s, e, t, new Set(["yaw", "bodyYaw", "headYaw", "prevYaw", "prevBodyYaw"]));
       assert.equal(launched, s.fireballs.slice(0, t + 1).reduce((a, b) => a + b, 0), `${s.name} tick ${t + 1} fireballs launched`);
     }

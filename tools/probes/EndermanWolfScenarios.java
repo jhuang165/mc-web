@@ -486,6 +486,16 @@ public class EndermanWolfScenarios {
   }
   // Batch 103 (mobrec103, EW_B103=1 with b97mr): a wild ocelot and chickens. EntityOcelot targets chickens (EntityAITargetNonTamed, chance 750), pounces (EntityAILeapAtTarget 0.3) and
   // bites (EntityAIOcelotAttack, melee 3); a tamed one and a chick are controls. The player stands far away (the wild ocelot's avoid task keeps 16 blocks from him).
+  // Batch 104 (mobrec104, EW_B104=1 with b97mr): a ghast (d) against a survival player: it flies, charges and shoots at 64 blocks with line of sight; the player walks out of range, switches to creative or dies.
+  static void run104() throws Exception {
+    int[][] none = new int[0][0];
+    sc93("b97mr-ghast104-near-10401", 10401, 300, "d", new double[][] {{84.5, 64.5, 12.0}, {64.5, 64.5, 0}}, false, none);
+    sc93("b97mr-ghast104-far-10402", 10402, 300, "d", new double[][] {{124.5, 64.5, 20.0}, {64.5, 64.5, 0}}, false, none);
+    sc93("b97mr-ghast104-leave-10403", 10403, 400, "d", new double[][] {{84.5, 64.5, 12.0}, {64.5, 64.5, 0}}, false, none, "40 walk 1 -0.25 0", "200 walk 1 0 0");
+    sc93("b97mr-ghast104-creative-10404", 10404, 300, "d", new double[][] {{84.5, 64.5, 12.0}, {64.5, 64.5, 0}}, false, none, "60 creative 1 on", "150 creative 1 off");
+    sc93("b97mr-ghast104-dead-10405", 10405, 300, "d", new double[][] {{84.5, 64.5, 12.0}, {64.5, 64.5, 0}}, false, none, "70 health 0 0");
+    sc93("b97mr-ghast104-wall-10406", 10406, 300, "d", new double[][] {{84.5, 64.5, 12.0}, {64.5, 64.5, 0}}, false, new int[][] {{74, 0, 50, 74, 30, 80, 1, 0}});
+  }
   static void run103() throws Exception {
     int[][] grass = {{50, -1, 45, 95, -1, 85, 2, 0}};
     double[][] farP = {{72.5, 64.5}, {70.5, 64.5}, {40.5, 64.5}};
