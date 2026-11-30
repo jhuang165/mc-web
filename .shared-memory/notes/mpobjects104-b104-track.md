@@ -16,7 +16,7 @@ Branch `batch104-mpobjects104`. Target 1.7.10; no claim of full parity.
 
 ## Verification
 - `node --test --test-concurrency=2 src/mpobjects104-b104.test.js`: 2 pass. With `server-mobs.js` reverted: 1 pass, 1 fail (the new join case).
-- Neighbours: see final reply (150 files with mobs / golem / tracker / mobStatus mentions, concurrency 2).
+- Neighbours: 150 files (mp*, tracker*, mobpackets*, offline*, serverprops* naming mobStatus / golem / mobs / tracker) plus the new file, concurrency 2, one run: 1235 tests, 1235 pass, 0 fail.
 - No full suite, no build (no import changes), no browser.
 
 ## Found wrong in the batch 103 list
