@@ -1,3 +1,4 @@
+import { mountLook } from './mount-look.js'; // b104 horse104
 import { isChestBlock, ENDER_CHEST, TRAPPED_CHEST } from './chest-blocks.js';
 import { CAKE, ITEM_CAKE, cakeEat, cakePlacement } from './stems-cake.js';
 import { CHEST } from './chest.js';
@@ -132,7 +133,9 @@ function interactEntityFirst(state, e, { id, item }, hooks, act) {
       return ok('interact-mooshroom');
     }
     // EntityHorse.interact: feed, tame by riding, saddle, chest and mount (horse-live.js).
+    const wasRiding = !!state.rider?.vehicle;
     if (e.type === 'horse' && state.mobs.horseInteract(e, state.survival, { sneak: !!state.motion?.sneaking, horses: state.mobs.horseSeats, open: (h) => hook('openHorse', h) })) {
+      if (!wasRiding && state.rider?.vehicle?.entity === e) { const look = mountLook(e); hook('setLook', look.yaw, look.pitch); } // b104 horse104: EntityHorse.mountTo copies the horse's look to the rider (the S08 applies it)
       hook('handleEntityEvents'); hook('renderHotbar'); hook('markUnsaved');
       return ok('interact-horse');
     }

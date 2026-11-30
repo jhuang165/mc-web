@@ -46,6 +46,7 @@ const ridden = (waterTop) => {
   e.horse.tame = true; e.horse.saddled = true; e.horse.speed = 0.3; e.horse.jump = 0.7; e.health = 30; e.growingAge = 0; e.onGround = true;
   for (let x = 40; x <= 90; x++) for (let z = 40; z <= 90; z++) for (let y = 10; y <= waterTop; y++) side.s.world.put(x, y, z, WATER, 0, false);
   side.p.survival.inventory.main[0] = null;
+  side.p.position.y = waterTop + 1; // b104 horse104: mountEntity does not seat the rider, its first update runs at the pre-seat pose (Executed: horse104-reference.json), so the player stands above the pool, not inside it
   serverClick(side, e);
   return { side, e };
 };

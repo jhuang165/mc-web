@@ -1,0 +1,753 @@
+{
+ "note": "b104 horse104: executed records from the unchanged 1.7.10 classes (tools/probes/Horse104Probe.java). handshake: the mount's own interact (wi.a, wo.a, xi.c, xs.c) on a real EntityPlayerMP: packets in order (hx = S1B, then S08 setPlayerLocation x,y,z,yaw,pitch), the player's position and look before/after. order: ahb.h over [rider, mount], ZR rider with its own update stubbed: positions after mountEntity, and per world tick the rider's position when its own update runs, then both after the pass.",
+ "rows": [
+  {
+   "case": "handshake",
+   "kind": "horse",
+   "via": "wi.a(yz)",
+   "returned": true,
+   "err": "",
+   "before": {
+    "pos": [
+     61.0,
+     0.0,
+     63.0
+    ],
+    "yaw": 10.0,
+    "pitch": -30.0,
+    "mountYaw": 123.0,
+    "mountPitch": 17.0
+   },
+   "linked": true,
+   "packets": [
+    "hx",
+    {
+     "S08": [
+      61.0,
+      0.0,
+      63.0,
+      123.0,
+      17.0
+     ]
+    }
+   ],
+   "after": {
+    "pos": [
+     61.0,
+     0.0,
+     63.0
+    ],
+    "yaw": 123.0,
+    "pitch": 17.0
+   },
+   "mountAt": [
+    64.0,
+    0.0,
+    64.0
+   ]
+  },
+  {
+   "case": "order",
+   "kind": "horse",
+   "afterMountEntity": {
+    "rider": [
+     61.0,
+     3.0,
+     63.0
+    ],
+    "mount": [
+     64.0,
+     3.0,
+     64.0
+    ]
+   },
+   "ticks": [
+    {
+     "riderUpdates": [
+      {
+       "riderUpdate": {
+        "rider": [
+         61.0,
+         3.0,
+         63.0
+        ],
+        "mount": [
+         64.0,
+         3.0,
+         64.0
+        ]
+       }
+      }
+     ],
+     "after": {
+      "rider": [
+       64.0,
+       4.200000017881393,
+       64.0
+      ],
+      "mount": [
+       64.0,
+       3.0,
+       64.0
+      ]
+     },
+     "err": ""
+    },
+    {
+     "riderUpdates": [
+      {
+       "riderUpdate": {
+        "rider": [
+         64.0,
+         4.200000017881393,
+         64.0
+        ],
+        "mount": [
+         64.0,
+         2.921599998474121,
+         64.0
+        ]
+       }
+      }
+     ],
+     "after": {
+      "rider": [
+       64.0,
+       4.121600016355515,
+       64.0
+      ],
+      "mount": [
+       64.0,
+       2.921599998474121,
+       64.0
+      ]
+     },
+     "err": ""
+    },
+    {
+     "riderUpdates": [
+      {
+       "riderUpdate": {
+        "rider": [
+         64.0,
+         4.121600016355515,
+         64.0
+        ],
+        "mount": [
+         64.0,
+         2.7663679939575196,
+         64.0
+        ]
+       }
+      }
+     ],
+     "after": {
+      "rider": [
+       64.0,
+       3.966368011838913,
+       64.0
+      ],
+      "mount": [
+       64.0,
+       2.7663679939575196,
+       64.0
+      ]
+     },
+     "err": ""
+    },
+    {
+     "riderUpdates": [
+      {
+       "riderUpdate": {
+        "rider": [
+         64.0,
+         3.966368011838913,
+         64.0
+        ],
+        "mount": [
+         64.0,
+         2.5358406250445555,
+         64.0
+        ]
+       }
+      }
+     ],
+     "after": {
+      "rider": [
+       64.0,
+       3.735840642925949,
+       64.0
+      ],
+      "mount": [
+       64.0,
+       2.5358406250445555,
+       64.0
+      ]
+     },
+     "err": ""
+    }
+   ]
+  },
+  {
+   "case": "handshake",
+   "kind": "pig",
+   "via": "wo.a(yz)",
+   "returned": true,
+   "err": "",
+   "before": {
+    "pos": [
+     61.0,
+     0.0,
+     63.0
+    ],
+    "yaw": 10.0,
+    "pitch": -30.0,
+    "mountYaw": 123.0,
+    "mountPitch": 17.0
+   },
+   "linked": true,
+   "packets": [
+    "hx",
+    {
+     "S08": [
+      61.0,
+      0.0,
+      63.0,
+      10.0,
+      -30.0
+     ]
+    }
+   ],
+   "after": {
+    "pos": [
+     61.0,
+     0.0,
+     63.0
+    ],
+    "yaw": 10.0,
+    "pitch": -30.0
+   },
+   "mountAt": [
+    64.0,
+    0.0,
+    64.0
+   ]
+  },
+  {
+   "case": "order",
+   "kind": "pig",
+   "afterMountEntity": {
+    "rider": [
+     61.0,
+     3.0,
+     63.0
+    ],
+    "mount": [
+     64.0,
+     3.0,
+     64.0
+    ]
+   },
+   "ticks": [
+    {
+     "riderUpdates": [
+      {
+       "riderUpdate": {
+        "rider": [
+         61.0,
+         3.0,
+         63.0
+        ],
+        "mount": [
+         64.0,
+         3.0,
+         64.0
+        ]
+       }
+      }
+     ],
+     "after": {
+      "rider": [
+       64.0,
+       3.6749999821186066,
+       64.0
+      ],
+      "mount": [
+       64.0,
+       3.0,
+       64.0
+      ]
+     },
+     "err": ""
+    },
+    {
+     "riderUpdates": [
+      {
+       "riderUpdate": {
+        "rider": [
+         64.0,
+         3.6749999821186066,
+         64.0
+        ],
+        "mount": [
+         64.0,
+         2.921599998474121,
+         64.0
+        ]
+       }
+      }
+     ],
+     "after": {
+      "rider": [
+       64.0,
+       3.596599980592728,
+       64.0
+      ],
+      "mount": [
+       64.0,
+       2.921599998474121,
+       64.0
+      ]
+     },
+     "err": ""
+    },
+    {
+     "riderUpdates": [
+      {
+       "riderUpdate": {
+        "rider": [
+         64.0,
+         3.596599980592728,
+         64.0
+        ],
+        "mount": [
+         64.0,
+         2.7663679939575196,
+         64.0
+        ]
+       }
+      }
+     ],
+     "after": {
+      "rider": [
+       64.0,
+       3.441367976076126,
+       64.0
+      ],
+      "mount": [
+       64.0,
+       2.7663679939575196,
+       64.0
+      ]
+     },
+     "err": ""
+    },
+    {
+     "riderUpdates": [
+      {
+       "riderUpdate": {
+        "rider": [
+         64.0,
+         3.441367976076126,
+         64.0
+        ],
+        "mount": [
+         64.0,
+         2.5358406250445555,
+         64.0
+        ]
+       }
+      }
+     ],
+     "after": {
+      "rider": [
+       64.0,
+       3.210840607163162,
+       64.0
+      ],
+      "mount": [
+       64.0,
+       2.5358406250445555,
+       64.0
+      ]
+     },
+     "err": ""
+    }
+   ]
+  },
+  {
+   "case": "handshake",
+   "kind": "boat",
+   "via": "xi.c(yz)",
+   "returned": true,
+   "err": "",
+   "before": {
+    "pos": [
+     61.0,
+     0.0,
+     63.0
+    ],
+    "yaw": 10.0,
+    "pitch": -30.0,
+    "mountYaw": 123.0,
+    "mountPitch": 17.0
+   },
+   "linked": true,
+   "packets": [
+    "hx",
+    {
+     "S08": [
+      61.0,
+      0.0,
+      63.0,
+      10.0,
+      -30.0
+     ]
+    }
+   ],
+   "after": {
+    "pos": [
+     61.0,
+     0.0,
+     63.0
+    ],
+    "yaw": 10.0,
+    "pitch": -30.0
+   },
+   "mountAt": [
+    64.0,
+    0.0,
+    64.0
+   ]
+  },
+  {
+   "case": "order",
+   "kind": "boat",
+   "afterMountEntity": {
+    "rider": [
+     61.0,
+     3.0,
+     63.0
+    ],
+    "mount": [
+     64.0,
+     3.0,
+     64.0
+    ]
+   },
+   "ticks": [
+    {
+     "riderUpdates": [
+      {
+       "riderUpdate": {
+        "rider": [
+         61.0,
+         3.0,
+         63.0
+        ],
+        "mount": [
+         64.0,
+         2.980000000447035,
+         64.0
+        ]
+       }
+      }
+     ],
+     "after": {
+      "rider": [
+       64.4,
+       2.679999988526106,
+       64.0
+      ],
+      "mount": [
+       64.0,
+       2.980000000447035,
+       64.0
+      ]
+     },
+     "err": ""
+    },
+    {
+     "riderUpdates": [
+      {
+       "riderUpdate": {
+        "rider": [
+         64.4,
+         2.679999988526106,
+         64.0
+        ],
+        "mount": [
+         64.0,
+         2.921000002004206,
+         64.0
+        ]
+       }
+      }
+     ],
+     "after": {
+      "rider": [
+       64.4,
+       2.620999990083277,
+       64.0
+      ],
+      "mount": [
+       64.0,
+       2.921000002004206,
+       64.0
+      ]
+     },
+     "err": ""
+    },
+    {
+     "riderUpdates": [
+      {
+       "riderUpdate": {
+        "rider": [
+         64.4,
+         2.620999990083277,
+         64.0
+        ],
+        "mount": [
+         64.0,
+         2.824950005080923,
+         64.0
+        ]
+       }
+      }
+     ],
+     "after": {
+      "rider": [
+       64.4,
+       2.524949993159994,
+       64.0
+      ],
+      "mount": [
+       64.0,
+       2.824950005080923,
+       64.0
+      ]
+     },
+     "err": ""
+    },
+    {
+     "riderUpdates": [
+      {
+       "riderUpdate": {
+        "rider": [
+         64.4,
+         2.524949993159994,
+         64.0
+        ],
+        "mount": [
+         64.0,
+         2.693702510042879,
+         64.0
+        ]
+       }
+      }
+     ],
+     "after": {
+      "rider": [
+       64.4,
+       2.39370249812195,
+       64.0
+      ],
+      "mount": [
+       64.0,
+       2.693702510042879,
+       64.0
+      ]
+     },
+     "err": ""
+    }
+   ]
+  },
+  {
+   "case": "handshake",
+   "kind": "cart",
+   "via": "xs.c(yz)",
+   "returned": true,
+   "err": "",
+   "before": {
+    "pos": [
+     61.0,
+     0.0,
+     63.0
+    ],
+    "yaw": 10.0,
+    "pitch": -30.0,
+    "mountYaw": 123.0,
+    "mountPitch": 17.0
+   },
+   "linked": true,
+   "packets": [
+    "hx",
+    {
+     "S08": [
+      61.0,
+      0.0,
+      63.0,
+      10.0,
+      -30.0
+     ]
+    }
+   ],
+   "after": {
+    "pos": [
+     61.0,
+     0.0,
+     63.0
+    ],
+    "yaw": 10.0,
+    "pitch": -30.0
+   },
+   "mountAt": [
+    64.0,
+    0.0,
+    64.0
+   ]
+  },
+  {
+   "case": "order",
+   "kind": "cart",
+   "afterMountEntity": {
+    "rider": [
+     61.0,
+     3.0,
+     63.0
+    ],
+    "mount": [
+     64.0,
+     3.0,
+     64.0
+    ]
+   },
+   "ticks": [
+    {
+     "riderUpdates": [
+      {
+       "riderUpdate": {
+        "rider": [
+         61.0,
+         3.0,
+         63.0
+        ],
+        "mount": [
+         64.0,
+         2.980000000447035,
+         64.0
+        ]
+       }
+      }
+     ],
+     "after": {
+      "rider": [
+       64.0,
+       2.679999988526106,
+       64.0
+      ],
+      "mount": [
+       64.0,
+       2.980000000447035,
+       64.0
+      ]
+     },
+     "err": ""
+    },
+    {
+     "riderUpdates": [
+      {
+       "riderUpdate": {
+        "rider": [
+         64.0,
+         2.679999988526106,
+         64.0
+        ],
+        "mount": [
+         64.0,
+         2.921000002004206,
+         64.0
+        ]
+       }
+      }
+     ],
+     "after": {
+      "rider": [
+       64.0,
+       2.620999990083277,
+       64.0
+      ],
+      "mount": [
+       64.0,
+       2.921000002004206,
+       64.0
+      ]
+     },
+     "err": ""
+    },
+    {
+     "riderUpdates": [
+      {
+       "riderUpdate": {
+        "rider": [
+         64.0,
+         2.620999990083277,
+         64.0
+        ],
+        "mount": [
+         64.0,
+         2.824950005080923,
+         64.0
+        ]
+       }
+      }
+     ],
+     "after": {
+      "rider": [
+       64.0,
+       2.524949993159994,
+       64.0
+      ],
+      "mount": [
+       64.0,
+       2.824950005080923,
+       64.0
+      ]
+     },
+     "err": ""
+    },
+    {
+     "riderUpdates": [
+      {
+       "riderUpdate": {
+        "rider": [
+         64.0,
+         2.524949993159994,
+         64.0
+        ],
+        "mount": [
+         64.0,
+         2.693702510042879,
+         64.0
+        ]
+       }
+      }
+     ],
+     "after": {
+      "rider": [
+       64.0,
+       2.39370249812195,
+       64.0
+      ],
+      "mount": [
+       64.0,
+       2.693702510042879,
+       64.0
+      ]
+     },
+     "err": ""
+    }
+   ]
+  }
+ ]
+}

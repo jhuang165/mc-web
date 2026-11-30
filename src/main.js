@@ -3884,6 +3884,7 @@ function edit(place = false) {
     },
     openHopper: (hopper, key) => { openContainer(new HopperContainer(survival.inventory, hopper, () => { saved = false; }), "hopper", key); syncContainerState(); },
     openHorse: (e) => { openHorse(e); syncContainerState(); },
+    setLook: (y, p) => { yaw = y; pitch = p; }, // b104 horse104: EntityHorse.mountTo's look copy (mountLook clamps)
     openDispenser: (dispenser, key, _block, title = DISPENSER_TITLE) => { openContainer(Object.assign(new DispenserContainer(survival.inventory, dispenser, () => { saved = false; }), typeof dispenser.name === "string" ? { title: dispenser.name, titleLocalized: true } : { title }), "dispenser", key); syncContainerState(); },
     breakBlock: breakBlockPacket,
     clientEyeInWater,
