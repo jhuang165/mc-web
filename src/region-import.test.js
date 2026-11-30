@@ -147,7 +147,7 @@ test('chests, furnaces, dropped items and mobs convert; other tile entities and 
   const chest = player.chests['49,70,49'];
   assert.equal(chest.facing, 4);
   assert.deepEqual(chest.items.slice(0, 5), [{id: 3, count: 64, damage: 0}, {id: 102, count: 1, damage: 40}, {id: 19, count: 12, damage: 14}, null, {id: 115, count: 1, damage: 0, enchantments: []}]);
-  assert.deepEqual(chest.items[26], {id: 303, count: 64, damage: 0});
+  assert.deepEqual(chest.items[26], {id: 303, count: 99, damage: 0}); // b104 lead: tiles104, a chest stack keeps its raw Count above the maximum (ItemStack.loadItemStackFromNBT keeps the byte; executed records in tiles104-reference.json)
   assert.deepEqual(chest.items[5], {id: 115, count: 1, damage: 12, enchantments:[{id:16,lvl:3}], repairCost:9, displayName:'Found sword', unbreakable:true});
   assert.deepEqual(chest.items[6], {id: 365, count: 1, damage: 0, stored:[{id:16,lvl:2}], storedEnchantments:[{id:16,lvl:2}], repairCost:4});
   assert.deepEqual(chest.items[7], {id: 400, count: 1, damage: 0, color: 0x33aabb});
@@ -162,7 +162,7 @@ test('chests, furnaces, dropped items and mobs convert; other tile entities and 
   assert.equal(player.mode ?? record.mode, 'survival');
   assert.deepEqual(report.tileEntities, {total: 5, converted: {Chest: 1, Furnace: 1, Skull: 1},
     lost: [{id: 'Chest', count: 1}, {id: 'Chest (outside its chunk)', count: 1}]});
-  assert.deepEqual(report.items, {converted: 12, lost: [{id: '4000:0', count: 2}, {id: 'slot 200', count: 1}], tagsStripped: 0, clamped: 1});
+  assert.deepEqual(report.items, {converted: 12, lost: [{id: '4000:0', count: 2}, {id: 'slot 200', count: 1}], tagsStripped: 0, clamped: 0}); // b104 lead: the 99 diamonds keep their raw Count (tiles104)
   assert.deepEqual(report.entities, {total: 5, converted: {Item: 1, Pig: 1, Skeleton: 1}, lost: [{id: 'Chicken', count: 1}, {id: 'Item (unsupported stack)', count: 1}]});
   assert.equal(report.scheduledTicks, 1);
   assert.deepEqual(report.blocks.unsupported, []);
