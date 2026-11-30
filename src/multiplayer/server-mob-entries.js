@@ -237,7 +237,7 @@ export class SharedMobTracker extends MobTracker {
     let look = null, late = null; // b88 track88
     eachValue96(this.watchers, (w) => {
       const fresh = !!w.fresh?.(); // b72 mpstream72: columns sent / unloaded this tick
-      if (w.joining || fresh) (look ??= []).push(w);
+      if (w.joining || fresh) { (look ??= []).push(w); w.looked = this.tick; } // b104 mpobjects104: tried at its own slot this pass
       if (w.joining && w.sameTick?.()) { (late ??= []).push(w); w.late89 = true; } // b89 mobpackets89: not tried by the spawn try of this pass's new entries
       w.joining = false;
     });
