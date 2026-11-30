@@ -61,7 +61,8 @@ export class PlayerInventory {
   }
   // `allowEmpty` keeps a size-0 stack (ItemStack.damageItem leaves a Thorns-broken piece at size 0, a container click can move it into the
   // main inventory, and InventoryPlayer.readFromNBT keeps it in either part).
-  read(s, allowEmpty = false) {
+  // `rawCount` (container tiles): TileEntity*.readFromNBT keep the Count byte whatever the item's maximum (b104 tiles104), so a saved 65 or 127 stays; the player's own slots still cut it.
+  read(s, allowEmpty = false, rawCount = false) {
     // Saves from before ItemDye (id 351) kept bone meal as internal item 310.
     if (s && typeof s === "object" && s.id === 310) s = { ...s, id: 351, damage: 15 };
     const item = s && typeof s === "object" && s.id ? this.items[s.id] : null,
@@ -77,7 +78,7 @@ export class PlayerInventory {
     if ((s.id === 10 && s.rawId === 8) || (s.id === 42 && s.rawId === 10)) metadata.rawId = s.rawId; // b79 falling79: flowing water/lava ItemBlock (original 8/10) shares the still item; rawId writes the saved id back
     Object.assign(metadata, readFireworkTags(s), readBookTags(s), readItemTags(s));
     const storedList = item.storesEnchantments ? normalizeStored(s.storedEnchantments ?? s.stored) ?? [] : s.stored;
-    return makeStack(s.id, Math.min(count, item.stack ?? STACK_LIMIT), Math.max(0, Math.min(item.durability || (item.variants?.length ?? 1) - 1, Math.floor(Number(s.damage) || 0))), storedList, metadata);
+    return makeStack(s.id, rawCount ? Math.min(count, 127) : Math.min(count, item.stack ?? STACK_LIMIT), Math.max(0, Math.min(item.durability || (item.variants?.length ?? 1) - 1, Math.floor(Number(s.damage) || 0))), storedList, metadata);
   }
   maxStack(s) { return this.items[s.id]?.stack ?? STACK_LIMIT; }
   maxDamage(s) { return this.items[s.id]?.durability || 0; }

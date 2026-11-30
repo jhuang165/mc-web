@@ -137,7 +137,7 @@ export function readContainerTile(id, tile, { convertItem = itemStackFromNbt, in
     let slot = get(entry, 'Slot', NBT.BYTE, 0);
     if (unsigned) slot &= 255;
     if (slot < 0 || slot >= size) { invalidSlot(slot); continue; }
-    const lost = [], stack = convertItem(entry, { ignored: lost, allowEmpty: true }); // every container tile keeps Count 0 and -1 (neg-stacks-reference.json tileRead)
+    const lost = [], stack = convertItem(entry, { ignored: lost, allowEmpty: true, keepCount: true }); // every container tile keeps Count 0 and -1 (neg-stacks-reference.json tileRead)
     ignored.push(...lost.map(k => `Items[${slot}].tag.${k}`));
     if (stack) items[slot] = stack;
   }
@@ -486,7 +486,7 @@ export async function importJavaRegionArea(regions, options = {}) {
   };
 
   // `allowEmpty` (player inventory and mob Equipment) keeps Count 0 as ItemStack.loadItemStackFromNBT does (zero-stacks-reference.json).
-  function convertItem(compound, { allowEmpty = false } = {}) {
+  function convertItem(compound, { allowEmpty = false, keepCount = false } = {}) {
     const id = get(compound, 'id', NBT.SHORT), count = get(compound, 'Count', NBT.BYTE, 0), damage = get(compound, 'Damage', NBT.SHORT, 0);
     const mapped = id === undefined ? null : itemFromOriginal(id, damage);
     if (!mapped || (!allowEmpty && count <= 0)) {
@@ -494,10 +494,10 @@ export async function importJavaRegionArea(regions, options = {}) {
       return null;
     }
     const limit = ITEMS[mapped.id].stack ?? 64;
-    const stack = { id: mapped.id, count: Math.min(count, limit), damage: mapped.damage };
+    const stack = { id: mapped.id, count: keepCount ? count : Math.min(count, limit), damage: mapped.damage }; // keepCount (container tiles): the Count byte as read
     const nbt = get(compound, 'tag', NBT.COMPOUND);
     if (nbt && readItemTag(stack, nbt).length) report.items.tagsStripped++;
-    if (mapped.clamped || count > limit) report.items.clamped++;
+    if (mapped.clamped || (count > limit && !keepCount)) report.items.clamped++;
     report.items.converted++;
     return stack;
   }

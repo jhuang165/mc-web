@@ -48,6 +48,8 @@ const WHEAT = 59, CARROTS = 141, POTATOES = 142, FIRE = 51, TNT_BLOCK = 46, FLOW
 const RAILS = new Set([66, 27, 28, 157]);
 const isLiquidId = (b) => b >= 8 && b <= 11;
 
+// TileEntityDispenser.setInventorySlotContents (apb.a) cuts a stack above getInventoryStackLimit (64): the 126 left after one item left a loaded 127 stack are 64 (executed, tiles104-reference.json).
+const capSlot = (s) => { if (s && s.count > 64) s.count = 64; return s; };
 const one = (s) => copyStack({ ...s, count: 1 });
 const key = (x, y, z) => `${x},${y},${z}`;
 
@@ -140,7 +142,7 @@ export class Dispensing {
     const stack = tile.items[slot];
     if (dropper) { this.dropperDispense(w, x, y, z, facing, tile, slot, stack); return; }
     const result = this.dispense(w, x, y, z, facing, stack);
-    tile.items[slot] = result && result.count !== 0 ? result : null;
+    tile.items[slot] = capSlot(result && result.count !== 0 ? result : null);
     this.changed(w, [key(x, y, z)]);
   }
   // BlockDropper.dispense: into the facing inventory when there is one (TileEntityHopper.func_145889_a), else the default throw.
@@ -160,7 +162,7 @@ export class Dispensing {
       result = this.dispense(w, x, y, z, facing, stack, DEFAULT);
       if (result && result.count === 0) result = null;
     }
-    tile.items[slot] = result;
+    tile.items[slot] = capSlot(result);
     this.changed(w, [key(x, y, z)]);
   }
   // World.func_147453_f: comparators next to a changed container re-read it (LiveRedstone.containerChanged), and the save flag.

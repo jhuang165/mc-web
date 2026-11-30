@@ -33,7 +33,7 @@ const plain = (t) => {
 };
 const BLOCK = { Sign: 63, MobSpawner: 52, Furnace: 61, Cauldron: 117, Hopper: 154, Trap: 23, Dropper: 158, Chest: 54 };
 // A stack count above the item's maximum or below 1 is the port's own inventory limit (region import reports it as clamped); native keeps the raw byte.
-const portLimit = (r) => /Count (65|negative)/.test(r.label);
+const portLimit = () => false; // b104 tiles104: the Count rows replay too now
 const noXyz = (o) => { for (const k of ["x", "y", "z", "id"]) delete o.v[k]; return o; };
 
 test("reference has the audited rows", () => {

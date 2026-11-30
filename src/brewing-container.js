@@ -5,6 +5,12 @@ import { Container, Slot, StackArray } from "./inventory.js";
 import { isPotionIngredient, isBottleOrPotion, INGREDIENT_SLOT } from "./brewing.js";
 
 export const BREWING_TITLE = "Brewing Stand";
+// TileEntityBrewingStand (aov): decrStackSize hands over and clears the whole stack whatever the amount (executed, tiles104-reference.json: a right click on a loaded 65 stack takes 65,
+// Q drops 65), and setInventorySlotContents stores the stack as is (no cut to 64, unlike the furnace, chest, dispenser and hopper tiles).
+class BrewingArray extends StackArray {
+  setStack(i, s) { this.stacks[i] = s; this.onChange?.(); }
+  decr(i) { const s = this.stacks[i] ?? null; if (s) { this.stacks[i] = null; this.onChange?.(); } return s; }
+}
 class IngredientSlot extends Slot { valid(s) { return !!s && isPotionIngredient(s); } }
 class BottleSlot extends Slot {
   constructor(inv, index, x, y, owner) { super(inv, index, x, y); this.owner = owner; }
@@ -22,7 +28,7 @@ export class BrewingContainer extends Container {
     this.title = view.customName || title;
     if (view.customName) this.titleLocalized = true; // isInventoryNameLocalized: shown unchanged
     this.onPotionTaken = null; // (stack) => void, set by the host: single player main.js, the dedicated server window (server-containers.js)
-    this.tile = new StackArray(view.slots, onChange);
+    this.tile = new BrewingArray(view.slots, onChange);
     this.addSlot(new BottleSlot(this.tile, 0, 56, 46, this));
     this.addSlot(new BottleSlot(this.tile, 1, 79, 53, this));
     this.addSlot(new BottleSlot(this.tile, 2, 102, 46, this));

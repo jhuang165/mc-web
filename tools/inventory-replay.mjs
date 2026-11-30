@@ -72,7 +72,7 @@ export function replay(script){
    case 'armorinfo':{const item=ITEMS[MC_IDS[a[1]]];results.push([item.armor,item.defense,item.durability]);break;}
    case 'wear':inv.armor[+a[1]]=stack(a,2);break;
    case 'hurt':{const d=Math.fround(+a[1]),wear=Math.floor(Math.max(1,Math.fround(d/4))),before=inv.armor.map(copyStack),n=p.applyArmor(d);before.forEach((s,i)=>{if(s&&!inv.armor[i])broken.push(json({...s,damage:s.damage+wear}));});results.push([javaFloat(n),p.armorValue]);break;}
-   case 'put':container.slots[+a[1]].put(stack(a,2));break;
+   case 'put':{const st=stack(a,2);container.slots[+a[1]].put(st);st.count=+a[3];break;} // b104 tiles104: the load path (readFromNBT) keeps a count above the slot limit that setStack cuts
    case 'cursor':inv.cursor=stack(a,1);break;
    case 'select':inv.current=+a[1];break;
    case 'click':results.push(json(container.click(+a[1],+a[2],+a[3])));break;

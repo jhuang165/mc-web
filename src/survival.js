@@ -653,7 +653,7 @@ export class Survival {
     for (const [key, f] of Object.entries(data.furnaces || {})) {
       if (!/^-?\d+,\d+,-?\d+$/.test(key) || !f || typeof f !== "object") continue;
       this.furnaces[key] = {
-        items: legacyFurnace(f, (s) => this.inventory.read(s)),
+        items: legacyFurnace(f, (s) => this.inventory.read(s, true, true)), // b104 tiles104: container tiles keep Count 0, negative and above-maximum bytes
         burn: Math.floor(clamp(f.burn, -32768, 32767, 0)), // b103 tiles103: furnaceBurnTime / furnaceCookTime are shorts (readShort/setShort): a negative or large saved value is kept, not clamped
         burnTotal: Math.floor(clamp(f.burnTotal, 0, 20000, 0)),
         cook: Math.floor(clamp(f.cook, -32768, 32767, 0)),
@@ -666,7 +666,7 @@ export class Survival {
     for (const [key, c] of Object.entries(data.chests || {})) {
       if (!/^-?\d+,\d+,-?\d+$/.test(key) || !c || typeof c !== "object") continue;
       const chest = newChest(FACING[c.facing] ? c.facing : 3);
-      if (Array.isArray(c.items)) c.items.slice(0, CHEST_SLOTS).forEach((s, i) => (chest.items[i] = this.inventory.read(s)));
+      if (Array.isArray(c.items)) c.items.slice(0, CHEST_SLOTS).forEach((s, i) => (chest.items[i] = this.inventory.read(s, true, true)));
       if (hasTileName(c.name)) chest.name = c.name; // TileEntityChest CustomName
       this.chests[key] = chest;
     }
@@ -679,7 +679,7 @@ export class Survival {
     for (const [key, d] of Object.entries(data.dispensers || {})) {
       if (!/^-?\d+,\d+,-?\d+$/.test(key) || !d || typeof d !== "object") continue;
       const dispenser = newDispenser();
-      if (Array.isArray(d.items)) d.items.slice(0, DISPENSER_SLOTS).forEach((s, i) => (dispenser.items[i] = this.inventory.read(s)));
+      if (Array.isArray(d.items)) d.items.slice(0, DISPENSER_SLOTS).forEach((s, i) => (dispenser.items[i] = this.inventory.read(s, true, true)));
       if (typeof d.name === "string") dispenser.name = d.name; // TileEntityDispenser.hasCustomInventoryName is name != null: "" counts (probed) // TileEntityDispenser/Dropper CustomName
       this.dispensers[key] = dispenser;
     }
@@ -688,7 +688,7 @@ export class Survival {
     for (const [key, h] of Object.entries(data.hoppers || {})) {
       if (!/^-?\d+,\d+,-?\d+$/.test(key) || !h || typeof h !== "object") continue;
       const hopper = { items: Array(5).fill(null), cooldown: Number.isInteger(h.cooldown) ? h.cooldown | 0 : 0, /* b103 tiles103: TransferCooldown is any int (readFromNBT getInteger); updateEntity counts a large one down and resets a negative one */ name: typeof h.name === "string" && h.name ? h.name.slice(0, 64) : null };
-      if (Array.isArray(h.items)) h.items.slice(0, 5).forEach((s, i) => (hopper.items[i] = this.inventory.read(s, true))); // Count 0 kept (TileEntityHopper.readFromNBT, probed)
+      if (Array.isArray(h.items)) h.items.slice(0, 5).forEach((s, i) => (hopper.items[i] = this.inventory.read(s, true, true))); // Count 0 kept (TileEntityHopper.readFromNBT, probed)
       this.hoppers[key] = hopper;
     }
     // TileEntityBrewingStand: four slots (bottles 0-2, ingredient 3) and BrewTime.
@@ -696,7 +696,7 @@ export class Survival {
     for (const [key, b] of Object.entries(data.brewing || {})) {
       if (!/^-?\d+,\d+,-?\d+$/.test(key) || !b || typeof b !== "object") continue;
       const tile = { items: [null, null, null, null], brewTime: Number.isInteger(b.brewTime) ? (b.brewTime << 16) >> 16 : 0 }; // b103 tiles103: BrewTime is a short, any value (brewing.js counts it down, a negative one restarts at 400 when a brew is possible)
-      if (Array.isArray(b.items)) b.items.slice(0, 4).forEach((st, i) => (tile.items[i] = this.inventory.read(st)));
+      if (Array.isArray(b.items)) b.items.slice(0, 4).forEach((st, i) => (tile.items[i] = this.inventory.read(st, true, true)));
       if (hasTileName(b.name)) tile.name = b.name; // TileEntityBrewingStand CustomName
       this.brewing[key] = tile;
     }
