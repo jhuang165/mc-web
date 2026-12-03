@@ -2,6 +2,47 @@
 
 Verified against `src/`, the generated parity catalogues and the research docs on branch b11-catalogue. This list is not a parity claim: rows marked Partial elsewhere in the catalogues still need audits that are not listed here. Where a research doc contradicts the code (for example `slime.md` saying magma cubes are missing, `eye-of-ender.md` saying there is no End), the code and tests were treated as authoritative and the doc is stale.
 
+## Done in batch 105
+
+Batch 105 covered these areas (track agents ran on Sonnet):
+- **Horses and riding.** On the dedicated server a saddled pig steered with a carrot on a stick matches seven executed pig records tick for tick, turns included. A ridden horse on the server equals the single-player ridden horse and follows `wi.e(FF)`: the rider's yaw, pitch times 0.5, strafe times 0.5 and backward times 0.25. Neither needed a fix. The three `nh.a(jd)` checks (moved too quickly, moved wrongly, newly colliding) run behind `MC_MOVECHECK105=on`, which is off by default (`server-move-check.js`). With it on, 18 walking, sprinting, stair, pool and ladder runs gave no correction. The browser client sends no position, so these checks can only compare the server with its own copy.
+- **Abilities.** The multiplayer client now applies the game type on S01 and S07 as well as on S2B (`joinGameType`, `respawnGameType`). allowEdit and the flags come from the mode, and a respawn wipes the S39 flags as natively. Block hits read allowEdit. Void fog reads the S39 `isCreativeMode` flag instead of the mode. A scan of every jar class for ability reads found no other client reader to fix.
+- **The dedicated server.** A dead player keeps its experience until the respawn; the death orbs read the level at death tick 20, and the S1F is still sent while the player is dead. Each removed effect sends its own S1E, before the S1D of an effect re-added in the same tick, and a respawn sends none. Milk and `/effect clear` now remove effects one by one, so Absorption is taken back, in single player too.
+- **Multiplayer objects.** A mob's gear S04 goes before a status sent to the same mob during the world loop. Statuses from hits handled before the tick, and the crit S0B, go ahead of the loop packets. A player who starts watching a mob during the pass gets only the loop statuses of entities that update after it.
+- **Kill credit.** A sleeping player picks up items, arrows and orbs with a 0.2 x 0.2 box, and dispenser armour finds a sleeper by that box, in single player and on the server. The dragon's recentlyHit and attackingPlayer now count down; before, one hit kept the credit forever. A dragon killed by a crystal blast scores mobKills for the last player who hit it, with no kill-by-type stat. Dragon XP (12000 every kill) and the unconditional portal and egg were re-read and are native.
+- **Server speed.** Behind `MC_MPPERF105=on|off|verify`: indexed loops in `runExtraTurns`, the item tick and the stats mob tick, and a shared list of ladder sides. Hashes are unchanged; heap growth is about 0.5% lower and the time change is within noise.
+- **The single-player copy.** Primed TNT in a dimension stash keeps its placer: the living player, or the dead body after a respawn. The Overworld away run gives that blast the placer's knockback, Looting, Creative flag and kill. Opening the world from the title screen drops the placer, as natively.
+- **Tiles.** The player inventory keeps raw Counts (above the maximum, 0 and negative) on load and import. The crafting grid no longer cuts a stack, since a number-key swap reaches it natively. The ender chest keeps 0 and negative Counts and cuts anything above 64 to 64 for every item. Chest and hopper carts keep raw Counts. 1741 executed records (`Tiles105Probe`).
+- **Entity NBT.** `Entnbt105Probe` runs 412 summon rows for the seven carts, falling blocks, primed TNT, rockets and the ender crystal. Fixes: an imported command cart with no CustomName no longer crashes the export (it defaults to "@" with TrackOutput true, and LastOutput is normalised); cart Items keep 0 and negative Counts and the last entry for a slot; a rocket's FireworksItem keeps its Count; a falling block keeps its loaded Data; a crystal keeps its pitch. The slime renderer already used the signed byte.
+- **Mob records.** 14 executed snow golem records replay after two fixes: the pathfinder walks through snow layers, and the golem avoids water. Eight cave spider records and two direct ghast fireball hits replay with no divergence.
+
+Found wrong in the batch 104 list:
+- "`removeEffect` and `clearEffects` count nothing": each removal already counted an S1E on the next tick. The real gaps were a same-tick re-add and the respawn.
+- "The stats loading window is natively 1 or 2 ticks": it is 0, 1 or 2, set by the phase between two threads, so no fixed port rule can be native. The one-tick model is the most common outcome and stays.
+- "The player inventory cuts over-maximum stacks on load" was a port limit, not native.
+- "The slime renderer draws at the int box size" was stale; it already used the signed byte.
+- "Argument boxing in `moveEntityBody`" did not reproduce.
+- The lead's briefs said the ender chest keeps raw Counts and that S39 follows S07. The ender chest cuts above 64, and S39 comes first.
+
+Still open from batch 105:
+- **Multiplayer.**
+  - Movement checks: `MC_MOVECHECK105` stays off. The client sends no position, so the three checks need client-reported positions and client prediction before they can catch anything. Building that is the user's decision.
+  - The dedicated server: the respawner's tracker spawns of mobs and objects are still not counted (it needs a count-only path through `startPackets`). An effect added and removed within one tick counts neither S1D nor S1E. The client zeroes its own experience at death, where native keeps it until the respawn; this is not visible.
+  - Multiplayer objects: the hanging S13's flush slot is not modelled. A mob's gear S04 without a status still goes in the tracker flush. The watcher rule uses entry order as the entity-list order.
+  - Speed: `movePlayer` allocations (2.7% of heap, shared with single player) are the largest item left. The `next` sites, `players.values()` loops and `plain` copies are each below 1%.
+  - Mob records: the direct ghast hit's knockback is not replayed on the dedicated server.
+  - Server commands: /publish stays off. End island tails past 128 blocks are cut on some seeds (left for the user's decision). WebSocket compression stays off.
+  - Not seen in a browser: two `mobs` messages in one tick, the S07 game type reset, void fog when the flag and the mode disagree, plus the batch 67 to 104 lists.
+- **Single player.**
+  - The copy: if the player dies in the Overworld while a Nether or End stash holds their TNT, the new player becomes the placer (natively the old body). The away run uses the traced position, sampled about once a second. The Nether Teleporter's terrain read stays on the page thread; moving it needs a probe with a real chunk provider.
+  - Kill credit: a mob a player hit that then dies of fire or a fall scores no mobKills in single player (it needs a CombatTracker). Only the dragon is handled.
+  - Tiles: mob Equipment still cuts to 64 on load (`java-mobs.js`). Cart transfers with 0 or negative stacks and the 3x3 workbench grid have no executed records.
+  - Entity NBT: firework star and rocket item tags are normalised (natively kept raw). The object tick rows were not replayed through the live world.
+  - Mob records: the pathfinder treats carpet, portals, fire and other unlisted non-solid blocks as walls, where native reads `blocksMovement`. A fireball's fire uses an unseeded Random.
+  - Not seen in a browser: the snow golem trail, a 127 stack in the hotbar and grid, TNT across a portal, a size -2 slime, the raw horse coat, plus the batch 100 to 104 lists.
+- **Rendering.** No native pixel capture.
+- **Effects.** The game uses the Java 8 effect order; which JRE 1.7.10 players ran is not settled.
+
 ## Done in batch 104
 
 Batch 104 covered these areas (track agents ran on Sonnet):
@@ -25,24 +66,7 @@ Found wrong in the batch 103 list:
 - "Container counts are clamped by design" was a port limit.
 - The S39 / S07 order: the server sends S39 first.
 
-Still open from batch 104:
-- **Multiplayer.**
-  - Teleports and riding: how the rider's yaw steers a horse or a carrot-led pig is not re-checked; the three `nh` re-teleports have no port analogue.
-  - The dedicated server: the respawner's tracker spawns of mobs and objects are not counted; `removeEffect` and `clearEffects` count nothing (natively probably an S1E each).
-  - Multiplayer objects: a loop-time status can precede the S04 of a mob whose gear changed; the crit S0B is sent after the whole `mobs` message; the hanging S13's flush slot is not modelled.
-  - Abilities: the client applies the game type reset only on S2B, not on S01 or S07 (no conflicting S39 is ever sent).
-  - Kill credit: a sleeper's pickup box and dispenser armour still use the standing box; a dragon killed through a crystal blast is unchecked.
-  - Speed: argument boxing in `moveEntityBody`, the `next` tail, and the packet copies in `plain`; nothing above about 2.6% of heap.
-  - Server commands: /publish stays off. End island tails past 128 blocks are cut on some seeds (left for the user's decision). WebSocket compression stays off.
-  - Not seen in a browser: the horse mount look, entity middle-click, the S39 anvil and enchanting text, plus the batch 67 to 103 lists.
-- **Single player.**
-  - The copy: the stats loading window stays one tick (natively 1 or 2); the Nether destination's Teleporter terrain read stays on the page thread (up to about 50 ms inside the yielding step machine); TNT kept in another dimension's stash loses its placer.
-  - Tiles: the crafting grid still clamps a stack and the player inventory cuts over-maximum stacks on load.
-  - Entity NBT: the slime renderer draws at the int box size; the raw horse coat and a chested type 0 horse's model are unseen.
-  - Mob records: a fireball's fire uses an unseeded native Random and cannot be replayed.
-  - Not seen in a browser: TNT after death, an over-maximum stack in a slot, plus the batch 100 to 103 lists.
-- **Rendering.** No native pixel capture.
-- **Effects.** The game uses the Java 8 effect order; which JRE 1.7.10 players ran is not settled.
+Still open from batch 104: carried into "Still open from batch 105" above, less what batch 105 fixed or found wrong.
 
 ## Done in batch 103
 

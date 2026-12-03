@@ -312,7 +312,8 @@ test("held items place through the live path: door items on the top face, pane i
   s = state(WOODEN_DOOR_ITEM);
   r = placeHeldBlock(s, { id: WOODEN_DOOR_ITEM, item: ITEMS[WOODEN_DOOR_ITEM], target: { block: [X, Y - 1, Z], adjacent: [X, Y, Z] } });
   assert.equal(r.placed, true);
-  assert.deepEqual([world.get(X, Y, Z), world.get(X, Y + 1, Z), s.survival.count(WOODEN_DOOR_ITEM)], [WOODEN_DOOR, WOODEN_DOOR, 0]);
+  // b105 tiles105 (executed yx.b): a loaded door stack of 2 keeps its raw Count, so one placement leaves 1.
+  assert.deepEqual([world.get(X, Y, Z), world.get(X, Y + 1, Z), s.survival.count(WOODEN_DOOR_ITEM)], [WOODEN_DOOR, WOODEN_DOOR, 1]);
   r = placeHeldBlock(state(WOODEN_DOOR_ITEM), { id: WOODEN_DOOR_ITEM, item: ITEMS[WOODEN_DOOR_ITEM], target: { block: [X, Y - 1, Z], adjacent: [X + 1, Y - 1, Z] } });
   assert.equal(r.placed, false);
 });

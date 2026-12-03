@@ -177,6 +177,22 @@ Batch 101 (2026-11-27, ten tracks in `../wt101-<name>` on `batch101-<track>101`,
 - Verification: one full `npm test` on the merged tree: 11071/11071. Build and bridge tests ok. No browser checks.
 - Open: "Still open from batch 101" in `public/research/remaining-gaps.md`.
 
+Batch 105 (2026-12-03, ten tracks in `../wt105-<name>` on `batch105-<track>105`, cut from a7a09c06f, merged --no-ff on `batch105-lead`; track agents ran on Sonnet; shared rules `../artifacts/b105-lead/track-rules.md`; lead note `b105-lead-track.md`; no browser checks or full test runs in tracks):
+- 0.134.0, by track (details in the `*-b105-track.md` notes and "Done in batch 105" in `public/research/remaining-gaps.md`):
+  - horse105: server pig and horse steering proved native (pig records, `wi.e(FF)`); the three `nh.a(jd)` move checks behind `MC_MOVECHECK105=on`, default off (`server-move-check.js`; the client sends no position).
+  - abilities105: the client applies the game type on S01 and S07 (`joinGameType`, `respawnGameType`, stored allowEdit); void fog reads the S39 creative flag; jar scan of ability readers.
+  - console105: a dead player keeps its experience until the respawn and S1F is sent while dead; one S1E per removed effect, none after a respawn; `Effects.clear()` removes one by one (Absorption taken back).
+  - mpobjects105: gear S04 before the same mob's loop S19; network-phase statuses and the crit S0B ahead of the loop packets (`mobsAndCritMessages`).
+  - credit105: a sleeper's 0.2 pickup box and dispenser armour target; dragon recentlyHit countdown and crystal-blast mobKills credit.
+  - mpperf105: indexed per-tick loops and a shared ladder side list behind `MC_MPPERF105=on|off|verify`; hashes unchanged; moveEntityBody boxing not reproduced.
+  - spcopy105: primed TNT keeps its placer in a dimension stash and in the away run; stats window and Teleporter read audited and left.
+  - tiles105: player inventory raw Counts, no crafting grid cut, ender chest cut to 64, cart raw Counts (`Tiles105Probe`, 1741 records).
+  - entnbt105: `Entnbt105Probe` (412 object rows); command cart export crash, cart Items, rocket FireworksItem Count, falling block Data and crystal pitch fixed.
+  - mobrec105: 14 snow golem records (snow layers passable, golem avoids water), 8 cave spider and 2 direct ghast hit records with no divergence.
+- Lead: one merge conflict (`region-import.js` cart Items, tiles105 against entnbt105), resolved to entnbt105's executed version. Post-merge fix: `books.test.js` and `doors-panes.test.js` follow tiles105's raw player inventory Counts.
+- Verification: one full `npm test` on the merged tree: 11378/11380; both failures fixed in the test files and rerun 21/21. Build and bridge tests ok. No browser checks.
+- Open: "Still open from batch 105" in `public/research/remaining-gaps.md`.
+
 Batch 104 (2026-11-29, ten tracks in `../wt104-<name>` on `batch104-<track>104`, cut from e1d083b9e, merged --no-ff on `batch104-lead`; track agents ran on Sonnet; shared rules `../artifacts/b104-lead/track-rules.md`; lead note `b104-lead-track.md`; no browser checks or full test runs in tracks):
 - 0.133.0, by track (details in the `*-b104-track.md` notes and "Done in batch 104" in `public/research/remaining-gaps.md`):
   - horse104: `Horse104Probe`; the seat follows the mount's update, not the click; a horse copies its look to the rider (`mount-look.js`).

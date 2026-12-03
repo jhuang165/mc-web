@@ -105,10 +105,10 @@ test('tags survive copy, merge identity, inventory read, drops of the stack obje
   b.pages = ['one', 'three'];
   assert.ok(!sameStackItem(a, b));
   const inv = new PlayerInventory(ITEMS, [{ ...a, count: 40 }]);
-  assert.equal(inv.main[0].count, 16, 'written book stacks to 16');
+  assert.equal(inv.main[0].count, 40, 'a loaded Count is kept raw (b105 tiles105, executed yx.b); the written book maximum of 16 is pinned by the item table test');
   assert.deepEqual([inv.main[0].pages, inv.main[0].author, inv.main[0].title], [['one', 'two'], 'Steve', 'Saga']);
   const w = new PlayerInventory(ITEMS, [{ id: WRITABLE, count: 3, pages: ['x'] }]);
-  assert.equal(w.main[0].count, 1);
+  assert.equal(w.main[0].count, 3, 'raw Count kept on load (b105 tiles105)');
   assert.ok(!sameStackItem({ id: WRITABLE, damage: 0 }, { id: WRITABLE, damage: 0, pages: ['x'] }));
 });
 
