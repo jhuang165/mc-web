@@ -4,7 +4,7 @@ import { BLOCKS, HOTBAR, WOOL, WOOL_COLORS, DYE, DYES, RED_FLOWER, RED_FLOWERS, 
 import { SPAWNER_HARDNESS, spawnerXp } from "./spawner-block.js";
 import { ENCHANTED_BOOK_ITEM } from "./enchanted-books.js";
 import { REEDS_ITEM, PAPER, SUGAR } from "./plants.js";
-import {PlayerInventory,PlayerContainer,WorkbenchContainer,FurnaceContainer,ChestContainer,StackArray,makeStack,copyStack} from "./inventory.js";
+import {PlayerInventory,PlayerContainer,WorkbenchContainer,FurnaceContainer,ChestContainer,StackArray,makeStack,copyStack,STACK_LIMIT} from "./inventory.js";
 import {normalCube} from "./world.js";
 import {CHEST_SLOTS,FACING,newChest,openChest} from "./chest.js";
 import {ENDER_SLOTS,ENDER_CHEST,enderOpenable,newEnderTile} from "./chest-blocks.js";
@@ -672,7 +672,7 @@ export class Survival {
     }
     // InventoryEnderChest (EnderItems of the player record): one 27-slot inventory per player, shared by every ender chest.
     this.enderItems = Array(ENDER_SLOTS).fill(null);
-    if (Array.isArray(data.enderItems)) data.enderItems.slice(0, ENDER_SLOTS).forEach((s, i) => (this.enderItems[i] = this.inventory.read(s)));
+    if (Array.isArray(data.enderItems)) data.enderItems.slice(0, ENDER_SLOTS).forEach((s, i) => { const st = this.inventory.read(s, true, true); if (st && st.count > STACK_LIMIT) st.count = STACK_LIMIT; this.enderItems[i] = st; }); // b105 tiles105: InventoryEnderChest.loadInventoryFromNBT goes through setInventorySlotContents (rh.a(int,add)): a Count above 64 is cut to 64 whatever the item's maximum, 0 and negative bytes stay (executed)
     this.enderTiles = {}; // TileEntityEnderChest lid state (users, lid), runtime only
     // TileEntityDispenser contents (Trap tile entity, nine slots); dispensing itself is inert.
     this.dispensers = {};

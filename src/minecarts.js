@@ -205,10 +205,10 @@ export class Minecarts {
     cart.rider = null;
     return true;
   }
-  // setInventorySlotContents with an original stack: counts above 64 are clipped.
+  // EntityMinecartContainer.readEntityFromNBT (bytecode-read, b105 tiles105) stores each ItemStack.loadItemStackFromNBT result straight into the array: the Count byte stays whatever it is (above 64, 0, negative).
   put(cart, slot, it) {
-    if (!(slot >= 0 && slot < cart.slots.length) || !(it?.count > 0)) return;
-    const count = Math.min(64, it.count), mapped = itemFromOriginal(it.id, it.damage ?? 0);
+    if (!(slot >= 0 && slot < cart.slots.length) || !Number.isInteger(it?.count) || it.count < -128 || it.count > 127) return;
+    const count = it.count, mapped = itemFromOriginal(it.id, it.damage ?? 0);
     if (mapped) {
       cart.slots[slot] = copyStack({ id: mapped.id, count, damage: mapped.damage,
         ...(it.stored ? { stored: it.stored } : {}), ...(it.enchantments ? { enchantments: it.enchantments } : {}),

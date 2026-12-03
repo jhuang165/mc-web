@@ -179,9 +179,9 @@ test("saved container tiles keep a Count above the item maximum, 0 and negative 
   assert.deepEqual(c(s.furnaces["1,2,3"].items), [127, 65, -1]);
   assert.deepEqual(c(s.hoppers["1,2,3"].items.slice(0, 2)), [65, -3]);
   assert.deepEqual(c(s.brewing["1,2,3"].items), [2, null, null, 127]);
-  // the player's own slots are not container tiles: still cut to the item maximum
+  // b105 tiles105 (executed, tiles105-reference.json load): InventoryPlayer.readFromNBT keeps the Count byte too, so the player's own slots no longer cut (the batch 104 line here encoded the port limit)
   const p = new Survival({ slots: [rec(4, 100)] }, "survival");
-  assert.equal(p.inventory.main.find(Boolean).count, 64);
+  assert.equal(p.inventory.main.find(Boolean).count, 100);
 });
 
 test("a brewing stand slot gives up its whole stack to any click amount (aov.a(int,int)), not half", () => {
