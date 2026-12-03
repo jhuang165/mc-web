@@ -6,6 +6,7 @@ import { ITEMS } from "./survival.js";
 import { WEB } from "./world.js";
 import { toOriginal } from "./block-registry.js";
 import { originalOfLive } from "./item-names.js";
+import { KillCredit } from "./multiplayer/server-combat-tracker.js"; // b106 credit106: the executed CombatTracker kill-credit port (pure module, no node imports)
 import { movementStat, mountedCentimetres, TELEPORT_SQUARED } from "./movement-stat.js";
 
 const f32 = Math.fround;
@@ -103,12 +104,33 @@ export class StatsLive {
 // the mob hits on the player (for killedBy). `ctx.live` is the StatsLive.
 export function watchMobStats(mobs, { live }) {
   const { stats } = live, death = mobs.onDeath, attack = mobs.attack, baby = mobs.spawnBaby, hit = mobs.hitPlayer;
+  // b106 credit106 (bytecode-read sv.a(ro), rn, sv.aX; the tracker is the one executed against the real classes in combat-best-reference.json): onDeath calls addToPlayerScore on aX(), the CombatTracker's
+  // best attacker, else attackingPlayer (aR, while it stands), else the revenge target, for ANY death (fire, lava, a fall, drowning, a cactus, the void): the lethal hit empties the tracker first
+  // (its entry is the only one left), so those deaths fall back to aR, then to the revenge target. mobKills (and totalKillCount through the scoreboard hook) go to that player; the kill-by-type
+  // stat (Entity.onKillEntity) and the killEnemy achievement go to ro.j() only, so to a hit the player dealt itself.
+  const states = new WeakMap(), damageEntity = mobs.damageEntity, tick = mobs.tick, player = { isPlayer: true, living: true, alive: () => live.playerAlive?.() !== false };
+  const who = (e, source) => {
+    if (source?.player) return player;
+    const by = source?.shooter ?? source?.attacker;
+    return by && by !== e ? { isPlayer: false, living: true, tamedWolf: by.type === "wolf" && (by.tamed === true || !!by.owner), alive: () => !by.dead && !(by.health <= 0) } : null;
+  };
+  const stateOf = (e) => { let st = states.get(e); if (!st) states.set(e, st = new KillCredit()); return st; };
+  if (typeof damageEntity === "function") mobs.damageEntity = function (e, amount, name, source, ...rest) {
+    this.lastDealt = 0;
+    const result = damageEntity.call(this, e, amount, name, source, ...rest);
+    stateOf(e).hit(who(e, source), this.lastDealt, e.age | 0, e.health > 0); // amount after armour (entities.js damageEntity sets lastDealt)
+    return result;
+  };
+  mobs.noteHit = function (e, dealt, source) { stateOf(e).hit(who(e, source), dealt, e.age | 0, e.health > 0); }; // dragon-mobs.js: its own hurt is not a damageEntity call
+  if (typeof tick === "function") mobs.tick = function (...a) { const list = this.entities; for (let k = 0; k < list.length; k++) states.get(list[k])?.tick(list[k].age | 0); return tick.apply(this, a); }; // sv.C drops a dead or 100-tick-old revenge target in the victim's own update
   mobs.onDeath = function (e, source = {}) {
-    const result = death.call(this, e, source);
-    if (source.player) {
-      stats.increment(STAT.mobKills);
-      stats.kill(e.type);
-    } else if (e.type === "ender_dragon" && e.attackingPlayer != null) stats.increment(STAT.mobKills); // b105 credit105 (bytecode-read sv.a(ro): addToPlayerScore on aX(), onKillEntity only on the source's entity): a crystal-heal kill credits the last player to hit (aR) with the score but no kill-by-type stat
+    const result = death.call(this, e, source), st = states.get(e);
+    states.delete(e);
+    // A kill the player dealt is always credited (its lethal entry is the tracker's only one); else the tracker's credit, only when it names the player.
+    const credited = !!source.player || (st ? !!st.killer(e.age | 0, e.recentlyHit, e.health > 0, undefined, e.attackingPlayer != null)?.isPlayer : false);
+    if (credited) stats.increment(STAT.mobKills);
+    if (source.player) stats.kill(e.type);
+    else if (!st && e.type === "ender_dragon" && e.attackingPlayer != null) stats.increment(STAT.mobKills); // b105 credit105: a crystal-heal kill with no recorded hit still credits the last player to hit (aR)
     return result;
   };
   mobs.attack = function (e, tool, ...rest) {

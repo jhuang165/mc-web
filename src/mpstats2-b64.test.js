@@ -120,7 +120,7 @@ test('a mob that dies later from something else credits mobKills to the player w
   s.mobs.mobs.kill(a);
   assert.equal(p.stats.get(STAT.mobKills), 1);
   assert.equal(p.stats.get('stat.killEntity.Cow') ?? 0, 0, 'b65: onKillEntity runs on DamageSource.getEntity() only, and a kill with no source entity has none');
-  b.recentlyHit = 0; b.age += 101; s.mobs.mobs.kill(b); // the window ran out (attackingPlayer and the 100-tick revenge target)
+  b.recentlyHit = 0; b.attackingPlayer = null; b.age += 101; s.mobs.mobs.kill(b); // the window ran out (attackingPlayer and the 100-tick revenge target)
   assert.equal(p.stats.get(STAT.mobKills), 1);
 });
 
