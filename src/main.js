@@ -4914,7 +4914,7 @@ function animate(now) {
   scene.particleView = { yaw, pitch, mirror: thirdPersonView === 2 };
   // EntityRenderer's potion terms (potion-fx.js): Night Vision / Blindness durations, the Nausea warp amount and the player's feet height.
   const potionEffects = screen === "home" ? null : survival?.effects;
-  scene.potionView = potionEffects ? { nightVision: potionEffects.get(NIGHT_VISION)?.duration ?? 0, blindness: potionEffects.get(BLINDNESS)?.duration ?? 0, waterBreathing: potionEffects.has(13), respiration: getRespiration(survival.inventory.armor), nausea: potionEffects.has(NAUSEA), warp: portalTimer.amount(partial), feetY: position.y, eyeY: position.y + PHYSICS.eye, creative: survival.mode === "creative" } : null;
+  scene.potionView = potionEffects ? { nightVision: potionEffects.get(NIGHT_VISION)?.duration ?? 0, blindness: potionEffects.get(BLINDNESS)?.duration ?? 0, waterBreathing: potionEffects.has(13), respiration: getRespiration(survival.inventory.armor), nausea: potionEffects.has(NAUSEA), warp: portalTimer.amount(partial), feetY: position.y, eyeY: position.y + PHYSICS.eye, creative: isCreativeMode(survival.mode === "creative") /* b105 abilities105: setupFog reads capabilities.isCreativeMode (blt.a(int, float) yw.d) */ } : null;
   scene.setShadows(screen === "home" ? [] : shadowCasters(scene.dropPartial), { x: position.x, y: position.y + PHYSICS.eye, z: position.z });
   // EntityRenderer.getFOVModifier multiplies the field of view by the eased modifier.
   // getFOVModifier: x 60 / 70 while the view block is water (fire-fx.js worldFov).

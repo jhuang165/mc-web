@@ -46,3 +46,18 @@ test("S2B reason 3 rewrites allowEdit too; no connection stays on the mode rule"
 test("the one-argument abilityRecordFields keeps the old S39-only rule", () => {
   try { abilityRecordFields(S39({ creative: true, allowFlying: true })); assert.equal(isCreativeMode(false), true); assert.equal(allowsEdit(false), false); } finally { reset(); }
 });
+
+test("void fog (blt.a(int, float): capabilities.isCreativeMode) follows the S39 flag, not the mode", async () => {
+  const { voidFogFar } = await import("./void-fog.js");
+  const { readFileSync } = await import("node:fs");
+  const fog = (modeCreative) => voidFogFar({ far: 160, skyLight: 0, y: 5, creative: isCreativeMode(modeCreative), hasVoid: true });
+  try {
+    setAbilityFlags(S39({ creative: true, allowFlying: true }));
+    assert.equal(fog(false), 160); // survival mode, flag creative: no void fog
+    setAbilityFlags(S39({}));
+    assert.ok(fog(true) < 160); // creative mode, flag clear: void fog
+    setAbilityFlags();
+    assert.equal(fog(true), 160); // single player: the mode
+  } finally { reset(); }
+  assert.match(readFileSync(new URL("./main.js", import.meta.url), "utf8"), /creative: isCreativeMode\(survival\.mode === "creative"\)/); // code-read hunk
+});
