@@ -407,6 +407,19 @@ export function loadOwnerBody(d) {
   if (!o || !p || ![p.x, p.y, p.z].every(Number.isFinite)) return {};
   return { ownerBody: { corpseOf: "player", dead: true, position: { x: p.x, y: p.y, z: p.z }, ...(Number.isInteger(o.dimension) ? { dimension: o.dimension } : {}), survival: { creative: !!o.survival?.creative, held: o.survival?.held ? JSON.parse(JSON.stringify(o.survival.held)) : null, health: 0 } } };
 }
+// b105 spcopy105 (bytecode-read oi.a(mw, int) has no `new mw`: travelling keeps the EntityPlayerMP; xw keeps its placer field for as long as the world stays loaded): a primed TNT the player
+// lit and left in a dimension he went away from keeps his placer reference across a Nether/End stash. A stash is a saved record, so `placer: "player"` (and the old body, when he died
+// and respawned since) travel in it. EntityTNTPrimed.writeEntityToNBT writes only Fuse: a real world load drops both (forgetTntPlacers, as forgetOwnerBodies does).
+export function saveTntPlacer(t) {
+  if (t?.placer !== "player") return {};
+  const body = t.placerBody ? saveOwnerBody({ ownerBody: t.placerBody }).ownerBody : null;
+  return { placer: "player", ...(body ? { placerBody: body } : {}) };
+}
+export function loadTntPlacer(d, keep = true) {
+  if (!keep || d?.placer !== "player") return {};
+  const body = d.placerBody ? loadOwnerBody({ ownerBody: d.placerBody }).ownerBody : null;
+  return { placer: "player", ...(body ? { placerBody: body } : {}) };
+}
 // b97 credit97 (bytecode-read zk.b/zk.a): EntityThrowable saves only `ownerName` and looks the thrower up by name (the live player, a dead or missing one credits no one); an
 // arrow (zc) saves no owner at all. After a real world load the stashed dead body therefore goes: balls and potions credit the live player, loaded arrows credit no one.
 export function forgetOwnerBodies(projectiles, potions, arrows) {

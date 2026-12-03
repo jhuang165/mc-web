@@ -307,7 +307,7 @@ export function applyExplosion(state, request, hooks = {}) {
   const chainedTnt = [];
   for (const block of explosion.primed) {
     const entity = primeTnt(block.x, block.y, block.z, { fuse: block.fuse, placer: attacker });
-    if (placerBody) entity.placerBody = placerBody; // b104: a chained block keeps getExplosivePlacedBy
+    if (placerBody && !placerBody.live) entity.placerBody = placerBody; // b105: a traced live player is no old body; b104: a chained block keeps getExplosivePlacedBy
     primed.push(entity);
     chainedTnt.push(entity);
   }

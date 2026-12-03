@@ -325,6 +325,8 @@ export function awayCommands({ plan, world, rt, weather, tiles, entities, wanted
       if (!b) return;
       live.behaviours[137] = { ...b, updateTick(w, x, y, z) { execute(rt.commandBlocks.tile(x, y, z), { x, y, z }); w.updateNeighbourForOutputSignal(x, y, z, 137); } };
     },
+    // b105 spcopy105: the player as a TNT placer sees him at this tick: the traced position, his Creative flag and held item (null without a trace: no position to push from).
+    shadowBody() { syncShadow(state.ran); const p = shadowPosition(); return p ? { corpseOf: "player", live: true, position: p, survival: { creative: !!shadowSv.creative, held: shadowSv.held ? { ...shadowSv.held } : null, health: shadowSv.health } } : null; },
     cartRun: (cart) => { if (cart.command?.command) execute(cart.command, cartCommandPosition(cart), cart.id); else if (cart.command) cart.command.successCount = 0; },
     result() {
       syncShadow(Infinity);
