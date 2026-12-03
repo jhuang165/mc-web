@@ -90,3 +90,28 @@ test("a status a mob receives earlier in the loop (before its own update) preced
   const k = kinds(f.p, ids).filter((x) => /^(mobStatus|equipment)/.test(x));
   assert.deepEqual(k, ["mobStatus:18:1", "equipment:1"], k.join());
 });
+
+// (3) the `looked` watcher's entity order: a rider updates in its mount's turn (ahb.h skips it in the list walk), so its place is its mount's.
+import { SharedMobTracker } from "./multiplayer/server-mob-entries.js";
+import { ServerMobs } from "./multiplayer/server-mobs.js";
+test("slotOf: a rider takes its mount's place; a mount outside the tracker leaves its own", () => {
+  const t = new SharedMobTracker();
+  const mount = { id: "mob-1" }, rider = { id: "mob-2", ridingEntity: mount }, other = { id: "mob-3", ridingEntity: { id: "boat" } };
+  const mk = (e, seq) => ({ seq, entry: { e } });
+  t.entries.set(mount, mk(mount, 9)); t.entries.set(rider, mk(rider, 2)); t.entries.set(other, mk(other, 4));
+  assert.equal(t.slotOf(t.entries.get(rider)), 9);
+  assert.equal(t.slotOf(t.entries.get(mount)), 9);
+  assert.equal(t.slotOf(t.entries.get(other)), 4);
+});
+
+test("a looked watcher keeps the loop status of a rider listed before it whose mount updates after it", () => {
+  const w = { seq: 5, looked: 9 };
+  const t = new SharedMobTracker(); t.tick = 9;
+  const mount = { id: "mob-1" }, rider = { id: "mob-2", ridingEntity: mount }, plain = { id: "mob-3" };
+  const mk = (e, seq) => ({ seq, entry: { e, set: new Set([w]) } });
+  t.entries.set(mount, mk(mount, 8)); t.entries.set(rider, mk(rider, 2)); t.entries.set(plain, mk(plain, 3));
+  const self = { loopFrom: 0, tracker: t, statuses: [{ e: rider, status: 4, seq: 1, pre: new Set() }, { e: plain, status: 4, seq: 2, pre: new Set() }] };
+  const out = [];
+  ServerMobs.prototype.putStatuses.call(self, { watcher: w, player: {} }, out, 0);
+  assert.deepEqual(out.map((r) => r.i), [2], "only the rider's status: its mount updates after the watcher");
+});

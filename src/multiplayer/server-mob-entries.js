@@ -155,6 +155,9 @@ export class SharedMobTracker extends MobTracker {
     this.births = new WeakMap(); // b89 mobpackets89: mob -> { s: its state when beforePass first saw it without an entry, t: the tick }
     this.birthList = null; // b89 mobpackets89: () => the world's mob list (ServerMobs sets it)
   }
+  // b106 mpobjects106: the entry's place in the entity loop. A rider is skipped by the loop (ahb.h 323..360: `sa.m != null` and the mount still carries it -> continue) and updated by its
+  // mount's update (ahb.g(mount) updates the rider after it), whatever its own list position: its place is its mount's (a mount outside this tracker leaves the rider's own).
+  slotOf(en) { let s = en.seq, e = en.entry.e; for (let n = 0; n < 8 && e.ridingEntity; n++) { const m = this.entries.get(e.ridingEntity); if (m === undefined) break; s = m.seq; e = e.ridingEntity; } return s; }
   flush() {} // the server half only: the packets leave through `queued()`
   // b89 mobpackets89: World.spawnEntityInWorld -> onEntityAdded -> EntityTracker.addEntityToTracker makes the entry at the spawn, before the mob's first update (bytecode-read:
   // ahb.d(sa) appends to loadedEntityList and calls the world access's onEntityCreate, mn.a(sa) -> new my(...) and updatePlayerList). The port makes it in the tracker pass after the
@@ -207,7 +210,7 @@ export class SharedMobTracker extends MobTracker {
       const entry = en.entry;
       if ((entry.e.equipment || entry.gear) && entry.checkGear()) (this.gearNow ??= new Map()).set(entry.e, -1); // b106 mpobjects106: its S04 is sent at the start of its own update (ServerMobs.beforeMob notes the slot)
       if (look === null) return;
-      for (let k = 0; k < look.length; k++) if (en.seq > look[k].seq && !entry.set.has(look[k])) { entry.pre = snapOf(entry.e); /* b89 mobpackets89: the effects copied too (S1D) */ this.pres.push(entry); break; }
+      for (let k = 0; k < look.length; k++) if (this.slotOf(en) > look[k].seq && !entry.set.has(look[k])) { entry.pre = snapOf(entry.e); /* b89 mobpackets89: the effects copied too (S1D) */ this.pres.push(entry); break; }
     });
   }
   // EntityTracker.updateTrackedEntities once for the world: the removals, the joiners, the new entries, every entry's location once (one `ticks` for all watchers), then each
@@ -259,7 +262,7 @@ export class SharedMobTracker extends MobTracker {
       for (let li = 0; li < look.length; li++) {
         const w = look[li];
         if (entry.set.has(w)) continue;
-        if (en.seq < w.seq) entry.tryStartFor(w); else if (entry.pre !== null) entry.tryStartWith(w, entry.pre); else (after ??= []).push(entry, w);
+        if (this.slotOf(en) < w.seq) entry.tryStartFor(w); else if (entry.pre !== null) entry.tryStartWith(w, entry.pre); else (after ??= []).push(entry, w);
       }
     }
     for (const entry of this.pres) entry.pre = null;

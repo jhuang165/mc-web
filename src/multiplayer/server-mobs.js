@@ -614,7 +614,7 @@ export class ServerMobs {
       if (!en?.entry.set.has(v.watcher)) continue;
       // b104: joined through this pass's re-list: setEntityState ran before it, so natively the player was not in trackingPlayers. b105 (item 3): a player tried at its own slot (`looked`)
       // is in the set only for the entities updated after it (en.seq > watcher.seq, the walk's order), so a loop status of an older entity never reaches it.
-      if (pre && !pre.has(v.watcher)) { if (v.watcher.looked !== t.tick) continue; if (loop && !(en.seq > v.watcher.seq)) continue; }
+      if (pre && !pre.has(v.watcher)) { if (v.watcher.looked !== t.tick) continue; if (loop && !((t.slotOf?.(en) ?? en.seq) > v.watcher.seq)) continue; }
       const row = { type: 'mobStatus', i: num(e), status };
       if (spawnedSet().has(row.i)) { out.push(row); continue; }
       if (!loop) { net.push(row); continue; }
