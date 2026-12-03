@@ -45,6 +45,7 @@ export class Effects {
     }, old = this.active.get(next.id);
     if (!old) {
       this.active.set(next.id, next);
+      this.added?.push({ ...next }); // b106 console106: the dedicated server's log of new effects (onNewPotionEffect: S1D), drained by ServerSurvival.outgoing
       if (next.id === PT.ABSORPTION && this.player) this.player.absorption = Math.fround((this.player.absorption || 0) + 4 * (next.amplifier + 1)); // Potion.applyAttributesModifiersToEntity
     } else {
       delete old.bare; // addPotionEffect -> onChangedPotionEffect(effect, true) applies the modifiers (executed, entnbt96)

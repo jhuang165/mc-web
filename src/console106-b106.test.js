@@ -48,3 +48,18 @@ test("a mob out of the respawn point's range is not counted", () => {
   p.position.copy({ x: 190.5, y: 10, z: 64.5 });
   assert.deepEqual(respawnSpawnRows(s, p.id).mobs, []);
 });
+
+test("an effect added and removed inside one tick sends S1D then S1E (mw.a(rw), mw.b(rw))", () => {
+  const { s, p } = fixture();
+  const ss = s.serverSurvival, fx = p.survival.effects;
+  ss.outgoing(p); // the logs exist from here on
+  fx.add({ id: 1, amplifier: 1, duration: 100 }); fx.remove(1);
+  assert.deepEqual(ss.outgoing(p).map((m) => m.type + ":" + m.id), ["healthEffect:1", "healthEffectEnd:1"]);
+  assert.deepEqual(ss.outgoing(p), [], "nothing left over");
+  fx.add({ id: 2, amplifier: 0, duration: 100 }); // a sent effect removed and re-added and removed again in one tick
+  ss.outgoing(p);
+  fx.remove(2); fx.add({ id: 2, amplifier: 0, duration: 50 }); fx.remove(2);
+  assert.deepEqual(ss.outgoing(p).map((m) => m.type + ":" + m.id), ["healthEffectEnd:2", "healthEffect:2", "healthEffectEnd:2"]);
+  fx.add({ id: 3, amplifier: 0, duration: 100 }); // a plain add is still one S1D
+  assert.deepEqual(ss.outgoing(p).map((m) => m.type + ":" + m.id), ["healthEffect:3"]);
+});
