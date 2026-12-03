@@ -12,6 +12,7 @@ import { fast98 } from '../mpperf98-fast.js'; // b98 mpperf98
 import { fast99 } from '../mpperf99-fast.js'; // b99 mpperf99
 const NO_BEACON_PLAYERS98 = Object.freeze([]);
 import { movePlayer } from '../player-physics.js';
+import { moveCheckOn, checkReportedMove } from './server-move-check.js'; // b105 horse105
 import { ServerStats } from './server-stats.js'; // b63 mpstats
 import { ServerScoreboard } from './server-scoreboard.js'; // b64 mpscoreboard
 import { ServerAdmin } from './server-admin.js'; // b68 mpadmin
@@ -691,6 +692,7 @@ export class DedicatedSimulation {
       this.mobs.knock(p); // b60: a mob's knockback on this player (server-mobs.js)
       const copyFrom = { x: p.position.x, y: p.position.y, z: p.position.z }; serverCopyBefore(p, controls, p.world ?? this.world); // b82 mpplace82: EntityPlayerMP.onUpdateEntity's own move and its addMovementStat (server-copy-step.js)
       const moved = this.vehicles.riding(p) ? this.vehicles.sit(p) : movePlayer(p, p.dead ? IDLE_INPUT : controls); // b61: a rider is carried by the vehicle
+      if (moveCheckOn()) checkReportedMove(this, p, copyFrom, p.world ?? this.world); // b105 horse105: processPlayer's moved too quickly / wrongly / newly colliding answers (default off, MC_MOVECHECK105=on)
       serverCopyAfter(p, copyFrom); // b82 mpplace82: processPlayer's jump rule and onGround for the copy
       const dead = this.dimensions.within(p, () => this.serverSurvival.tick(p, moved)); // b61: a Nether player's drops and void respawn use the Nether's world and items
       this.stats.tick(p, moved); // b63 mpstats: play time, movement and landing stats
