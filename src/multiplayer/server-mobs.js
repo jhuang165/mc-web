@@ -153,7 +153,7 @@ export class ServerMobs {
     this.statuses = []; // S19 entity status of this tick: { e (live mob), status }
     this.capacity = 16; // the eligibleChunksForSpawning table size (grows with the union, never shrinks)
     this.pass = null;
-    mobs.beforeMob = e => this.target(e);
+    mobs.beforeMob = e => { this.target(e); const g = this.tracker.gearNow; if (g && g.has(e)) g.set(e, mobs.statusSeq | 0); }; // b106 mpobjects106: where in the status order this mob's update begins (its S04 goes out there)
     host.achievements?.watchMobs(mobs); // b60: killEnemy, snipeSkeleton, overkill for the attacker of the moment
     host.stats?.watchMobs(mobs); // b63 mpstats: kills, damage dealt, animalsBred for the attacker of the moment
     mobs.mobStatus = (e, status) => this.status(e, status);
@@ -602,23 +602,36 @@ export class ServerMobs {
   // every world; all bytecode-read). So a status leads the tick's tracker packets, after the S13 flush of the player's update (`lead` packets). A mob whose S0F is in this pass (it joined the
   // view now) keeps its status behind the spawn: natively either the spawn came first (made in the loop) or the player was not yet in the entry's set (the status was never sent to it).
   putStatuses(v, out, lead) {
-    const t = this.tracker, early = [], net = [], from = this.loopFrom | 0;
+    const t = this.tracker, early = [], net = [], from = this.loopFrom | 0, gear = t.gearNow ?? null;
     let spawned = null;
+    const spawnedSet = () => { if (spawned === null) { spawned = new Set(); for (let k = lead | 0; k < out.length; k++) if (out[k].type === 'spawn') spawned.add(out[k].i); } return spawned; };
+    // b106 mpobjects106: the S04 rows of mob `i` in this player's rows, taken out; `at` is where its own update began in the status order (ServerMobs.beforeMob), or null
+    const takeGear = (i) => { const rows = []; for (let k = lead | 0; k < out.length; k++) if (out[k].type === 'equipment' && out[k].i === i) { rows.push(out[k]); out.splice(k--, 1); } return rows; };
+    const slotOf = (e) => { const m = gear?.get(e); return m !== undefined && m >= 0 ? m + 0.5 : null; };
+    const taken = new Set();
     for (const { e, status, pre, seq } of this.statuses) {
       const en = t.entries.get(e), loop = (seq ?? 0) > from; // b105: made in the entity loop (after beforePass), else in the network phase (a hit's S19 2, a command) before it
       if (!en?.entry.set.has(v.watcher)) continue;
       // b104: joined through this pass's re-list: setEntityState ran before it, so natively the player was not in trackingPlayers. b105 (item 3): a player tried at its own slot (`looked`)
       // is in the set only for the entities updated after it (en.seq > watcher.seq, the walk's order), so a loop status of an older entity never reaches it.
-      if (pre && !pre.has(v.watcher)) { if (v.watcher.looked !== t.tick) continue; if (loop && !(en.seq > v.watcher.seq)) continue; }
+      if (pre && !pre.has(v.watcher)) { if (v.watcher.looked !== t.tick) continue; if (loop && !((t.slotOf?.(en) ?? en.seq) > v.watcher.seq)) continue; }
       const row = { type: 'mobStatus', i: num(e), status };
-      if (spawned === null) { spawned = new Set(); for (let k = lead | 0; k < out.length; k++) if (out[k].type === 'spawn') spawned.add(out[k].i); }
-      if (spawned.has(row.i)) { out.push(row); continue; }
+      if (spawnedSet().has(row.i)) { out.push(row); continue; }
       if (!loop) { net.push(row); continue; }
-      // b105 (item 1): sv.h (EntityLivingBase.onUpdate) sends the S04 of a changed slot at once, at the start of that mob's update, so it precedes the same mob's loop status
-      for (let k = lead | 0; k < out.length; k++) if (out[k].type === 'equipment' && out[k].i === row.i) { early.push(out[k]); out.splice(k--, 1); }
-      early.push(row);
+      // b105 (item 1): sv.h (EntityLivingBase.onUpdate) sends the S04 of a changed slot at once, at the start of that mob's update, so it precedes the same mob's loop status.
+      // b106 (item 2): with the slot known the S04 stands at that point of the loop (a status another entity made earlier in the loop precedes it), else just before this status.
+      if (!taken.has(row.i)) { taken.add(row.i); const rows = takeGear(row.i); if (rows.length) early.push({ k: slotOf(e) ?? seq - 0.25, rows }); }
+      early.push({ k: seq ?? 0, rows: [row] });
     }
-    if (early.length) out.splice(lead | 0, 0, ...early);
+    // b106 mpobjects106 (item 2): a mob whose update changed gear but made no status (for this player) sends its S04 at its own place among the other mobs' loop statuses; one spawned in
+    // this pass keeps it behind its S0F, and a mob whose update was never reached keeps it in the tracker flush.
+    if (gear !== null) for (const [e, m] of gear) {
+      const i = num(e);
+      if (m < 0 || taken.has(i) || spawnedSet().has(i)) continue;
+      const rows = takeGear(i);
+      if (rows.length) early.push({ k: m + 0.5, rows });
+    }
+    if (early.length) { if (early.length > 1) early.sort((x, y) => x.k - y.k); out.splice(lead | 0, 0, ...early.flatMap((x) => x.rows)); }
     // b105 (item 2): the network phase (C02 processing) runs before the loop, so its statuses precede the player's own S13 flush too; the crit S0B of the hit sits right behind them (server.js)
     if (net.length) { out.splice(0, 0, ...net); v.player.mobNetLead = (v.player.mobPackets?.length | 0) + net.length; }
   }
