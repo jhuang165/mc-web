@@ -10,7 +10,12 @@ import { NBT } from "./nbt.js";
 import { JavaRandom } from "./java-random.js";
 import { dropEquipment, readGear, saveGear } from "./mob-equipment.js";
 import { gearFieldsFrom, pickUpLoot, toLiveStack } from "./mob-equipment-live.js";
-import { mobScript } from "../tools/tiles106-scripts.mjs";
+import { mobScript, cartScript } from "../tools/tiles106-scripts.mjs";
+import { solidBlock } from "./world.js";
+import { Minecarts } from "./minecarts.js";
+import { hopperSuck } from "./cart-hopper.js";
+import { itemFromOriginal } from "./region-import.js";
+import { ITEMS } from "./survival.js";
 import { populationBlockMapperReady } from "./population-world.js";
 
 await populationBlockMapperReady;
@@ -49,7 +54,7 @@ function recordOf(c) {
 }
 const ORIG = (s) => s; // equipment stacks are native (1.7.10) ids already
 
-test("native: record count", () => assert.deepEqual(ref.counts, { mob: 1800 }));
+test("native: record count", () => assert.deepEqual(ref.counts, { mob: 1800, cart: 40 }));
 
 test("mob Equipment load, save, death drops and pickup keep a raw Count (1800 records, zombie / skeleton / pigman / creeper)", () => {
   const cases = mobCases(), bad = [];
@@ -97,4 +102,71 @@ test("a dying mob drops a raw-Count equipment stack as one item entity", () => {
     items.dropMob(id, 1, { x: 0.5, y: 64, z: 0.5 }, damage, { stackCount, enchantments });
     assert.deepEqual(items.items.map((i) => i.stack.count), [count]);
   }
+});
+
+// ---- chest and hopper carts holding raw stacks (Executed: reference "cart" section, EntityMinecartChest / EntityMinecartHopper).
+const RAIL = 9001;
+function cartCases() {
+  const cases = [];
+  for (const line of cartScript().script.split("\n").map((l) => l.trim()).filter(Boolean)) {
+    const a = line.split(/\s+/);
+    if (a[0] === "scenario") cases.push({ name: a[1], ticks: +a[2], rails: [], carts: [], slots: [], entities: [], events: [] });
+    else {
+      const c = cases.at(-1);
+      if (a[0] === "rail") c.rails.push(a.slice(1).map(Number));
+      else if (a[0] === "cart") c.carts.push([a[1], a[2], +a[3], +a[4], +a[5]]);
+      else if (a[0] === "cslot") c.slots.push(a.slice(2).map(Number));
+      else if (a[0] === "entity") c.entities.push(a.slice(1).map(Number));
+      else if (a[0] === "event") c.events.push(a.slice(1).map((v) => (/^\d+$/.test(v) ? +v : v)));
+    }
+  }
+  return cases;
+}
+const portId = (id, dmg) => itemFromOriginal(id, dmg);
+function cartReplay(c, want) {
+  const map = new Map(c.rails.map(([x, y, z, m]) => [`${x},${y},${z}`, [RAIL, m]]));
+  const cell = (x, y, z) => map.get(`${x},${y},${z}`) ?? [y < 0 ? 3 : 0, 0];
+  const world = { get: (x, y, z) => cell(x, y, z)[0], getMeta: (x, y, z) => cell(x, y, z)[1], solid: (x, y, z) => solidBlock(...cell(x, y, z)) };
+  const carts = new Minecarts({ rails: { [RAIL]: "rail" } });
+  const [, kind, cx, cy, cz] = c.carts[0];
+  const cart = carts.spawnCart(kind === "hopper" ? 5 : 1, { x: cx + 0.5, y: cy + 0.5, z: cz + 0.5, items: [] }, { seed: 1000 });
+  for (const [slot, id, count, damage] of c.slots) carts.put(cart, slot, { id, count, damage });
+  const entities = c.entities.map(([x, y, z, id, count]) => ({ stack: { ...portId(id, 0), count }, x, y: y - 0.125, z, dead: false }));
+  const host = { explode() {}, particle() {}, transfer: { world, items: () => entities.filter((e) => !e.dead), maxStack: (st) => ITEMS[st.id]?.stack ?? 64, chests: () => ({}), changed() {} } };
+  const kill = c.events.find((e) => e[1] === "kill");
+  const field = (n) => (n ? n : 0);
+  let frame = null, k = 0;
+  const stateOf = (spawned) => JSON.stringify([cart.dead ? 1 : 0, ...(kind === "hopper" ? [cart.cooldown] : []),
+    cart.slots.map((st, i) => (st ? [st.id, st.count, st.damage ?? 0] : 0)),
+    entities.map((e) => [e.dead ? 0 : 1, e.stack.id, e.stack.count]), spawned]);
+  const wantState = (fr, original) => {
+    const parts = fr[1][0].split(","), dead = +parts[0], rest = parts.slice(4);
+    const cd = kind === "hopper" ? [+rest.shift().slice(2)] : [];
+    const slots = rest.map((t) => { if (t === "0") return 0; const [id, n, d] = t.split(":").map(Number); const m = portId(id, d); return n === 0 && original ? 0 : [m.id, n, m.damage ?? 0]; });
+    const ents = fr[2].slice(0, entities.length).map((t) => { const [alive, id, n, d] = t.split(":").map(Number); return [alive, portId(id, d).id, n]; });
+    const spawned = fr[3].map((t) => { const [, id, n, d] = t.split(":").map(Number); return [portId(id, d).id, n, portId(id, d).damage ?? 0]; });
+    return { dead, cd, slots, ents, spawned };
+  };
+  let last = null;
+  for (let t = 1; t <= c.ticks; t++) {
+    if (kill && kill[0] === t) carts.attack(cart, 5, { source: null });
+    carts.tick(world, { entities: [], host });
+    const out = carts.drain().map((d) => (d.stack ? [d.stack.id, d.stack.count, d.stack.damage ?? 0] : null));
+    while (k < want.length - 1 && want[k + 1][0] <= t) k++;
+    const fr = want[k][0] <= t ? want[k] : null;
+    if (fr) last = wantState(fr);
+    const w = last, got = { dead: cart.dead ? 1 : 0, cd: kind === "hopper" ? [cart.cooldown] : [], ents: entities.map((e) => [e.dead ? 0 : 1, e.stack.id, e.stack.count]), spawned: out };
+    // a native slot that was spilled keeps a size-0 stack; the port empties it
+    const slotsGot = cart.slots.map((st) => (st ? [st.id, st.count, st.damage ?? 0] : 0));
+    const slotsWant = w.slots.map((s, i) => (s && w.dead && !(c.slots.find((q) => q[0] === i)?.[2] <= 0) ? (s[1] === 0 ? 0 : s) : s));
+    const fresh = fr && fr[0] === t;
+    const label = `${c.name} tick ${t}`;
+    assert.deepEqual({ ...got, slots: slotsGot, spawned: fresh ? got.spawned : [] }, { dead: w.dead, cd: w.cd, ents: w.ents, slots: slotsWant, spawned: fresh ? w.spawned : [] }, label);
+  }
+}
+test("chest and hopper carts: raw slot stacks, hopper pickup merge and killMinecart spill replay the native cart (40 scenarios)", () => {
+  const byName = new Map(ref.cart);
+  const cases = cartCases();
+  assert.equal(cases.length, ref.cart.length);
+  for (const c of cases) cartReplay(c, byName.get(c.name));
 });

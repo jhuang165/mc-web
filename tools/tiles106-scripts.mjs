@@ -24,3 +24,24 @@ export function mobScript() {
   }
   return { script: out.join("\n"), count: n };
 }
+
+// cartScript(): EntityMinecartChest / EntityMinecartHopper holding raw stacks (above the maximum, 0, negative): a hopper cart picking up item entities above it, and killMinecart spilling the contents.
+export const CART_COUNTS = [65, 127, 0, -1, -128];
+export function cartScript() {
+  const out = []; let n = 0;
+  const rails = Array.from({ length: 23 }, (_, i) => `rail ${i - 2} 0 0 1`);
+  const add = (name, ticks, lines) => { out.push(`scenario ${name} ${ticks}`, ...rails, ...lines, ""); n++; };
+  for (const kind of ["chest", "hopper"]) for (const c of CART_COUNTS) {
+    const hold = [`cart A ${kind} 0 0 0`, `cslot A 0 1 ${c} 0`, `cslot A 1 4 ${c} 0`, `cslot A 2 5 ${c} 1`];
+    add(`${kind}-spill-${c}`, 4, [...hold, "event 2 kill A"]);
+    add(`${kind}-nbt-${c}`, 1, hold);
+  }
+  for (const c of CART_COUNTS) {
+    // a stack of the same item (stone), and of a different one (cobblestone 4), over the held raw stack in slot 0
+    add(`hopper-pick-same-${c}`, 24, ["cart A hopper 0 0 0", `cslot A 0 1 ${c} 0`, "entity 0.5 1.9 0.5 1 10 0", "entity 0.5 1.9 0.5 1 70 0"]);
+    add(`hopper-pick-full-${c}`, 24, ["cart A hopper 0 0 0", ...[0, 1, 2, 3, 4].map((i) => `cslot A ${i} ${i ? 4 : 1} ${i ? 64 : c} 0`), "entity 0.5 1.9 0.5 1 10 0", "entity 0.5 1.9 0.5 4 5 0"]);
+    add(`hopper-pick-next-${c}`, 24, ["cart A hopper 0 0 0", `cslot A 0 3 ${c} 0`, "entity 0.5 1.9 0.5 3 20 0", "entity 0.5 1.9 0.5 3 64 0"]);
+    add(`hopper-pick-beside-${c}`, 24, ["cart A hopper 0 0 0", `cslot A 0 1 ${c} 0`, "entity 1.1 0.6 0.5 1 7 0"]);
+  }
+  return { script: out.join("\n"), count: n };
+}
