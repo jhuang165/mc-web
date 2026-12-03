@@ -418,6 +418,7 @@ export class ServerMobs {
     }
     this.spawnStepped = false;
     this.use(first);
+    this.loopFrom = this.mobs.statusSeq | 0; // b105: statuses with a later stamp were made by the entity loop
     this.tracker.beforePass(); // b88 track88: the equipment check of each update and the copies for a watcher whose slot comes first (server-mob-entries.js)
     const lead = first.player.position;
     // b104 mobrec104: EntityPlayerMP.onUpdate (the countdown) runs at each player's own place in loadedEntityList; the lead's is the walk's player turn, the others' are `extraTurns`.
@@ -601,16 +602,25 @@ export class ServerMobs {
   // every world; all bytecode-read). So a status leads the tick's tracker packets, after the S13 flush of the player's update (`lead` packets). A mob whose S0F is in this pass (it joined the
   // view now) keeps its status behind the spawn: natively either the spawn came first (made in the loop) or the player was not yet in the entry's set (the status was never sent to it).
   putStatuses(v, out, lead) {
-    const t = this.tracker, early = [];
+    const t = this.tracker, early = [], net = [], from = this.loopFrom | 0;
     let spawned = null;
-    for (const { e, status, pre } of this.statuses) {
-      if (!t.entries.get(e)?.entry.set.has(v.watcher)) continue;
-      if (pre && !pre.has(v.watcher) && v.watcher.looked !== t.tick) continue; // b104: joined through this pass's re-list: setEntityState ran before it, so natively the player was not in trackingPlayers (a player tried at its own slot, `looked`, is in the set for the entities after it: kept)
+    for (const { e, status, pre, seq } of this.statuses) {
+      const en = t.entries.get(e), loop = (seq ?? 0) > from; // b105: made in the entity loop (after beforePass), else in the network phase (a hit's S19 2, a command) before it
+      if (!en?.entry.set.has(v.watcher)) continue;
+      // b104: joined through this pass's re-list: setEntityState ran before it, so natively the player was not in trackingPlayers. b105 (item 3): a player tried at its own slot (`looked`)
+      // is in the set only for the entities updated after it (en.seq > watcher.seq, the walk's order), so a loop status of an older entity never reaches it.
+      if (pre && !pre.has(v.watcher)) { if (v.watcher.looked !== t.tick) continue; if (loop && !(en.seq > v.watcher.seq)) continue; }
       const row = { type: 'mobStatus', i: num(e), status };
       if (spawned === null) { spawned = new Set(); for (let k = lead | 0; k < out.length; k++) if (out[k].type === 'spawn') spawned.add(out[k].i); }
-      if (spawned.has(row.i)) out.push(row); else early.push(row);
+      if (spawned.has(row.i)) { out.push(row); continue; }
+      if (!loop) { net.push(row); continue; }
+      // b105 (item 1): sv.h (EntityLivingBase.onUpdate) sends the S04 of a changed slot at once, at the start of that mob's update, so it precedes the same mob's loop status
+      for (let k = lead | 0; k < out.length; k++) if (out[k].type === 'equipment' && out[k].i === row.i) { early.push(out[k]); out.splice(k--, 1); }
+      early.push(row);
     }
     if (early.length) out.splice(lead | 0, 0, ...early);
+    // b105 (item 2): the network phase (C02 processing) runs before the loop, so its statuses precede the player's own S13 flush too; the crit S0B of the hit sits right behind them (server.js)
+    if (net.length) { out.splice(0, 0, ...net); v.player.mobNetLead = (v.player.mobPackets?.length | 0) + net.length; }
   }
   // b89 mpobjects89: the target's getEyeHeight for the reach check's canEntityBeSeen ray: the crystal's is 0 (wz has no sa.g()F override, bytecode-read); a living mob's
   // is its setSize height * 0.85F (sv.g()F). The old read of a height field on the record was undefined on the server, so the ray ended at NaN for every mob.
