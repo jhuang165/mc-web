@@ -27,6 +27,8 @@ import { squidStateOf, batStateOf } from "./squid-bat.js";
 import { RedstoneWorld, pistonTile } from "./redstone.js";
 import { installPistons } from "./piston-live.js";
 import { entityWalkers } from "./entity-simulation.js";
+import { getBiome } from "./java-biomes.js"; // b105 mobrec105
+import { javaTemperature } from "./java-world.js";
 import { chargeServerCopy } from "./server-copy-stat.js"; // b89 mobrec89
 
 // Replays one EndermanWolfProbe record (public/research/enderman-wolf-b42-reference.json): the same arena, entity Randoms seeded like the probe's (seed * 10 + index) and logging their draws as
@@ -51,6 +53,7 @@ export const reference95 = { ...ref93("b95mr"), records: [...ref93("b95mr").reco
 export const reference96 = { ...ref93("b96mr"), records: [...ref93("b96mr").records, ...ref93("b96mr-pig").records, ...ref93("b96mr-chicken").records, ...ref93("b96mr-sheep").records] }; // b96 mobrec96: cows and mooshrooms, pigs, chickens, sheep shearing with a shears stack
 export const reference97 = { ...ref93("b97mr"), records: [...ref93("b97mr").records, ...ref93("b97mr-shears").records] }; // b97 mobrec97: bats, a count-0 shears stack
 export const reference100 = { ...ref93("b100mr-witch1"), records: ["b100mr-witch1", "b100mr-witch2", "b100mr-witch3", "b100mr-witch4", "b100mr-bat"].flatMap((n) => ref93(n).records) }; // b100 mobrec100: witch potion skip conditions and combos, a bat in water (five files, each under 1.1 MB)
+export const reference105 = ref93("b105mr-snowgolem"); // b105 mobrec105: the snow golem in other biomes, rain, water and above y 64
 export const reference92 = JSON.parse(readFileSync(new URL("../public/research/enderman-wolf-b92mr-reference.json", import.meta.url))); // b92 mobrec92
 export const reference91 = JSON.parse(readFileSync(new URL("../public/research/enderman-wolf-b91mr-reference.json", import.meta.url))); // b91 mobrec91
 export const reference90 = JSON.parse(readFileSync(new URL("../public/research/enderman-wolf-b90mr-reference.json", import.meta.url))); // b90 mobrec90
@@ -117,6 +120,8 @@ function run(r, opts) {
   const roofed = (x, z) => r.roofs.some(([x0, z0, x1, z1]) => x >= x0 && x <= x1 && z >= z0 && z <= z1);
   ew.ai.deps.canSeeSky = (x, y, z) => !roofed(x, z);
   // b83 rain83: the enderman reads isWet through `mobs.wet` (World.canLightningStrikeAt at the feet and head cells); in this probe's plains world that is rain and an unroofed column.
+  let biomeId = 1; // b105 mobrec105: the probe's "biome" op; every column reads this biome, temperatures from the port's JavaBiome table (javaTemperature adds the height term above y 64)
+  ew.world.temperatureAt = (x, y, z) => javaTemperature(getBiome(biomeId), x, y, z);
   ew.wet = (e, h) => rain && (!roofed(Math.floor(e.x), Math.floor(e.z)));
   const ents = [], logs = [], init = [], spawnOpts = {};
   const kidEnts = [], kidLogs = []; // b92: the split children in spawn order (the probe's kids list) and their Entity.rand logs
@@ -276,6 +281,7 @@ function run(r, opts) {
       else if (op === "helmet") survival.inventory.armor[3] = p[2] === "0" ? null : { id: p[2] === "86" ? 67 : 1, count: 1, damage: 0 };
       else if (op === "day") day = p[2] === "on";
       else if (op === "rain") rain = p[2] === "on";
+      else if (op === "biome") biomeId = Number(p[2]);
       else if (op === "bright") bright = Number(p[2]);
       else if (op === "creative") survival.mode = p[3] === "on" ? "creative" : "survival";
       else if (op === "adventure") survival.mode = p[3] === "on" ? "adventure" : "survival";
@@ -389,6 +395,7 @@ function run(r, opts) {
         if (ev.xp) orbs.spawn(ev.xp, ev.position, ev.xpWhole);
         if (ev.explode) boom(ev);
         if (ev.eatGrass) cells.push([ev.eatGrass.x, ev.eatGrass.y, ev.eatGrass.z, 0, 0]); // b95: EntityAIEatGrass's block edit (tall grass gone, or the grass block under the feet turned to dirt)
+        if (ev.snowTrail) for (const [bx, by, bz] of ev.snowTrail) cells.push([bx, by, bz, 78, 0]); // b105: the snow golem's trail layers (World.setBlock, original id 78)
         if (ev.blockBreak) cells.push([ev.blockBreak.x, ev.blockBreak.y, ev.blockBreak.z, 0, 0]); // b94: the wither's block sweep (World.func_147480_a) empties the cell
         if (ev.drop) items.dropMob(ev.drop, ev.count, ev.position, ev.damage, ev);
       }

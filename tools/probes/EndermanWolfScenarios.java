@@ -486,6 +486,26 @@ public class EndermanWolfScenarios {
   }
   // Batch 103 (mobrec103, EW_B103=1 with b97mr): a wild ocelot and chickens. EntityOcelot targets chickens (EntityAITargetNonTamed, chance 750), pounces (EntityAILeapAtTarget 0.3) and
   // bites (EntityAIOcelotAttack, melee 3); a tamed one and a chick are controls. The player stands far away (the wild ocelot's avoid task keeps 16 blocks from him).
+  // Batch 105 (mobrec105, EW_B105=1 with b97mr): the snow golem (N, EntitySnowman wr) in other biomes and weather: its snow trail (temperature under 0.8 on air over a block a layer can stand on), heat damage over 1.0,
+  // wet damage in rain or water, on ice (no layer), above y 64 (the height term of getFloatTemperature), against a zombie and next to the player (watch task).
+  static void run105() throws Exception {
+    int[][] none = new int[0][0];
+    double[][] far = {{84.5, 64.5, 0.0}, {64.5, 64.5, 0}};
+    sc93("b97mr-snow105-ice-trail-10501", 10501, 300, "N", far, false, none, "0 biome 12");
+    sc93("b97mr-snow105-plains-10502", 10502, 200, "N", far, false, none);
+    sc93("b97mr-snow105-desert-10503", 10503, 120, "N", far, false, none, "0 biome 2");
+    sc93("b97mr-snow105-savanna-10504", 10504, 120, "N", far, false, none, "0 biome 35");
+    sc93("b97mr-snow105-rain-10505", 10505, 200, "N", far, false, none, "20 rain on", "120 rain off");
+    sc93("b97mr-snow105-rain-ice-10506", 10506, 200, "N", far, false, none, "0 biome 12", "20 rain on", "120 rain off");
+    sc93("b97mr-snow105-water-10507", 10507, 160, "N", far, true, new int[][] {{40, 0, 40, 130, 3, 90, 9, 0}}, "0 biome 12");
+    sc93("b97mr-snow105-water-shallow-10514", 10514, 200, "N", far, true, new int[][] {{40, 0, 40, 130, 0, 90, 9, 0}}, "0 biome 12");
+    sc93("b97mr-snow105-ice-floor-10508", 10508, 300, "N", far, false, new int[][] {{74, -1, 54, 94, -1, 74, 79, 0}}, "0 biome 12");
+    sc93("b97mr-snow105-height-10509", 10509, 300, "N", new double[][] {{84.5, 64.5, 66.0}, {64.5, 64.5, 0}}, false, new int[][] {{44, 65, 44, 124, 65, 84, 1, 0}});
+    EndermanWolfProbe.scenario("b97mr-snow105-roofed-rain-10510", 10510, 200, "N", far, new String[] {"0 biome 12", "10 rain on"}, new int[][] {{40, 20, 140, 110}}, none, false, 15);
+    sc88("b97mr-snow105-zombie-ice-10511", 10511, 300, "NZ", new double[][] {{120.5, 64.5}, {128.5, 64.5}, {64.5, 64.5}}, 15, "0 biome 12");
+    sc88("b97mr-snow105-zombie-ice-10512", 10512, 300, "NZ", new double[][] {{120.5, 64.5}, {128.5, 64.5}, {64.5, 64.5}}, 15, "0 biome 12");
+    sc93("b97mr-snow105-watch-10513", 10513, 200, "N", new double[][] {{67.5, 64.5, 0.0}, {64.5, 64.5, 0}}, false, none, "0 biome 12", "60 move 1 70.5 64.5", "120 walk 1 -0.2 0");
+  }
   // Batch 104 (mobrec104, EW_B104=1 with b97mr): a ghast (d) against a survival player: it flies, charges and shoots at 64 blocks with line of sight; the player walks out of range, switches to creative or dies.
   static void run104() throws Exception {
     int[][] none = new int[0][0];

@@ -56,6 +56,10 @@ public class EndermanWolfProbe {
       try { return (aor) MobMoveProbe.unsafe().allocateInstance(aow.class); } catch (Exception ex) { throw new RuntimeException(ex); }
     }
     public boolean y(int x, int y, int z) { return VillageLiveProbe.W.rain && i(x, y, z); } // World.canLightningStrikeAt in a flat plains world: raining, open sky
+    // Batch 105 (mobrec105): the "biome id" script op switches the biome every column reports (BiomeGenBase.getBiome(id); plains by default), so the snow golem's temperature reads (melting over 1.0, no trail from 0.8) vary.
+    static int biomeId = 1;
+    static java.util.TreeMap<Integer, Float> biomeTemps = new java.util.TreeMap<>();
+    public ahu a(int x, int z) { return ahu.d(biomeId); }
   }
 
   // Batch 43: the Entity.rand log also records nextDouble ("d"; the doubles inside nextGaussian are not logged separately), so every draw of the stream is compared, not only the typed ones.
@@ -140,6 +144,7 @@ public class EndermanWolfProbe {
     VillagerProbe.World.brightLevel = bright; VillagerProbe.World.brightPatches = new int[0][0]; VillagerProbe.World.vulnerable = true;
     VillagerProbe.World.chunkCache = false; VillagerProbe.World.unloaded.clear();
     VillagerProbe.World.sounds.clear(); VillageLiveProbe.W.rain = false;
+    EW.biomeId = 1; EW.biomeTemps.clear();
     ahb w = VillageLiveProbe.world;
     ServerPlayerProbe.PM player = ServerPlayerProbe.make(w, "probe");
     Object[] ents = new Object[n + 1];
@@ -271,6 +276,7 @@ public class EndermanWolfProbe {
           case "helmet": ((yx) MobMoveProbe.field(yz.class, "bm").get(player)).b[3] = p[2].equals("0") ? null : new add(adb.a(aji.e(Integer.parseInt(p[2])))); break;
           case "day": VillageLiveProbe.W.day = p[2].equals("on"); break;
           case "rain": VillageLiveProbe.W.rain = p[2].equals("on"); break;
+          case "biome": EW.biomeId = Integer.parseInt(p[2]); EW.biomeTemps.put(EW.biomeId, ahu.d(EW.biomeId).a(64, 0, 64)); break; // batch 105: the biome of every column (the temperature at y 64 goes into the record)
           case "bright": VillagerProbe.World.brightLevel = Integer.parseInt(p[2]); break;
           case "creative": ServerPlayerProbe.gameType(player, p[3].equals("on") ? ahk.c : ahk.b); break;
           case "adventure": ServerPlayerProbe.gameType(player, p[3].equals("on") ? ahk.d : ahk.b); break;
@@ -479,6 +485,7 @@ public class EndermanWolfProbe {
     StringBuilder sc = new StringBuilder();
     for (String s : script) sc.append(sc.length() > 0 ? "," : "").append(q(s));
     System.out.println("{\"case\":\"endermanwolf\",\"name\":" + q(name) + ",\"seed\":" + seed + ",\"ticks\":" + ticks + ",\"types\":" + q(types) + ",\"bright\":" + bright + (B44 ? ",\"ext\":1" : "") + (B45 ? ",\"init\":[" + init + "]" : "") + (B92 ? ",\"kids\":[" + kidInfo + "]" : "") + (water ? ",\"water\":true" : "")
+      + (EW.biomeTemps.isEmpty() ? "" : ",\"biomeTemps\":" + EW.biomeTemps.toString().replace("{", "{\"").replace("=", "\":").replace(", ", ",\"")) // b105: {"12":0.0,...}
       + (SeedMath.log.isEmpty() ? "" : ",\"mathRandom\":" + SeedMath.json()) // b101 mobrec101: every java.lang.Math.random() outside a constructor ([tick, value, caller]; the knockback nudge of a witch hit by its own potion)
       + ",\"roofs\":" + Arrays.deepToString(roofs) + ",\"blocks\":" + Arrays.deepToString(blocks) + ",\"pos\":" + Arrays.deepToString(pos) + ",\"script\":[" + sc + "],\"rows\":[" + rs + "]}");
     VillagerProbe.World.entities.clear();
@@ -522,6 +529,6 @@ public class EndermanWolfProbe {
     if (B88) B47 = B46 = true; // b88mr: the b47 serverplayer harness (a ticked EntityPlayerMP, so its potion effects run)
     BCW = B46 || B87W || (args.length > 0 && args[0].equals("b45cw"));
     B44 = B45 || BCW || (args.length > 0 && args[0].equals("b44"));
-    if (B97 && System.getenv("EW_B104") != null) EndermanWolfScenarios.run104(); else if (B97 && System.getenv("EW_B103") != null) EndermanWolfScenarios.run103(); else if (B97 && System.getenv("EW_B100") != null) EndermanWolfScenarios.run100(); else if (B97) EndermanWolfScenarios.run97(); else if (B96) EndermanWolfScenarios.run96(); else if (B95) EndermanWolfScenarios.run95(); else if (B94) EndermanWolfScenarios.run94(); else if (B93) EndermanWolfScenarios.run93(); else if (B92) EndermanWolfScenarios.run92(); else if (B91) EndermanWolfScenarios.run91(); else if (B90) EndermanWolfScenarios.run90(); else if (B89) EndermanWolfScenarios.run89(); else if (B88) EndermanWolfScenarios.run88(); else if (B87W) EndermanWolfScenarios.run87(); else if (args.length > 0 && args[0].equals("b51sf")) EndermanWolfScenarios.run51(); else if (args.length > 0 && args[0].equals("b50lb")) EndermanWolfScenarios.run50(); else if (args.length > 0 && args[0].equals("b49po")) EndermanWolfScenarios.run49(); else if (B48) EndermanWolfScenarios.run48(); else if (B47H) EndermanWolfScenarios.run47h(); else if (B45) EndermanWolfScenarios.run45(); else if (args.length > 0 && args[0].equals("b46mp")) EndermanWolfScenarios.run46(); else if (B47) EndermanWolfScenarios.run47(); else if (B46) EndermanWolfScenarios.run46(); else if (BCW) EndermanWolfScenarios.runCW(); else if (B44) EndermanWolfScenarios.run44(); else if (args.length > 0 && args[0].equals("b43")) EndermanWolfScenarios.run43(); else EndermanWolfScenarios.run();
+    if (B97 && System.getenv("EW_B105") != null) EndermanWolfScenarios.run105(); else if (B97 && System.getenv("EW_B104") != null) EndermanWolfScenarios.run104(); else if (B97 && System.getenv("EW_B103") != null) EndermanWolfScenarios.run103(); else if (B97 && System.getenv("EW_B100") != null) EndermanWolfScenarios.run100(); else if (B97) EndermanWolfScenarios.run97(); else if (B96) EndermanWolfScenarios.run96(); else if (B95) EndermanWolfScenarios.run95(); else if (B94) EndermanWolfScenarios.run94(); else if (B93) EndermanWolfScenarios.run93(); else if (B92) EndermanWolfScenarios.run92(); else if (B91) EndermanWolfScenarios.run91(); else if (B90) EndermanWolfScenarios.run90(); else if (B89) EndermanWolfScenarios.run89(); else if (B88) EndermanWolfScenarios.run88(); else if (B87W) EndermanWolfScenarios.run87(); else if (args.length > 0 && args[0].equals("b51sf")) EndermanWolfScenarios.run51(); else if (args.length > 0 && args[0].equals("b50lb")) EndermanWolfScenarios.run50(); else if (args.length > 0 && args[0].equals("b49po")) EndermanWolfScenarios.run49(); else if (B48) EndermanWolfScenarios.run48(); else if (B47H) EndermanWolfScenarios.run47h(); else if (B45) EndermanWolfScenarios.run45(); else if (args.length > 0 && args[0].equals("b46mp")) EndermanWolfScenarios.run46(); else if (B47) EndermanWolfScenarios.run47(); else if (B46) EndermanWolfScenarios.run46(); else if (BCW) EndermanWolfScenarios.runCW(); else if (B44) EndermanWolfScenarios.run44(); else if (args.length > 0 && args[0].equals("b43")) EndermanWolfScenarios.run43(); else EndermanWolfScenarios.run();
   }
 }
