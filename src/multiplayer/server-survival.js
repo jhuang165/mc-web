@@ -170,7 +170,9 @@ export class ServerSurvival {
     const v = (p.vitals ??= { sent: null }), out = [];
     this.takeHurt(p);
     if (v.hurt || v.die) { out.push({ type: 'healthHurt', ...(v.hurt ? { hurt: true } : {}), ...(v.die ? { die: true, keep: !!v.keep } : {}) }); v.hurt = v.die = false; }
-    const sent = (v.effects ??= new Map()), now = p.survival.effects.active;
+    const sent = (v.effects ??= new Map()), now = p.survival.effects.active, log = (p.survival.effects.removed ??= []);
+    // b105 console105 (bytecode-read mw.b(rw), sv.aO, sv.aP, sv.m): every removal (expiry, milk, /effect clear, /effect <id> 0) is an S1E when it happens, before a re-add's S1D. Ids never sent (added and removed in one tick) send nothing here.
+    for (const id of log.splice(0)) if (sent.delete(id)) out.push({ type: 'healthEffectEnd', id });
     for (const e of p.survival.effects.ordered()) { // HashMap order (the S1D burst at login walks getActivePotionEffects)
       const old = sent.get(e.id);
       if (!old || old.amplifier !== e.amplifier || !!old.ambient !== !!e.ambient || e.duration > old.duration || (e.duration !== old.duration && e.duration % 600 === 0)) out.push({ type: 'healthEffect', id: e.id, amplifier: e.amplifier, duration: e.duration, ambient: !!e.ambient });
@@ -204,6 +206,7 @@ export class ServerSurvival {
     Object.assign(s, { health: 20, food: 20, saturation: 5, exhaustion: 0, timer: 0, air: 300, fire: 0, absorption: 0, hurtTicks: 0, hurtAmount: 0, protection: 60, combat: new CombatTracker(), lastDamage: '', lastSource: null, lastAttacker: null });
     s.effects = new Effects(); s.effects.player = s;
     this.discardWindow(p); // the new EntityPlayerMP has a fresh ContainerPlayer: the cursor and the 2x2 grid of the dead one are gone, not thrown
+    if (p.vitals) p.vitals.effects = new Map(); // b105 console105 (bytecode-read oi.a(mw, int, boolean)): the new EntityPlayerMP has no effects and sends no S1E for the old ones (the client's respawn starts its own Survival clean)
     p.deathXp = null; if (!this.keepInventory()) p.experience = new Experience(); // clonePlayer keeps the inventory and XP only under keepInventory
     p.position.copy(spawn);
     p.previous.copy(p.position);

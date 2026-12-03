@@ -187,7 +187,7 @@ test('effects: eating a spider eye sends healthEffect, the timer needs no resend
   run(s, 3);
   assert.deepEqual(kinds(s.serverSurvival.outgoing(a)).filter(k => k === 'healthEffect'), [], 'counting down is not a change');
   run(s, 100);
-  assert.deepEqual(s.serverSurvival.outgoing(a).filter(m => m.type === 'healthEffectEnd'), [{ type: 'healthEffectEnd', id: POISON }]);
+  assert.deepEqual(s.serverSurvival.outgoing(a).filter(m => m.type === 'healthEffectEnd'), []); // b105 console105: the new EntityPlayerMP never had the effect; no S1E is sent (clearActivePotions has only the /effect and milk callers: am, adi)
 });
 
 test('effects: a stronger or longer re-add is sent again; the client applies, counts down and removes', () => {
@@ -262,5 +262,5 @@ test('respawn after death: full vitals, no effects, a new experience when keepIn
   assert.ok(s.serverSurvival.respawn(a));
   assert.equal(a.survival.health, 20);
   assert.equal(a.survival.effects.active.size, 0);
-  assert.deepEqual(s.serverSurvival.outgoing(a).filter(m => m.type === 'healthEffectEnd'), [{ type: 'healthEffectEnd', id: POISON }]);
+  assert.deepEqual(s.serverSurvival.outgoing(a).filter(m => m.type === 'healthEffectEnd'), []); // b105 console105: the new EntityPlayerMP never had the effect; no S1E is sent (clearActivePotions has only the /effect and milk callers: am, adi)
 });

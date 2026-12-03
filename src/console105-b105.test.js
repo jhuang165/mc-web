@@ -58,3 +58,34 @@ test("Experience.deathPoints does not clear", () => {
   assert.equal(e.deathPoints(), Math.min(e.level * 7, 100));
   assert.equal(e.total, 500);
 });
+
+const endIds = (out) => out.filter((m) => m.type === "healthEffectEnd").map((m) => m.id);
+test("every removal is one S1E: clear, remove, expiry, a re-add in the same tick (S1E then S1D)", () => {
+  const { s, a } = joined(), sv = s.serverSurvival, fx = a.survival.effects;
+  fx.add({ id: 1, duration: 600, amplifier: 0 }); fx.add({ id: 3, duration: 600, amplifier: 0 }); fx.add({ id: 10, duration: 600, amplifier: 0 });
+  sv.outgoing(a);
+  fx.clear(); // milk / /effect clear: one per effect
+  assert.deepEqual(endIds(sv.outgoing(a)).sort((x, y) => x - y), [1, 3, 10]);
+  assert.deepEqual(sv.outgoing(a), []);
+  fx.add({ id: 1, duration: 600, amplifier: 0 }); sv.outgoing(a);
+  fx.remove(1); fx.add({ id: 1, duration: 600, amplifier: 0 }); // removed and given again in one tick: S1E then S1D (the diff alone sent only the S1D)
+  assert.deepEqual(sv.outgoing(a).map((m) => m.type), ["healthEffectEnd", "healthEffect"]);
+  fx.add({ id: 5, duration: 1, amplifier: 0 }); sv.outgoing(a);
+  fx.tick(a.survival); // expiry
+  assert.deepEqual(endIds(sv.outgoing(a)), [5]);
+});
+
+test("clearActivePotions takes Absorption's amount back (onFinishedPotionEffect)", () => {
+  const { a } = joined(), fx = a.survival.effects;
+  fx.player = a.survival; a.survival.absorption = 8; fx.add({ id: 22, duration: 600, amplifier: 1 });
+  fx.clear();
+  assert.equal(a.survival.absorption, 8); // 8 + 8 on the add, 8 taken back
+});
+
+test("a respawn sends no S1E for the dead player's effects", () => {
+  const { s, a } = joined(), sv = s.serverSurvival;
+  a.survival.effects.add({ id: 1, duration: 600, amplifier: 0 }); sv.outgoing(a);
+  s.damagePlayer(a, 100, undefined); run(s, 2);
+  sv.respawn(a);
+  assert.deepEqual(endIds(sv.outgoing(a)), []);
+});

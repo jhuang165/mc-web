@@ -87,6 +87,7 @@ export class Effects {
     const old = this.active.get(id);
     if (!old) return;
     this.active.delete(id);
+    this.removed?.push(id); // b105 console105: the dedicated server's log of removals (onFinishedPotionEffect: one S1E each), drained by ServerSurvival.outgoing
     const p = this.player;
     if (id === PT.ABSORPTION && p) p.absorption = Math.max(0, Math.fround((p.absorption || 0) - 4 * (old.amplifier + 1))); // Potion.removeAttributesModifiersFromEntity
     if (id === PT.HEALTH_BOOST && p && p.health > p.maxHealth) p.health = p.maxHealth;
@@ -112,6 +113,6 @@ export class Effects {
     if (st && !st.bare) d *= 1 + modifierAmount(POTION_TYPES[PT.STRENGTH], st.amplifier);
     return Math.max(0, d); // RangedAttribute(attackDamage) has minimum 0 (probe: Weakness II or more on an empty hand is 0, not negative)
   }
-  clear() { this.active.clear(); }
+  clear() { for (const e of this.ordered()) this.remove(e.id); } // b105 console105 (bytecode-read sv.aP clearActivePotions): each effect goes through onFinishedPotionEffect (attribute modifiers come off, one S1E each), in HashMap order
   serialize() { return Array.from(this.ordered(), (effect) => ({ ...effect })); }
 }
