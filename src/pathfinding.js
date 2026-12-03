@@ -2,10 +2,11 @@
 // (aye), Path (ayd, the binary heap), PathEntity (ayf), PathFinder (ayg) and
 // PathNavigate (vv). See public/research/pathfinding.md for the obfuscated names,
 // what is ported and the deliberate deviations (a node cap and a search budget).
-import { isPlant, WEB, LADDER, REEDS, FENCE, SNOW_LAYER } from "./world.js";
+import { isPlant, WEB, LADDER, REEDS, FENCE, SNOW_LAYER, IRON_DOOR } from "./world.js";
 import { FENCE_GATE, TRAPDOOR, COBBLE_WALL } from "./shaped-blocks.js";
 import { NETHER_FENCE } from "./nether-blocks.js";
 import { isDoor, doorPassable } from "./doors-panes.js";
+import { toOriginal } from "./block-registry.js";
 import { pathCell, safeTries, setPathKinds, beginPathSearch, endPathSearch, KIND_CONTINUE, KIND_WATER, KIND_LAVA, KIND_FENCE, KIND_SOLID, KIND_OTHER } from "./mpperf80-fast.js";
 import { fast92, fail92 } from "./mpperf92-fast.js"; // b92 mpperf92: a shared PathFinder and a pooled memo page table
 const f = Math.fround;
@@ -178,10 +179,23 @@ export class PathEntity {
 // reads. `passable` is Block.getBlocksMovement (aji.b(Lahl;III)Z); BlockLiquid
 // overrides it to `material != lava`. The game has no doors, fences, trapdoors or
 // rails yet; the flags exist so those branches are ported and testable.
+// b106 path106: the original block ids whose getBlocksMovement (b(ahl,III)Z) is true in every metadata and that are not liquids, doors, trapdoors, gates or rails
+// (executed: public/research/path106-reference.json, the sweep of ayg's cell test over every registered id and metadata). Two ways to get there: Block's default
+// !material.blocksMovement (plants, torches, snow layer, carpet, portals, fire, vines, ladders, redstone wire, repeaters, comparators, levers, buttons, skulls,
+// flower pots, lily pad, cocoa, tripwire, hooks, stems, cobweb, sugar cane, double plants), and the explicit `true` overrides: BlockBasePressurePlate (ajd: stone,
+// wood, light and heavy weighted plates) and BlockSign (ank: standing and wall sign).
+const PASSABLE_ORIGINAL = new Set([6, 30, 31, 32, 37, 38, 39, 40, 50, 51, 55, 59, 63, 65, 68, 69, 70, 72, 75, 76, 77, 78, 83, 90, 93, 94, 104, 105, 106, 111, 115, 119, 127, 131, 132, 140, 141, 142, 143, 144, 147, 148, 149, 150, 171, 175]);
+// BlockRail (amy), powered rail (amt), detector rail (aki) and activator rail (157): getBlocksMovement is true but renderType 9 is tested first in ayg.a, so a mob that is not on a rail
+// (its own cell or the cell under it) gets -3 for every rail cell it would enter.
+const RAIL_ORIGINAL = new Set([27, 28, 66, 157]);
+const RAIL_LIKE = { passable: true, renderType: 9 };
 export function defaultClassify(id) {
   if (id === 0) return { air: true, passable: true };
   if (id === WATER) return { water: true, passable: true };
   if (id === LAVA) return { lava: true, passable: false };
+  const original = toOriginal(id, 0)?.[0];
+  if (RAIL_ORIGINAL.has(original)) return RAIL_LIKE;
+  if (PASSABLE_ORIGINAL.has(original)) return { passable: true };
   // Material.circuits (torch, ladder) and webs do not block movement.
   // b105 mobrec105: BlockSnow (ann) does not override Block.getBlocksMovement (bytecode-read: only Block.b(ahl,III), !material.blocksMovement), and Material.snow (a MaterialLogic) does not block, so a snow layer of any height is clear (executed: a snow golem walks on through its own trail).
   if (id === 20 || id === WEB || id === LADDER || id === REEDS || id === SNOW_LAYER || isPlant(id)) return { passable: true };
@@ -195,7 +209,8 @@ const classifyCache = new Map();
 // gate answer -3, which also forbids the jump over them in getSafePoint.
 const FENCE_LIKE = { passable: false, renderType: 11 }, WALL_LIKE = { passable: false, renderType: 32 };
 const cachedClassify = (id, world, x, y, z) => {
-  if (isDoor(id)) return { door: true, passable: !!world && doorPassable(world, x, y, z) };
+  // ayg.a names only ajn.ao (the wooden door) for the openDoors and breakDoors flags; an iron door answers its open bit alone.
+  if (isDoor(id)) return id === IRON_DOOR ? { ironDoor: true, passable: !!world && doorPassable(world, x, y, z) } : { door: true, passable: !!world && doorPassable(world, x, y, z) };
   if (id === TRAPDOOR) return { trapdoor: true, passable: !((world?.getMeta?.(x, y, z) ?? 0) & 4) };
   if (id === FENCE_GATE) return { fenceGate: true, passable: ((world?.getMeta?.(x, y, z) ?? 0) & 4) !== 0 };
   if (id === FENCE || id === NETHER_FENCE) return FENCE_LIKE;
@@ -205,7 +220,7 @@ const cachedClassify = (id, world, x, y, z) => {
   return c;
 };
 // b80 mpperf80: what getVerticalOffset's loop does with a cell of this id under cachedClassify, for ids whose answer needs no metadata (mpperf80-fast.js pathCell).
-// renderType 9 (rails) never comes out of cachedClassify, so that branch is not reachable for it.
+// Rails (renderType 9, b106 path106) are KIND_OTHER: the answer needs the entity position.
 setPathKinds((id) => {
   if (isDoor(id) || id === TRAPDOOR || id === FENCE_GATE) return KIND_OTHER;
   const b = cachedClassify(id, null, 0, 0, 0);
