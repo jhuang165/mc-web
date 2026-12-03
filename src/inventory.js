@@ -187,6 +187,8 @@ export class PlayerInventory {
 }
 
 // A fixed array of stacks (InventoryCrafting, TileEntityFurnace).
+// InventoryCrafting.setInventorySlotContents stores the stack as given (no cut to the stack limit, unlike a chest, furnace, hopper or InventoryBasic). The one native way an over-maximum stack
+// reaches the grid is the number-key swap of a raw stack from the hotbar into an empty grid slot (b105 tiles105, executed: tiles105-reference.json grid); clicks, shift-click, drags and double-click are limited elsewhere.
 export class StackArray {
   constructor(stacks, onChange) { this.stacks = stacks; this.onChange = onChange; }
   get size() { return this.stacks.length; }
@@ -203,6 +205,9 @@ export class StackArray {
     return out;
   }
   takeOnClose(i) { const s = this.stacks[i] ?? null; this.stacks[i] = null; return s; }
+}
+export class CraftingGrid extends StackArray {
+  setStack(i, s) { this.stacks[i] = s; this.onChange?.(); }
 }
 // InventoryCraftResult hands over its whole stack whatever amount is requested.
 class ResultInventory {
@@ -452,7 +457,7 @@ class CraftingContainer extends Container {
     super(inv);
     this.size = size;
     this.craft = craft;
-    this.grid = new StackArray(Array(size * size).fill(null), () => this.updateResult());
+    this.grid = new CraftingGrid(Array(size * size).fill(null), () => this.updateResult());
     this.result = new ResultInventory();
     this.onCraft = onCraft;
   }

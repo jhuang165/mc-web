@@ -8,7 +8,7 @@ import path from "node:path";
 import os from "node:os";
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
-import { loadScript, playerScript } from "./tiles105-scripts.mjs";
+import { loadScript, playerScript, gridScript } from "./tiles105-scripts.mjs";
 const exec = promisify(execFile),
   root = path.dirname(fileURLToPath(import.meta.url)),
   exists = (p) => access(p).then(() => true, () => false);
@@ -51,10 +51,11 @@ const rows = (text) => text.split("\n").filter((l) => l.startsWith("{")).map((l)
 const sparse = (list) => list.flatMap((v, i) => (v === null ? [] : [[i, v]]));
 const load = rows(await run(["load"], loadScript().script)).map((c) => [c.case, sparse(c.main), sparse(c.armor), sparse(c.ender), c.saved]);
 const inventory = rows(await run(["inventory"], playerScript().script)).map((c) => [c.case, sparse(c.inventory), c.cursor, sparse(c.armor), c.current, sparse(c.slots), c.results, c.drops, c.broken]);
-const counts = { load: load.length, inventory: inventory.length };
+const grid = rows(await run(["inventory"], gridScript().script)).map((c) => [c.case, sparse(c.inventory), c.cursor, sparse(c.armor), c.current, sparse(c.slots), c.results, c.drops, c.broken]);
+const counts = { load: load.length, inventory: inventory.length, grid: grid.length };
 await writeFile(path.join(root, "../public/research/tiles105-reference.json"), JSON.stringify({
   target: "Minecraft Java 1.7.10", clientSha1: CLIENT_SHA1,
   method: "Unchanged classes (tools/probes/Tiles105Probe.java). load: yx.b(dq) and aav.a(dq) over inv/wear/ender entries, [case, main, armour, ender, saved [slot,id,count] from yx.a(dq)]. inventory: Tiles104Probe click-script runner plus add / dropone / dropall.",
-  counts, load, inventory,
+  counts, load, inventory, grid,
 }) + "\n");
 console.log(JSON.stringify(counts));

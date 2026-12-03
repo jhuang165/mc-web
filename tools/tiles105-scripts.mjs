@@ -43,3 +43,32 @@ export function playerScript() {
   }
   return { script: out.join("\n"), count: n };
 }
+// gridScript(): every way a stack above the maximum can meet the 2x2 crafting grid of the player container (slots 1-4): a pickup of the raw stack and a placement (both buttons),
+// number-key swaps from a hotbar slot, shift-click from the main inventory and hotbar, double-click collect, drags and a Q drop. A grid slot already holding the item or another one included.
+export function gridScript() {
+  const out = []; let n = 0;
+  const add = (name, lines) => { out.push(`case ${name}`, ...lines, "end", ""); n++; };
+  for (const [iname, [id, dmg]] of Object.entries(ITEMS)) for (const size of [65, 127, 0, -3]) {
+    const st = (c) => `${id} ${c} ${dmg}`;
+    for (const gridHas of ["empty", "same", "other"]) {
+      const pre = gridHas === "same" ? [`put 1 ${st(3)}`] : gridHas === "other" ? ["put 1 3 3 0"] : [];
+      add(`${iname}-${size}-${gridHas}-cursor-left`, [...pre, `cursor ${st(size)}`, "click 1 0 0", "click 2 0 0"]);
+      add(`${iname}-${size}-${gridHas}-cursor-right`, [...pre, `cursor ${st(size)}`, "click 1 1 0", "click 2 1 0"]);
+      add(`${iname}-${size}-${gridHas}-pickup-place`, [...pre, `inv 18 ${st(size)}`, "click 27 0 0", "click 1 0 0", "click 3 0 0"]);
+      add(`${iname}-${size}-${gridHas}-pickup-place-right`, [...pre, `inv 18 ${st(size)}`, "click 27 0 0", "click 1 1 0", "click 4 1 0"]);
+      for (const key of [0, 4, 8]) {
+        add(`${iname}-${size}-${gridHas}-key${key}`, [...pre, `inv ${key} ${st(size)}`, `click 1 ${key} 2`]);
+        add(`${iname}-${size}-${gridHas}-key${key}-held`, [...pre, `inv ${key} ${st(size)}`, `click 3 ${key} 2`]);
+      }
+      add(`${iname}-${size}-${gridHas}-shift-main`, [...pre, `inv 18 ${st(size)}`, "click 27 0 1"]);
+      add(`${iname}-${size}-${gridHas}-shift-hotbar`, [...pre, `inv 2 ${st(size)}`, "click 38 0 1"]);
+      add(`${iname}-${size}-${gridHas}-double`, [...pre, `cursor ${st(2)}`, `inv 20 ${st(size)}`, "click 1 0 6"]);
+      add(`${iname}-${size}-${gridHas}-drag`, [...pre, `cursor ${st(size)}`, "click -999 0 5", "click 1 1 5", "click 2 1 5", "click -999 2 5"]);
+      add(`${iname}-${size}-${gridHas}-drag-main`, [...pre, `cursor ${st(size)}`, "click -999 4 5", "click 1 5 5", "click 2 5 5", "click 20 5 5", "click -999 6 5"]);
+    }
+    add(`${iname}-${size}-grid-q`, [`put 1 ${st(size)}`, "click 1 0 4", "click 1 1 4"]);
+    add(`${iname}-${size}-grid-close`, [`put 1 ${st(size)}`, `put 2 ${st(size)}`, "close"]);
+    add(`${iname}-${size}-grid-shift-out`, [`put 2 ${st(size)}`, "click 2 0 1"]);
+  }
+  return { script: out.join("\n"), count: n };
+}

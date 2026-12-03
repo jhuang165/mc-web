@@ -274,7 +274,7 @@ export function cartFromNbt(tag, type, { shiftX = 0, shiftZ = 0, lost = () => {}
   }
   if (isContainerType(type)) for (const entry of compounds(tag, 'Items')) {
     const slot = get(entry, 'Slot', NBT.BYTE, 0) & 255, id = get(entry, 'id', NBT.SHORT), count = get(entry, 'Count', NBT.BYTE, 0);
-    if (slot >= slotCount(type) || !Number.isInteger(id) || count <= 0) { lost(`cart slot ${slot}`); continue; }
+    if (slot >= slotCount(type) || !Number.isInteger(id)) { lost(`cart slot ${slot}`); continue; } // b105 tiles105: EntityMinecartContainer.readEntityFromNBT keeps any Count byte (bytecode-read)
     const item = { slot, id, damage: get(entry, 'Damage', NBT.SHORT, 0), count };
     const nbt = get(entry, 'tag', NBT.COMPOUND);
     if (nbt) readItemTag(item, nbt);

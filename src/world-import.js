@@ -172,8 +172,8 @@ const SANITIZE = {
       onGround: c.onGround === true,
       ...(typeof c.customName === "string" && c.customName ? { customName: c.customName.slice(0, 64) } : {}),
       items: (Array.isArray(c.items) ? c.items : [])
-        .filter((it) => int(it?.slot) && it.slot >= 0 && it.slot < (c.type === 5 ? 5 : 27) && int(it.id) && int(it.count) && it.count > 0 && (it.damage === undefined || int(it.damage)))
-        .map((it) => ({ slot: it.slot, id: it.id, damage: it.damage ?? 0, count: Math.min(64, it.count),
+        .filter((it) => int(it?.slot) && it.slot >= 0 && it.slot < (c.type === 5 ? 5 : 27) && int(it.id) && int(it.count) && it.count >= -128 && it.count <= 127 && (it.damage === undefined || int(it.damage)))
+        .map((it) => ({ slot: it.slot, id: it.id, damage: it.damage ?? 0, count: it.count, // b105 tiles105: a cart's Items load raw (EntityMinecartContainer.readEntityFromNBT, bytecode-read)
           ...(Array.isArray(it.stored) ? { stored: stored(it.stored) } : {}),
           ...(Array.isArray(it.enchantments) ? { enchantments: stored(it.enchantments) } : {}),
           ...(Array.isArray(it.storedEnchantments) ? { storedEnchantments: stored(it.storedEnchantments) } : {}),
