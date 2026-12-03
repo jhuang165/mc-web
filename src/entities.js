@@ -72,6 +72,7 @@ import { isLegacyCreature, legacyThink } from "./legacy-creature.js";
 import { keptCopy94 } from "./mpperf94-fast.js"; // b94 mpperf94
 import { fast103, fail103, lavaAround103 } from "./mpperf103-fast.js"; // b103 mpperf103
 import { fast104, fail104, pushAll104, setBox104 } from "./mpperf104-fast.js"; // b104 mpperf104
+import { fast105 } from "./mpperf105-fast.js"; // b105 mpperf105
 import { SQUID, BAT, squidCanSpawn, batCanSpawn, legacyBodyTurn, squidWet, squidLivingUpdate } from "./squid-bat.js";
 import { ENDER_CRYSTAL_TYPE, crystalUpdate, crystalAttack } from "./ender-crystal-mobs.js";
 import { installMooshroomGolem } from "./mooshroom-golem-live.js";
@@ -2408,7 +2409,10 @@ export class EntityWorld {
   // `playerStamp`). Each runs once, before the first entity at or after its stamp (an unstamped entity, a fresh spawn, is after), or at the end of the pass (`e` null).
   runExtraTurns(e) {
     const s = e ? this.orderSeqs?.get(e) : Infinity;
-    for (const t of this.extraTurns) if (!t.done && (s === undefined || s >= t.stamp)) { t.done = true; t.run(); }
+    if (fast105.mode === "off") { for (const t of this.extraTurns) if (!t.done && (s === undefined || s >= t.stamp)) { t.done = true; t.run(); } return; }
+    // b105 mpperf105: an indexed loop over the same live array (a turn added by a run is still visited, as with the iterator); no array iterator per entity
+    const turns = this.extraTurns;
+    for (let k = 0; k < turns.length; k++) { const t = turns[k]; if (!t.done && (s === undefined || s >= t.stamp)) { t.done = true; t.run(); } }
   }
   // EntityPlayerMP.onUpdate (the S13 flush) runs at the player's place in loadedEntityList: an entity removed before that place flushes in the same pass (entity-tracker.js `beforePlayer`)
   beforePlayer(e) { const s = this.orderSeqs?.get(e); return s !== undefined && s < (this.orderSeqs.get(this.playerKey) ?? this.playerStamp ?? 0); }

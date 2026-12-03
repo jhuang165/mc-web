@@ -23,6 +23,7 @@ import { eyeInWater } from '../fluids.js';
 import { isOnLadder } from '../ladders.js';
 import { PHYSICS } from '../world.js';
 import { KillCredit } from './server-combat-tracker.js';
+import { fast105 } from '../mpperf105-fast.js'; // b105 mpperf105
 
 export const STATS_INTERVAL = 300; // pg.a(mw): ticks between two S37 that carry stats
 const mountKind = m => (m?.mob ? (m.mob.type === 'horse' ? 'horse' : 'pig') : m?.boat ? 'boat' : 'minecart');
@@ -109,7 +110,7 @@ export class ServerStats {
       return q?.stats && sim.players.get(q.id) === q ? q : null;
     };
     const tick = mobs.tick; // b68 summon2: sv.C drops a dead revenge target in the victim's own tick (here: once at the top of the world's tick, before any entity moves)
-    if (typeof tick === 'function') mobs.tick = function (...a) { for (const e of this.entities) states.get(e)?.tick(e.age | 0); return tick.apply(this, a); };
+    if (typeof tick === 'function') mobs.tick = function (...a) { if (fast105.mode === 'off') { for (const e of this.entities) states.get(e)?.tick(e.age | 0); } else { const list = this.entities; for (let k = 0; k < list.length; k++) states.get(list[k])?.tick(list[k].age | 0); } return tick.apply(this, a); }; // b105 mpperf105: indexed, no iterator
     mobs.onDeath = function (e, source = {}) {
       const direct = source?.player ? attacker() : null, result = death.call(this, e, source), p = credited(e, source);
       if (p?.stats) p.stats.increment(STAT.mobKills);

@@ -26,6 +26,7 @@ import { fast86, fail86 } from "./mpperf86-fast.js"; // b86 mpperf86
 import { fast103, lavaAround103 } from "./mpperf103-fast.js"; // b103 mpperf103
 import { fast87, fail87, sameBxz } from "./mpperf87-fast.js"; // b87 mpperf87
 import { keptBaseSave, keptBaseRestore } from "./entity-base-nbt.js"; // b88 entnbt88
+import { fast105 } from "./mpperf105-fast.js"; // b105 mpperf105
 
 const W = 0.125, H = 0.25, LIFETIME = 6000;
 // b87 mpperf87: pushOut's box in a scratch array (the same six numbers as box()).
@@ -401,7 +402,8 @@ export class ItemEntities {
   }
   // EntityItem.onUpdate for every item.
   tick(world, maxStack = () => 64) {
-    for (const e of this.items) this.tickOne(world, e, maxStack);
+    if (fast105.mode === "off") for (const e of this.items) this.tickOne(world, e, maxStack);
+    else { const items = this.items; for (let k = 0; k < items.length; k++) this.tickOne(world, items[k], maxStack); } // b105 mpperf105: the same live array, no iterator
     this.reap();
   }
   reap() { this.items = this.items.filter((e) => !e.dead); }

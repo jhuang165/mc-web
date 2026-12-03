@@ -13,6 +13,7 @@ import { farmNeighbourChange } from '../farming.js';
 import { ladderSupported } from '../ladders.js';
 import { snowFalls } from '../snow.js';
 import { carpetNeighbourChange } from '../colored-blocks.js';
+import { fast105, LADDER_SIDES105 } from '../mpperf105-fast.js'; // b105 mpperf105
 
 const SIX = [[0, 1, 0], [0, -1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]];
 const FLOWERS = { yellow: YELLOW_FLOWER, red: RED_FLOWER };
@@ -31,7 +32,7 @@ export function watchSupportLoss(world, drop, farming = null) {
       drop([{ id: b, count: 1, damage: pd?.damage ?? 0, rawDamage: pd?.tags?.rawDamage }], fx, fy, fz);
     }
     for (const c of farmNeighbourChange(world, x, y, z)) { if (c.drops.length) drop(c.drops, c.x, c.y, c.z); farming?.observe(c.x, c.y, c.z); }
-    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    for (const [dx, dz] of fast105.mode === 'off' ? [[1, 0], [-1, 0], [0, 1], [0, -1]] : LADDER_SIDES105) { // b105 mpperf105: the literal built once
       const lx = x + dx, lz = z + dz;
       if (world.get(lx, y, lz) !== LADDER || ladderSupported(world, lx, y, lz)) continue;
       world.set(lx, y, lz, 0);
