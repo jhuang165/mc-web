@@ -95,7 +95,7 @@ test("the redstone runtime keeps the inert drop in musicTiles, ticks it and ages
   rt.dispose(); rt2.dispose();
 });
 
-test("an inert drop exports as an Item entity with id 0 and imports back", async () => {
+test("an inert drop exports as an Item entity with id 0; a saved id 0 Item loads dead (b106: add.a returns null, xk.a setDead)", async () => {
   const world = new World("t99b", "javaStreamed", 12), player = new Survival({}, "survival").serialize();
   const base = { id: "a99", name: "A", player, updated: 1700000000000, mode: "survival" };
   // import a hand-built chunk holding an Item id 0, to get a record
@@ -104,9 +104,8 @@ test("an inert drop exports as an Item entity with id 0 and imports back", async
   const { x, z } = regionAddress(0, 0);
   const files = [{ filename: "r.0.0.mca", bytes: writeRegion([await encodeRegionChunk(chunkToNbt(new Chunk(0, 0), { entities: [entity], tileEntities: [] }), { x, z })]) }];
   const { record, report } = await importJavaRegionArea(files, { area: { chunkX: 0, chunkZ: 0, width: 1, depth: 1 }, mode: "survival" });
-  assert.equal(report.entities.lost?.some?.((e) => e.id?.startsWith?.("Item")) ?? false, false);
-  const inert = record.musicTiles.filter((e) => e.kind === "inert");
-  assert.equal(inert.length, 1); assert.equal(inert[0].age, 123); assert.equal(inert[0].y, 70);
+  assert.equal((record.musicTiles ?? []).filter((e) => e.kind === "inert").length, 0); // b106 entnbt106: the import no longer revives it (was: one inert record, age 123)
+  (record.musicTiles ??= []).push({ kind: "inert", x: 3.5, y: 70, z: 4.5, count: 1, age: 123, pickupDelay: 0 }); // the export side still writes a live inert drop
   importedRuntime(JSON.parse(JSON.stringify(record)));
   const { files: out } = await exportJavaSave({ ...base, ...record }, { world });
   const back = [];
