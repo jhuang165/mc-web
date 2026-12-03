@@ -56,11 +56,13 @@ export class KillCredit {
   }
   // sv.aX(): the entry that gets the score, or null. `recentlyHit` is the victim's counter (> 0 while attackingPlayer stands). `revengeAlive(by)` is the revenge target's
   // isEntityAlive: a dead one has been dropped by the victim's tick (checked here, at the moment of the kill; an attacker that died after the victim's last tick is counted dead).
-  killer(now, recentlyHit, alive, revengeAlive = () => true) {
+  // b106 credit106 (bytecode-read sv.C 417-439 + sv.aX): the test is aR != null, not aS > 0: the tick that runs aS down from 1 to 0 leaves aR set until the next tick clears it, so a kill in that one tick still
+  // credits aR. `attackingStands` is `e.attackingPlayer != null` of the victim (entities.js runs the same countdown); omitted, the old recentlyHit > 0 test stands.
+  killer(now, recentlyHit, alive, revengeAlive = () => true, attackingStands = false) {
     if (!this.tracker.lethal && !alive) this.tracker.expire(now, false); // a death that skipped damageEntity: the lethal entry would have emptied the list
     const best = this.tracker.best();
     if (best) return best;
-    if (recentlyHit > 0 && this.aR) return this.aR;
+    if ((recentlyHit > 0 || attackingStands === true) && this.aR) return this.aR;
     if (this.revenge && now - this.revengeAt <= 100 && revengeAlive(this.revenge)) return this.revenge;
     return null;
   }
