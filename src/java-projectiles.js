@@ -79,13 +79,13 @@ function projectileRecordOf(entity, { shiftX = 0, shiftZ = 0, convertItem = null
   }
   if (id === 'FireworksRocketEntity') {
     // EntityFireworkRocket.readEntityFromNBT: Life and LifeTime (ints, 0 when absent) and FireworksItem when it loads as a stack.
-    const item = nbtGet(entity, 'FireworksItem', NBT.COMPOUND), stack = item && convertItem ? convertItem(item) : null;
+    const item = nbtGet(entity, 'FireworksItem', NBT.COMPOUND), stack = item && convertItem ? convertItem(item, { allowEmpty: true, keepCount: true }) : null; // b105 entnbt105 (executed): the rocket's item keeps Count 0 and 9 as read
     const fireworks = stack?.id === ITEM_FIREWORK_ROCKET ? normalizeFireworks(stack.fireworks) : null;
     // b82 fireext82: Entity's Fire as saved; a rocket's moveEntity rests it at -1 out of fire, so any value loads (the next fire block lights it from -1 to 0: setFire(8))
     const rocketFire = nbtGet(entity, 'Fire', NBT.SHORT, 0);
     return { list, record: { x: base.x, y: base.y, z: base.z, px: base.x, py: base.y, pz: base.z, mx: base.mx, my: base.my, mz: base.mz, ...(Number.isInteger(rocketFire) && rocketFire !== 0 ? { fire: rocketFire } : {}),
       yaw: base.yaw, pitch: base.pitch, prevYaw: base.yaw, prevPitch: base.pitch, life: nbtGet(entity, 'Life', NBT.INT, 0), lifetime: nbtGet(entity, 'LifeTime', NBT.INT, 0),
-      ...(stack ? { stack: { id: stack.id, count: 1, damage: stack.damage ?? 0, ...(fireworks ? { fireworks } : {}) } } : {}) } };
+      ...(stack ? { stack: { id: stack.id, count: Number.isInteger(stack.count) ? stack.count : 1, damage: stack.damage ?? 0, ...(fireworks ? { fireworks } : {}) } } : {}) } };
   }
   // b81 throwfire81: an EntityPotion or EntityExpBottle is an EntityThrowable too, so its Fire short loads and burns on (witch-potions.js load).
   if (id === 'ThrownExpBottle') return { list, record: { ...base, kind: 'expBottle', damage: 0, ticks: 0, ...(owned ? { owner: 'player' } : {}), ...burning } };
@@ -147,7 +147,7 @@ export function javaProjectileToNbt(list, e, { ox = 0, oz = 0, itemNbt = null } 
   }
   if (list === 'eyes') return { id: 'EyeOfEnderSignal', fields: {} }; // EntityEnderEye saves nothing of its own
   if (list === 'rockets') {
-    const fields = { Life: int(e.life ?? 0), LifeTime: int(e.lifetime ?? 0) }, item = e.stack && itemNbt ? itemNbt({ ...e.stack, count: 1 }) : null;
+    const fields = { Life: int(e.life ?? 0), LifeTime: int(e.lifetime ?? 0) }, item = e.stack && itemNbt ? itemNbt({ ...e.stack, count: Number.isInteger(e.stack.count) ? e.stack.count : 1 }) : null;
     if (item) fields.FireworksItem = tag(NBT.COMPOUND, item);
     return { id: 'FireworksRocketEntity', fields };
   }

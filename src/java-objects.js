@@ -5,7 +5,7 @@
 import { NBT } from './nbt.js';
 import { uuidFields, invulnerableFields } from './entity-uuid.js';
 import { nbtGet, hasNumber } from './nbt-get.js';
-import { fromOriginal } from './block-registry.js';
+import { fromOriginal, toOriginal } from './block-registry.js';
 import { TNT_Y_OFFSET } from './explosion.js';
 import { FALLING_Y_OFFSET } from './falling.js';
 import { nbtToJson } from './spawner-data.js';
@@ -30,7 +30,8 @@ export function fallingCellOf(original, data) {
 // (falling.js). The port cell's metadata replaces the low 4 bits, the upper four stay as saved.
 export const fallingMetaOf = (cell, data) => ((data & 240) | ((cell.meta ?? 0) & 15)) & 255;
 // A block the port holds without that Data (stone with Data 15 is port stone, metadata 0) keeps the saved byte as `data`, which the export writes back.
-export const fallingDataExtra = (cell, data) => (fallingMetaOf(cell, data) === data ? {} : { data });
+// b105 entnbt105 (executed): also when the export's own Data for that cell differs (a chest with Data 0 is the port's facing 3 chest, saved back as 0).
+export const fallingDataExtra = (cell, data) => (fallingMetaOf(cell, data) === data && (toOriginal(cell.id, (cell.meta ?? 0) & 15, cell.state?.flowing ? { flowing: true } : {})[1] & 15) === (data & 15) ? {} : { data });
 
 // EntityFallingBlock.readEntityFromNBT keeps TileEntityData when the tag is a compound (Bytecode-read xj.a(dh): dh.b(key, 10) then dh.m). The record holds it as an
 // nbtToJson tree (JSON-safe, typed); landing copies it into the placed tile entity (falling-tiles.js) and the export writes it back whole.
@@ -50,6 +51,7 @@ export function javaCrystalFromNbt(entity, { shiftX = 0, shiftZ = 0 } = {}) {
   const rotation = numbers(entity, 'Rotation', NBT.FLOAT, 2);
   const record = { type: 'ender_crystal', x: pos[0] + shiftX, y: pos[1], z: pos[2] + shiftZ, health: 5, yaw: rotation ? -rotation[0] * Math.PI / 180 : 0,
     fire: Math.max(-1, nbtGet(entity, 'Fire', NBT.SHORT, 0)), effects: [] };
+  if (rotation) record.rotationPitch = Math.fround(rotation[1] % 360); // b105 entnbt105 (executed): Entity.readFromNBT keeps the pitch (Rotation [40, 10] saves 10); the export reads rotationPitch
   if (nbtGet(entity, 'Invulnerable', NBT.BYTE, 0) !== 0) record.invulnerable = true;
   Object.assign(record, uuidFields(entity));
   return record;
