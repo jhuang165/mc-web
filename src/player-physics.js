@@ -1,4 +1,5 @@
 import { fast98, fail98 } from "./mpperf98-fast.js"; // b98 mpperf98
+import { fast106, fail106, AXES106, BOX106, WATER106, PUSHED106, KEYS106, ENV106, fillBox106, fillWaterBox106 } from "./mpperf106-fast.js"; // b106 mpperf106
 import { PHYSICS, SIZE, slipperiness, fallingVelocity, collides } from './world.js';
 import { webMove } from './webs.js';
 import { moveEntity, pushOutOfBlocks } from './entities.js';
@@ -24,7 +25,8 @@ export function movePlayer(state, controls, toast = () => {}) {
   // MovementInputFromOptions + EntityPlayerSP.onLivingUpdate: sneak scales input by 0.3 and
   // sprinting needs forward input >= 0.8, so sneaking ends a sprint (player-movement.js).
   const sneak = controls.sneak;
-  const input = motion.update(
+  let input;
+  if (fast106.mode === "off") input = motion.update(
     {
       forward: controls.forward,
       strafe: controls.strafe,
@@ -38,6 +40,11 @@ export function movePlayer(state, controls, toast = () => {}) {
       sprintKey: controls.sprint,
     },
   );
+  else { // b106 mpperf106: the two argument literals are scratch objects (update() destructures them and keeps neither)
+    KEYS106.forward = controls.forward; KEYS106.strafe = controls.strafe; KEYS106.sneak = sneak;
+    ENV106.onGround = grounded; ENV106.collidedH = collidedH; ENV106.canSprint = survival.creative || survival.food > 6; ENV106.usingItem = !!eating; ENV106.sprintKey = controls.sprint;
+    input = motion.update(KEYS106, ENV106);
+  }
   const sprint = motion.sprinting;
   // Entity.moveEntity: a sneaking player on the ground takes no step sounds or walked distance.
   const sneakOnGround = sneak && grounded;
@@ -46,8 +53,16 @@ export function movePlayer(state, controls, toast = () => {}) {
   // Entity.handleWaterMovement (sa.N): the box shrunk 0.4 vertically and 0.001 all round is
   // wet below a water cell's surface; running water pushes it unless flying
   // (EntityPlayer.isPushedByWater). Entity.onEntityUpdate runs it before onLivingUpdate.
-  const waterBox = entityWaterBox([position.x - PHYSICS.width / 2, position.y, position.z - PHYSICS.width / 2, position.x + PHYSICS.width / 2, position.y + PHYSICS.height, position.z + PHYSICS.width / 2]),
-    { wet: inWater, push: waterPush } = waterAcceleration(world, waterBox, !flying);
+  let waterBox;
+  if (fast106.mode === "off") waterBox = entityWaterBox([position.x - PHYSICS.width / 2, position.y, position.z - PHYSICS.width / 2, position.x + PHYSICS.width / 2, position.y + PHYSICS.height, position.z + PHYSICS.width / 2]);
+  else {
+    waterBox = fillWaterBox106(WATER106, position.x, position.y, position.z, PHYSICS.width / 2, PHYSICS.height); // b106 mpperf106
+    if (fast106.mode === "verify") {
+      const ref = entityWaterBox([position.x - PHYSICS.width / 2, position.y, position.z - PHYSICS.width / 2, position.x + PHYSICS.width / 2, position.y + PHYSICS.height, position.z + PHYSICS.width / 2]);
+      for (let k = 0; k < 6; k++) if (!Object.is(ref[k], waterBox[k])) fail106("water box");
+    }
+  }
+  const { wet: inWater, push: waterPush } = waterAcceleration(world, waterBox, !flying);
   velocity.x += waterPush[0];
   velocity.y += waterPush[1];
   velocity.z += waterPush[2];
@@ -55,7 +70,13 @@ export function movePlayer(state, controls, toast = () => {}) {
   // moveEntityWithHeading only takes the lava branch outside water.
   const playerBox = (dy = 0) => {
     const r = PHYSICS.width / 2;
-    return [position.x - r, position.y + dy, position.z - r, position.x + r, position.y + dy + PHYSICS.height, position.z + r];
+    if (fast106.mode === "off") return [position.x - r, position.y + dy, position.z - r, position.x + r, position.y + dy + PHYSICS.height, position.z + r];
+    const box = fillBox106(BOX106, position.x, position.y, position.z, r, PHYSICS.height, dy); // b106 mpperf106: the scratch box, used before the next call
+    if (fast106.mode === "verify") {
+      const ref = [position.x - r, position.y + dy, position.z - r, position.x + r, position.y + dy + PHYSICS.height, position.z + r];
+      for (let k = 0; k < 6; k++) if (!Object.is(ref[k], box[k])) fail106("player box");
+    }
+    return box;
   };
   const inLavaNow = inLava(world, playerBox()),
     lava = inLavaNow && !inWater && !flying;
@@ -69,7 +90,9 @@ export function movePlayer(state, controls, toast = () => {}) {
   if (flying) velocity.y = flyVertical(velocity.y, { jump: jumpKey, sneak });
   // EntityPlayerSP.onLivingUpdate (after Entity.onEntityUpdate's water push): a corner of the
   // box in or under a normal cube sets motionX/Z to 0.1 towards the nearest open side.
-  const pushed = { x: position.x, y: position.y, z: position.z, vx: velocity.x, vz: velocity.z };
+  let pushed;
+  if (fast106.mode === "off") pushed = { x: position.x, y: position.y, z: position.z, vx: velocity.x, vz: velocity.z };
+  else { pushed = PUSHED106; pushed.x = position.x; pushed.y = position.y; pushed.z = position.z; pushed.vx = velocity.x; pushed.vz = velocity.z; } // b106 mpperf106
   pushOutOfBlocks(world, pushed, PHYSICS.width);
   velocity.x = pushed.vx;
   velocity.z = pushed.vz;
@@ -117,7 +140,7 @@ export function movePlayer(state, controls, toast = () => {}) {
   // Entity.moveEntity (entities.js, replayed against the original player class): y, x, z
   // against the block collision boxes, the 0.5 stepHeight retry and the sneak edge loop,
   // both shortening this tick's move (after the web slowdown), not the motion.
-  const [mx, my, mz] = webMove(motion, velocity, ['x', 'y', 'z']);
+  const [mx, my, mz] = webMove(motion, velocity, fast106.mode === "off" ? ['x', 'y', 'z'] : AXES106);
   const body = {
     x: position.x, y: position.y, z: position.z, vx: velocity.x, vy: velocity.y, vz: velocity.z,
     onGround: grounded, sneaking: sneak, fallDistance: flying ? 0 : fallDistance, inWater, living: true,
