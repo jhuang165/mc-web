@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { reference105 as ref, replayEndermanWolf, firstDivergence } from "./enderman-wolf-replay.js";
 
-test("mobrec105 snow golem: fourteen executed records", () => assert.equal(ref.records.length, 14));
+test("mobrec105 snow golem: fourteen snow golem and eight cave spider executed records", () => assert.equal(ref.records.length, 22));
 for (const r of ref.records) {
   test(`mobrec105 snow golem: ${r.name} replays with no divergence`, () => {
     assert.equal(JSON.stringify(firstDivergence(r, replayEndermanWolf(r))), "null", r.name);
@@ -41,4 +41,22 @@ test("mobrec105 snow golem: above y 64 the height term of getFloatTemperature pu
   const r = rec(/height/), c = cellsOf(r);
   assert.equal(c.length, 1);
   assert.equal(r.rows[0][0][0][1], 66);
+});
+
+// Cave spider (EntityCaveSpider xy, 0.7 x 0.5): already native, no fix needed. Executed records replayed above without divergence.
+const endOf = (r, i) => r.rows[r.ticks - 1][0][i];
+test("mobrec105 cave spider: the 0.7 wide box passes a one block gap the 1.4 wide spider cannot (Executed cave105-gap-10524: the cave spider reaches the player and bites, the spider stops at x 71.3)", () => {
+  const r = rec(/cave105-gap-10524/), got = replayEndermanWolf(r);
+  assert.ok(endOf(r, 0)[0] > 77 && endOf(r, 1)[0] < 72);
+  assert.deepEqual(got.states[r.ticks - 1][0].map((m) => m.slice(0, 3)), r.rows[r.ticks - 1][0].map((m) => m.slice(0, 3)));
+  assert.ok(r.rows.reduce((s, row) => s + row[2], 0) > 0);
+});
+test("mobrec105 cave spider: it climbs a wall (collided horizontally) to a player on a platform (Executed cave105-wall-10522)", () => {
+  const r = rec(/cave105-wall-10522/);
+  assert.ok(Math.max(...r.rows.map((row) => row[0][0][1])) > 4);
+  assert.equal(endOf(r, 0)[1], 3);
+});
+test("mobrec105 cave spider: lit rooms keep it passive until it is hurt, then it bites (Executed cave105-lit-10527 no damage, lit-hurt-10528 damage)", () => {
+  assert.equal(rec(/cave105-lit-10527/).rows.reduce((s, row) => s + row[2], 0), 0);
+  assert.ok(rec(/cave105-lit-hurt/).rows.reduce((s, row) => s + row[2], 0) > 0);
 });

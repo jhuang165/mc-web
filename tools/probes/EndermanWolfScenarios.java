@@ -505,6 +505,19 @@ public class EndermanWolfScenarios {
     sc88("b97mr-snow105-zombie-ice-10511", 10511, 300, "NZ", new double[][] {{120.5, 64.5}, {128.5, 64.5}, {64.5, 64.5}}, 15, "0 biome 12");
     sc88("b97mr-snow105-zombie-ice-10512", 10512, 300, "NZ", new double[][] {{120.5, 64.5}, {128.5, 64.5}, {64.5, 64.5}}, 15, "0 biome 12");
     sc93("b97mr-snow105-watch-10513", 10513, 200, "N", new double[][] {{67.5, 64.5, 0.0}, {64.5, 64.5, 0}}, false, none, "0 biome 12", "60 move 1 70.5 64.5", "120 walk 1 -0.2 0");
+    // Part two: the cave spider (J, EntityCaveSpider xy, 0.7 x 0.5) climbing a wall to a player on a platform, through a one block gap beside a spider (B, 1.4 x 0.9) that cannot pass, under a ceiling of
+    // top half slabs (half a block high), and in a lit room (it only attacks in the dark).
+    int[][] wallUp = {{72, 0, 55, 72, 2, 75, 1, 0}, {72, 2, 55, 90, 2, 75, 1, 0}};
+    sc88("b97mr-cave105-open-10521", 10521, 240, "J", new double[][] {{68.5, 64.5}, {78.5, 64.5, 3.0}}, 0, "0 look 90 0");
+    EndermanWolfProbe.scenario("b97mr-cave105-wall-10522", 10522, 240, "J", new double[][] {{68.5, 64.5}, {78.5, 64.5, 3.0}}, new String[] {"0 look 90 0"}, new int[0][0], wallUp, false, 0);
+    EndermanWolfProbe.scenario("b97mr-cave105-wall-10523", 10523, 240, "J", new double[][] {{68.5, 60.5}, {78.5, 64.5, 3.0}}, new String[] {"0 look 90 0"}, new int[0][0], wallUp, false, 0);
+    int[][] gap = {{72, 0, 50, 72, 3, 63, 1, 0}, {72, 0, 65, 72, 3, 80, 1, 0}};
+    EndermanWolfProbe.scenario("b97mr-cave105-gap-10524", 10524, 240, "JB", new double[][] {{68.5, 64.5}, {68.5, 66.5}, {78.5, 64.5}}, new String[] {"0 look 90 0"}, new int[0][0], gap, false, 0);
+    EndermanWolfProbe.scenario("b97mr-cave105-gap-10525", 10525, 240, "J", new double[][] {{68.5, 62.5}, {78.5, 64.5}}, new String[] {"0 look 90 0"}, new int[0][0], gap, false, 0);
+    int[][] slabs = {{72, 0, 50, 72, 0, 80, 44, 8}, {72, 1, 50, 72, 3, 80, 1, 0}};
+    EndermanWolfProbe.scenario("b97mr-cave105-slab-10526", 10526, 240, "JB", new double[][] {{68.5, 64.5}, {68.5, 66.5}, {78.5, 64.5}}, new String[] {"0 look 90 0"}, new int[0][0], slabs, false, 0);
+    sc88("b97mr-cave105-lit-10527", 10527, 200, "J", new double[][] {{68.5, 64.5}, {64.5, 64.5}}, 15, "0 look 90 0", "100 hit 0 0 1");
+    sc88("b97mr-cave105-lit-hurt-10528", 10528, 200, "J", new double[][] {{68.5, 64.5}, {64.5, 64.5}}, 15, "0 look 90 0", "40 melee 0");
   }
   // Batch 104 (mobrec104, EW_B104=1 with b97mr): a ghast (d) against a survival player: it flies, charges and shoots at 64 blocks with line of sight; the player walks out of range, switches to creative or dies.
   static void run104() throws Exception {
