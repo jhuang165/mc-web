@@ -29,7 +29,7 @@ test("a loop-time status follows the same mob's S04 of this tick", () => {
   assert.ok(f.s.mobs.tracker.entries.get(f.mob).entry.set.size, "tracking");
   f.p.mobPackets = null;
   f.mob.equipment = [{ id: 276, count: 1, damage: 0 }, null, null, null, null];
-  inLoop(f, () => f.s.mobs.mobs.mobStatus(f.mob, 18)); // setEntityState during the entity pass
+  { const m = f.s.mobs.mobs, orig = m.beforeMob; m.beforeMob = (e) => { orig(e); if (e === f.mob) m.mobStatus(f.mob, 18); }; } // b106: setEntityState in the mob's own update (the b105 hook ran before the whole loop)
   f.s.tick();
   const k = kinds(f.p);
   assert.ok(k.includes("equipment") && k.includes("mobStatus:18"), k.join());

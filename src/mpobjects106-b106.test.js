@@ -49,3 +49,44 @@ test("hanging S13: a frame the world held before any player (stamped at the join
   sim.vehicles.hanging.h.attack(e, { player: true, creative: true });
   assert.deepEqual(sendAll(sim, [a])[0].hdel, [k]);
 });
+
+// (2) a mob's S04 with no status of its own stands at that mob's place among the other mobs' loop statuses.
+import { IDLE_INPUT } from "./multiplayer/protocol.js";
+function mobFixture() {
+  const world = new World("b106-s04");
+  for (let x = 0; x <= 200; x++) for (let z = 40; z <= 90; z++) for (let y = 9; y <= 24; y++) world.put(x, y, z, y === 9 ? 1 : 0, 0, false);
+  world.spawn = () => ({ x: 10.5, y: 10, z: 64.5 });
+  const s = new DedicatedSimulation({}, { world, gameMode: "creative", mobs: true });
+  s.mobs.spawning = false; s.mobs.mobs.entities.length = 0;
+  const p = s.addPlayer("a", "ax", key(1)); p.position.copy({ x: 10.5, y: 10, z: 64.5 }); p.previous.copy(p.position);
+  const input = () => s.input("a", { type: "input", controls: { ...IDLE_INPUT }, yaw: 0, pitch: 0, current: 0, hotbar: Array(9).fill(null) });
+  input();
+  const mk = (z) => { const m = s.mobs.mobs.create("zombie", 14.5, 10, z); s.mobs.mobs.entities.push(m); return m; };
+  const [a, b, c] = [mk(60.5), mk(64.5), mk(68.5)];
+  for (let i = 0; i < 4; i++) { s.tick(); input(); }
+  return { s, p, a, b, c };
+}
+const kinds = (p, ids) => (p.mobPackets ?? []).map((x) => x.type + (x.status !== undefined ? ":" + x.status : "") + ":" + ids.indexOf(x.i));
+
+test("S04 of a mob without a status falls between the loop statuses of the mobs before and after it", () => {
+  const f = mobFixture(), m = f.s.mobs.mobs, ids = [f.a, f.b, f.c].map((e) => Number(String(e.id).replace(/^mob-/, "")));
+  assert.ok(f.s.mobs.tracker.entries.get(f.b).entry.set.size, "tracking");
+  f.p.mobPackets = null;
+  f.b.equipment = [{ id: 276, count: 1, damage: 0 }, null, null, null, null];
+  const orig = m.beforeMob;
+  m.beforeMob = (e) => { orig(e); if (e === f.a) m.mobStatus(f.a, 18); if (e === f.c) m.mobStatus(f.c, 18); };
+  f.s.tick();
+  const k = kinds(f.p, ids).filter((x) => /^(mobStatus|equipment)/.test(x));
+  assert.deepEqual(k, ["mobStatus:18:0", "equipment:1", "mobStatus:18:2"], k.join());
+});
+
+test("a status a mob receives earlier in the loop (before its own update) precedes its S04", () => {
+  const f = mobFixture(), m = f.s.mobs.mobs, ids = [f.a, f.b, f.c].map((e) => Number(String(e.id).replace(/^mob-/, "")));
+  f.p.mobPackets = null;
+  f.b.equipment = [{ id: 276, count: 1, damage: 0 }, null, null, null, null];
+  const orig = m.beforeMob;
+  m.beforeMob = (e) => { orig(e); if (e === f.a) m.mobStatus(f.b, 18); }; // A's update makes a status on B, which has not updated yet
+  f.s.tick();
+  const k = kinds(f.p, ids).filter((x) => /^(mobStatus|equipment)/.test(x));
+  assert.deepEqual(k, ["mobStatus:18:1", "equipment:1"], k.join());
+});

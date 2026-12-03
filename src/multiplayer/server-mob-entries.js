@@ -130,12 +130,15 @@ export class SharedEntry extends TrackerEntry {
     const g = this.e.equipment;
     if (!g && !this.gear) return;
     const last = this.gear ??= [null, null, null, null, null];
+    let sent = false;
     for (let i = 0; i < 5; i++) {
       const cur = g?.[i] ?? null;
       if (sameStack(cur, last[i])) continue;
       this.send({ type: 'equipment', slot: i, item: cur ? stackCopy(cur) : null });
       last[i] = cur ? stackCopy(cur) : null;
+      sent = true;
     }
+    return sent;
   }
   // removeEntityFromAllTrackingPlayers: the destroy goes to each tracking watcher.
   remove() { for (const w of [...this.set]) { this.cur = w; try { super.remove(); } finally { this.cur = null; } } }
@@ -195,13 +198,14 @@ export class SharedMobTracker extends MobTracker {
   // by ServerChunkViews.tick, before this) or who arrives now, an entity AFTER the player in loadedEntityList has not updated yet at the player's slot (EntityPlayerMP.onUpdate, mw.h, tries
   // the entities of each chunk it sends, mn.a(mw, apx)): its fields are copied here, before the pass, and the S0F is built from the copy.
   beforePass() {
+    this.gearNow = null;
     const list = this.birthList?.(); // b89 mobpackets89: the spawn state of each mob without an entry (create)
     if (list) for (let i = 0; i < list.length; i++) { const e = list[i]; if (!this.entries.has(e) && !this.births.has(e)) this.births.set(e, { s: snapOf(e), t: this.tick }); }
     let look = null;
     eachValue96(this.watchers, (w) => { if (w.joining || w.peek?.()) (look ??= []).push(w); });
     eachValue96(this.entries, (en) => {
       const entry = en.entry;
-      if (entry.e.equipment || entry.gear) entry.checkGear();
+      if ((entry.e.equipment || entry.gear) && entry.checkGear()) (this.gearNow ??= new Map()).set(entry.e, -1); // b106 mpobjects106: its S04 is sent at the start of its own update (ServerMobs.beforeMob notes the slot)
       if (look === null) return;
       for (let k = 0; k < look.length; k++) if (en.seq > look[k].seq && !entry.set.has(look[k])) { entry.pre = snapOf(entry.e); /* b89 mobpackets89: the effects copied too (S1D) */ this.pres.push(entry); break; }
     });
