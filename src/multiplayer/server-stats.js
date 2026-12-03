@@ -102,6 +102,8 @@ export class ServerStats {
       st.hit(who(e, source), this.lastDealt, e.age | 0, e.health > 0); // amount after armour (entities.js damageEntity sets lastDealt)
       return result;
     };
+    // b105 credit105: the dragon's hurt (dragon-mobs.js) is not a damageEntity call; its counted hits join the same tracker through this hook (`dealt` = health lost)
+    mobs.noteHit = function (e, dealt, source) { let st = states.get(e); if (!st) states.set(e, st = new KillCredit()); st.hit(who(e, source), dealt, e.age | 0, e.health > 0); };
     const credited = (e, source) => {
       const st = states.get(e); states.delete(e);
       if (!st) return source?.player ? attacker() : null;

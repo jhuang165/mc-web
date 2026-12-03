@@ -76,3 +76,48 @@ test("credit105: single player item pickup uses the sleeper's box", () => {
     assert.equal(taken.length, sleeping ? 0 : 1);
   }
 });
+
+// ---- a dragon killed through the end crystal's blast (xa.bP: attackEntityFromPart(head, DamageSource.setExplosionSource(null), 10)) ----
+import { EntityWorld } from "./entities.js";
+import { spawnDragonIfAbsent, dragonUpdate } from "./dragon-mobs.js";
+import { ServerStats } from "./multiplayer/server-stats.js";
+import { watchMobStats } from "./stats-live.js";
+import { STAT } from "./stats.js";
+function dragonWorld() {
+  const cells = new Map();
+  const world = { numericSeed: 1, solid: () => false, surface: () => 0, spawn: () => ({ x: 0, y: 64, z: 0 }), get: (x, y, z) => cells.get(x + "," + y + "," + z) ?? 0, getMeta: () => 0, set(x, y, z, id) { cells.set(x + "," + y + "," + z, id); return true; }, put() {}, setMeta() {}, getMetaAt: () => 0 };
+  const w = new EntityWorld(world, [], () => 0.5), d = spawnDragonIfAbsent(world, w);
+  return { w, d };
+}
+const playerHit = (w, d, n) => w.attackEntityFrom(d, n, { player: true, name: "player", from: { x: 0, z: 0 } });
+const healKill = (w, d) => { d.dragon.healer = { dead: true }; d.hurtResist = 0; dragonUpdate(w, d, { x: 0, y: 64, z: 0 }, { health: 20 }); };
+function scoreSp(w) { const got = { mobKills: 0, kills: 0 }; watchMobStats(w, { live: { stats: { increment: (id) => { if (id === STAT.mobKills) got.mobKills++; }, kill: () => got.kills++ } } }); return got; }
+test("credit105 (single player): a crystal-heal kill scores the last player to hit (mobKills) but runs no Entity.onKillEntity", () => {
+  const { w, d } = dragonWorld(), got = scoreSp(w);
+  playerHit(w, d, 10); d.hurtResist = 0; d.health = 5;
+  healKill(w, d);
+  assert.ok(d.health <= 0 && got.mobKills === 1 && got.kills === 0, JSON.stringify([d.health, got]));
+});
+test("credit105 (single player): a heal kill with nobody having hit the dragon scores nobody; the player's own kill still scores both", () => {
+  { const { w, d } = dragonWorld(), got = scoreSp(w); d.health = 5; healKill(w, d); assert.deepEqual(got, { mobKills: 0, kills: 0 }); }
+  { const { w, d } = dragonWorld(), got = scoreSp(w); d.health = 5; playerHit(w, d, 10); assert.deepEqual(got, { mobKills: 1, kills: 1 }); }
+});
+test("credit105: the dragon's recentlyHit and attackingPlayer run down (sv.C), so an old hit scores nothing", () => {
+  const { w, d } = dragonWorld(), got = scoreSp(w);
+  playerHit(w, d, 10); d.health = 5;
+  assert.equal(d.attackingPlayer, "Player");
+  for (let i = 0; i < 101; i++) dragonUpdate(w, d, { x: 0, y: 64, z: 0 }, { health: 20 });
+  assert.equal(d.recentlyHit, 0); assert.equal(d.attackingPlayer, null);
+  healKill(w, d);
+  assert.ok(d.health <= 0 && got.mobKills === 0);
+});
+test("credit105 (server): a crystal-heal kill credits the last player to hit (attackingPlayer, the dragon feeds the CombatTracker too), with mobKills only", () => {
+  const { w, d } = dragonWorld();
+  const mk = (id) => ({ id, stats: { n: 0, k: 0, increment(s) { if (s === STAT.mobKills) this.n++; }, kill() { this.k++; } } });
+  const a = mk("a"), b = mk("b"), sim = { players: new Map([["a", a], ["b", b]]), achievements: { attacker: a } };
+  new ServerStats(sim).watchMobs(w);
+  playerHit(w, d, 10); d.hurtResist = 0; sim.achievements.attacker = b; playerHit(w, d, 30); // b hit last
+  d.health = 5; healKill(w, d);
+  assert.ok(d.health <= 0);
+  assert.deepEqual([a.stats.n, b.stats.n, a.stats.k, b.stats.k], [0, 1, 0, 0], "the last player to hit (attackingPlayer; the lethal blow emptied the tracker) scored, nobody got the kill-by-type stat");
+});
