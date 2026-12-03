@@ -44,9 +44,17 @@ export class ServerHanging {
     if (Array.isArray(saved)) this.h.load(saved);
     this.knotIds = new WeakMap();
     this.views = new Map(); // player id -> { known: Map(key -> JSON) }
+    this.order = new WeakMap(); // b106 mpobjects106: World.loadedEntityList place of each hanging entity / knot and of each player view (one counter, `n`)
+    this.n = 0;
+    this.stamps = new Map(); // key -> place of a live entity, kept until its S13 is settled (the entity itself is gone by then)
   }
   get entities() { return this.h.entities; }
-  addPlayer(p) { this.views.set(p.id, { known: new Map(), seen: new Set(), ref: null, late: [] }); }
+  // b106 mpobjects106: what the dimension holds when a player joins stands before him in loadedEntityList (the player is appended); what is placed later stands after.
+  stampAll() {
+    for (const e of this.h.entities) if (!this.order.has(e)) this.order.set(e, ++this.n);
+    for (const k of this.host.mobs?.mobs?.knotList ?? []) if (!this.order.has(k)) this.order.set(k, ++this.n);
+  }
+  addPlayer(p) { this.stampAll(); this.views.set(p.id, { known: new Map(), seen: new Set(), ref: null, late: [], stamp: ++this.n }); }
   removePlayer(p) { this.views.delete(p.id); }
   save() { return this.h.toJSON(); }
   owns(e) { return this.h.entities.includes(e); }
@@ -150,22 +158,32 @@ export class ServerHanging {
   // b103 mpobjects103: every S13 of an entity (EntityTrackerEntry.a() on death, a(mw) on leaving) goes through EntityPlayerMP.d(sa) into destroyedItemsNetCache, flushed by the player's next
   // onUpdate (mw.d, bytecode-read; the port's default player-first order as the mobs and items: one tick later than the rest). `hdel` keys wait one track() in `view.late`; a key tracked
   // again meanwhile is not deleted.
-  settle(view, hdel, gone) {
-    const due = view.late ?? []; view.late = gone;
+  // b106 mpobjects106 (bytecode-read, ahb.h): an entity that died is removed at its own place in loadedEntityList (list.remove, then ahb.b(sa) -> the tracker's S13 into the player's cache), and
+  // EntityPlayerMP.onUpdate flushes the cache at the player's place: an entity listed before the player is flushed in the same tick, one after him a tick later. A key that only left the
+  // player's range (the tracker pass, after the loop) is always a tick later. `live` is the set of keys still in the world.
+  settle(view, hdel, gone, live) {
+    const due = view.late ?? [], later = [], same = [];
+    for (const key of gone) {
+      const at = this.stamps.get(key), removed = !live.has(key);
+      if (removed && at !== undefined && at < view.stamp) same.push(key); else later.push(key);
+    }
+    view.late = later;
     for (const key of due) if (!view.known.has(key)) hdel.push(key);
+    for (const key of same) hdel.push(key);
   }
   // One `hset` / `hdel` delta for each player (their own packet fields to merge into `p.vehPackets`). Called after the tick; a dead entity has left `entities`.
   track(playerOf) {
-    const live = this.h.entities.filter(e => !e.dead).map(e => ({ key: 'h' + e.id, x: e.x, z: e.z, record: () => hangingRecord(e) }));
+    const live = this.h.entities.filter(e => !e.dead).map(e => ({ key: 'h' + e.id, x: e.x, z: e.z, record: () => hangingRecord(e), o: e }));
     for (const k of this.host.mobs?.mobs?.knotList ?? []) {
       if (k.dead) continue;
       let id = this.knotIds.get(k);
       if (!id) this.knotIds.set(k, (id = this.ids.take()));
       const c = knotCentre(k);
-      live.push({ key: 'k' + id, x: c.x, z: c.z, record: () => knotRecord(k, id) });
+      live.push({ key: 'k' + id, x: c.x, z: c.z, record: () => knotRecord(k, id), o: k });
     }
+    for (const t of live) if (!this.stamps.has(t.key)) { let s = this.order.get(t.o); if (s === undefined) this.order.set(t.o, s = ++this.n); this.stamps.set(t.key, s); }
     const out = new Map(), range = this.host.rules ? Math.min(160, this.host.rules.trackerLimit) : HANG_RANGE; // b69 serverprops: EntityTracker limit of the view distance
-    if (fast88.mode !== 'off') { this.views.forEach((view, id) => this.trackOne88(view, id, playerOf, live, range, out)); return out; } // b88 mpperf88: no entry pair, iterator or key copy per player
+    if (fast88.mode !== 'off') { this.views.forEach((view, id) => this.trackOne88(view, id, playerOf, live, range, out)); this.dropStamps(live); return out; } // b88 mpperf88: no entry pair, iterator or key copy per player
     for (const [id, view] of this.views) {
       const p = playerOf(id);
       if (!p) { view.known.clear(); view.seen.clear(); view.ref = null; view.late = []; continue; } // a player of another dimension: the client rebuilt its world
@@ -180,12 +198,15 @@ export class ServerHanging {
       }
       const gone = [];
       for (const key of [...view.known.keys()]) if (!seen.has(key)) { view.known.delete(key); gone.push(key); }
-      this.settle(view, hdel, gone);
-      view.seen = new Set(live.map(t => t.key));
+      const now = new Set(live.map(t => t.key));
+      this.settle(view, hdel, gone, now);
+      view.seen = now;
       if (hset.length || hdel.length) out.set(id, { ...(hset.length ? { hset } : {}), ...(hdel.length ? { hdel } : {}) });
     }
+    this.dropStamps(live);
     return out;
   }
+  dropStamps(live) { if (this.stamps.size > live.length) { const now = new Set(live.map(t => t.key)); for (const key of [...this.stamps.keys()]) if (!now.has(key)) this.stamps.delete(key); } }
   // b88 mpperf88: one player's pass of track() with index and forEach loops. Deleting the key being visited inside Map.forEach visits the rest as the copied key list did.
   trackOne88(view, id, playerOf, live, range, out) {
     const p = playerOf(id);
@@ -202,8 +223,8 @@ export class ServerHanging {
     }
     const gone = [];
     if (known.size !== seen.size) known.forEach((_, key) => { if (!seen.has(key)) { known.delete(key); gone.push(key); } }); // every known key was seen when the sizes match
-    this.settle(view, hdel, gone);
-    const now = new Set(); for (let k = 0; k < live.length; k++) now.add(live[k].key); view.seen = now;
+    const now = new Set(); for (let k = 0; k < live.length; k++) now.add(live[k].key);
+    this.settle(view, hdel, gone, now); view.seen = now;
     if (hset.length || hdel.length) out.set(id, { ...(hset.length ? { hset } : {}), ...(hdel.length ? { hdel } : {}) });
   }
 }
