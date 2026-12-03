@@ -31,6 +31,7 @@ import { socialTabComplete } from '../src/multiplayer/server-tabcomplete.js'; //
 import { installServerRules } from '../src/servercommands-b59.js';
 import { loadServerProperties, saveProperty, loadFavicon, hardcoreRespawn, overridesFrom, FULL_TEXT } from '../src/multiplayer/server-properties.js'; // b69 serverprops
 import { ackPosLook, expectPosLook } from '../src/multiplayer/server-pos-look.js'; // b102 horse102
+import { mobsAndCritMessages } from '../src/multiplayer/server-crit-fx.js'; // b105 mpobjects105: the S0B crit animations right behind the hit's S19
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 export const DEFAULT_ORIGINS = ['https://jhuang165.github.io', 'http://localhost:5179', 'http://127.0.0.1:5179', 'https://ledoge0.tail92abaf.ts.net'];
@@ -387,7 +388,7 @@ export async function createDedicatedServer({ port = 8089, bind = '127.0.0.1', t
         const vitals = simulation.serverSurvival.status(player); if (vitals && ws) send(ws, vitals); // S06 update health (health, food, saturation) when one changed
         for (const m of player.itemsOut ?? []) if (ws) send(ws, m); // b59: S2F slot corrections, S28 break effects, XP gains (server-items.js)
         for (const e of player.effectsOut ?? []) if (ws) send(ws, { type: 'effect', ...e }); // S1D entity effect (beacon grants)
-        if (player.mobPackets && ws) send(ws, { type: 'mobs', packets: player.mobPackets }); // S0F / S14..S19 / S13 of the mobs this player tracks (server-mobs.js)
+        if (ws) for (const m of mobsAndCritMessages(player)) send(ws, m); // b105 mpobjects105: the mobs message split around the hit's S0B crit animations (server-crit-fx.js); S0F / S14..S19 / S13 of the mobs this player tracks (server-mobs.js)
         if (ws) sweepWatch(ws); // b92 console92: S1C of a mob whose watcher changed without a packet this tick (counted only, not sent)
         if (player.vehNet && ws) for (const kinds of player.vehNet) for (const [packetId, bytes] of kindRecords(kinds)) simulation.admin.netStats.write(packetId, bytes); // b92 console92: a tracked cart's packets with no row (counted only)
         player.vehNet = null;

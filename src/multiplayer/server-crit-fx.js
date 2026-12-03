@@ -29,3 +29,20 @@ export function sendOwnCritFx(attacker, target, magic) {
   const event = { m: magic ? 1 : 0, x: target.x, y: target.y, z: target.z, w: target.w, h: target.h, mx: target.mx || 0, my: target.my || 0, mz: target.mz || 0, ...(target.player !== undefined ? { pl: target.player } : {}) };
   (attacker.dispOut ??= []).push({ type: 'pfx73', events: [event] });
 }
+
+/**
+ * b105 mpobjects105 (item 2): the wire order of the `mobs` message and the crit animations queued on `dispOut`. EntityPlayer.attackTargetEntityWithCurrentItem (yz.r, bytecode-read) runs in the
+ * network phase: the hit's S19 2 (attackEntityFrom, at once), then S0B 4 / 5, all before the next world loop, so the S0B sits behind the network-phase statuses (`mobNetLead` rows of the
+ * mobs message, set by ServerMobs.putStatuses) and in front of the loop's S13 flush, statuses and tracker packets. Returns the messages in send order; the pfx73 messages are taken off
+ * `dispOut` (the rest of it stays).
+ */
+export function mobsAndCritMessages(player) {
+  const out = [], rows = player.mobPackets, crit = [];
+  if (player.dispOut?.length) { const rest = []; for (const m of player.dispOut) (m.type === 'pfx73' ? crit : rest).push(m); if (crit.length) player.dispOut = rest; }
+  const n = Math.min(player.mobNetLead | 0, rows?.length | 0);
+  player.mobNetLead = 0;
+  if (rows && n > 0) out.push({ type: 'mobs', packets: rows.slice(0, n) });
+  out.push(...crit);
+  if (rows && rows.length > n) out.push({ type: 'mobs', packets: n > 0 ? rows.slice(n) : rows });
+  return out;
+}
