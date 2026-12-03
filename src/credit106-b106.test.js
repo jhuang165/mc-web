@@ -68,3 +68,15 @@ test("credit106 (server KillCredit): aR stands while attackingPlayer is set even
   assert.equal(st2.killer(101, 0, false, undefined, true), player);
   assert.equal(st2.killer(101, 0, false, undefined, false), null);
 });
+import { ServerStats } from "./multiplayer/server-stats.js";
+test("credit106 (server): ServerStats credits aR on the tick aS reached 0 (recentlyHit 0, attackingPlayer still set), not after sv.C cleared it", () => {
+  for (const cleared of [false, true]) {
+    const { w, mob, hitByPlayer } = setup(), e = mob();
+    const a = { id: "a", stats: { n: 0, increment(s) { if (s === STAT.mobKills) this.n++; }, kill() {} } }, sim = { players: new Map([["a", a]]), achievements: { attacker: a } };
+    new ServerStats(sim).watchMobs(w);
+    hitByPlayer(e, 1);
+    e.recentlyHit = 0; e.age += 101; if (cleared) e.attackingPlayer = null; // the revenge target (100 ticks) has expired, so only aR can credit
+    e.hurt = 0; w.attackEntityFrom(e, 100, { name: "onFire" });
+    assert.equal(a.stats.n, cleared ? 0 : 1);
+  }
+});
