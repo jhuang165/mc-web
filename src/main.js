@@ -182,7 +182,7 @@ import { inventoryFields, applySlots, pickupFit } from "./multiplayer/server-ite
 import { createCommandHost, ruleOn } from "./command-host.js";
 import { replayPlayerCommands } from "./away-commands.js";
 import { gameRule, setGameRuleSource } from "./game-rules.js";
-import { mayHitBlock } from "./adventure.js";
+import { adventureExempt } from "./adventure.js";
 import { SHADOWS, vehicleShadowCasters } from "./shadows.js";
 import { isSlimeLike, slimeHeight } from "./slime.js";
 import { MobRenderer } from "./mob-renderer.js";
@@ -264,7 +264,7 @@ const finishDrinking = (player) => finishDrinkingItem(player, finishBucketDrinki
 import { captureBucketTarget } from "./buckets-simulation.js";
 import { HUNGER, POISON } from "./status-effects.js";
 import { PlayerMotion, fovMultiplier, setAbilitySpeeds, shownAbilitySpeeds } from "./player-movement.js";
-import { setAbilityFlags, allowsFlight, isCreativeMode, disablesDamage, capabilityCreative } from "./ability-flags.js"; // b101 abilities101; b104 abilities104: capabilityCreative
+import { setAbilityFlags, respawnGameType, allowsEdit, allowsFlight, isCreativeMode, disablesDamage, capabilityCreative } from "./ability-flags.js"; // b101 abilities101; b104 abilities104: capabilityCreative
 import { aimedPickEntity, entityPickAction } from "./entity-pick.js"; // b104 abilities104
 import { abilitySpeedsOf, abilityRecordFields, clientModeOf } from "./multiplayer/abilities.js"; // b100 abilities100
 import { drainKnockback } from "./player-knockback.js";
@@ -1006,7 +1006,7 @@ async function joinMultiplayer(settings) {
   client.onChunks = m => { if (multiplayer?.ready && active?.remote) applyChunkMessage(m, { world, scene, blockCount: BLOCKS.length, entities: cols => { remoteMobs?.dropColumns(cols); remoteVehicles?.dropColumns(cols); remotePlayers?.dropColumns(cols); /* b73 streamfix73 */ } /* b72 mpstream72 */, tiles: list => applyTiles(list, { world, signs, skulls: SKULLS, beacons, spawners, chests: survival.chests, enders: survival.enderTiles, commandBlocks: redstoneRuntime?.commandBlocks /* b80 mpcmd80 */ }), dropTiles: cols => dropTilesIn(cols, { signs, skulls: SKULLS, beacons, spawners, chests: survival.chests, enders: survival.enderTiles, pistons: remotePistons }) /* b73 streamfix73: Chunk.onChunkUnload drops the tile entities */ }); }; // b71 mpchunks: S26 bulk columns and S21 unloads
   connectMaps(); client.onMaps = m => applyMapMessage(m); // b69 mpmaps: S34 map updates fill the page's map store (multiplayer/client-maps.js)
   client.onMusic = e => noteEvent(e, { sound: (name, x, y, z, volume, pitch) => sounds.play(name, { volume, pitch, position: { x, y, z } }), particle: (...a) => scene.fx.spawn(...a) }); // b66 mpbooks: S24 note block
-  client.onAbilities = a => { setAbilitySpeeds(abilitySpeedsOf(a)); setAbilityFlags(a); flying = a.flying === true; }; /* b101 abilities101: handlePlayerAbilities copies the flags verbatim */ // b100 abilities100: S39 on a respawn (code-read only)
+  client.onAbilities = a => { setAbilitySpeeds(abilitySpeedsOf(a)); setAbilityFlags(a); if (a.respawn) respawnGameType(survival.mode); /* b105 abilities105: S07 follows the S39 */ flying = a.flying === true; }; /* b101 abilities101: handlePlayerAbilities copies the flags verbatim */ // b100 abilities100: S39 on a respawn (code-read only)
   client.onDragonCredits = () => multiplayerCredits(client); // b64 mpdragon: S2B game state 4 (the End poem), then C16 respawn
   client.onBolt = message => remoteLightning?.apply(message); // b66 mplightning: the server's lightning bolt
   client.onTabReply = options => chatUi.tabReply(options); // b69 mptabcomplete: S3A
@@ -1020,7 +1020,7 @@ async function joinMultiplayer(settings) {
     const self = snapshot.players.find(p => p.id === client.id);
     streamStorage?.dispose(); streamStorage = null;
     const record = { id: 'remote-' + client.id, remote: true, name: 'ledoge0 — Multiplayer', seed: snapshot.seed,
-      biome: snapshot.biome, generationVersion: snapshot.generationVersion, mode: clientModeOf(snapshot, welcome.self), ...abilityRecordFields(welcome.abilities), difficulty: 0, /* b100 abilities100: own game mode and S39 speeds */
+      biome: snapshot.biome, generationVersion: snapshot.generationVersion, mode: clientModeOf(snapshot, welcome.self), ...abilityRecordFields(welcome.abilities, clientModeOf(snapshot, welcome.self)), difficulty: 0, /* b100 abilities100: own game mode and S39 speeds */
       position: { ...self, yaw: welcome.self.yaw, pitch: welcome.self.pitch }, player: { ...welcome.self.player, time: snapshot.time }, experience: welcome.self.experience,
       entities: [], weather: snapshot.weather, allowCommands: false, edits: [], worldSpawn: snapshot.worldSpawn /* b68: the server's /setworldspawn (S05) */, ...(snapshot.hardcore ? { hardcore: true } : {}) /* b77: join hardcore flag: death screen, hearts */ };
     gui.show(downloadTerrainScreen()); await nextPaint();
@@ -1068,7 +1068,7 @@ async function multiplayerDimension(client, settings, m) {
     screen = 'home'; tripLoading = true; keys.clear(); $('#hud').classList.add('hidden');
     gui.show(downloadTerrainScreen()); await nextPaint();
     const record = { id: 'remote-' + client.id, remote: true, name: active?.name ?? 'ledoge0 — Multiplayer', seed: snapshot.seed,
-      biome: snapshot.biome, generationVersion: snapshot.generationVersion, mode: clientModeOf(snapshot, m.self), ...abilityRecordFields(m.abilities), difficulty: 0, /* b100 abilities100 */
+      biome: snapshot.biome, generationVersion: snapshot.generationVersion, mode: clientModeOf(snapshot, m.self), ...abilityRecordFields(m.abilities, clientModeOf(snapshot, m.self), true), difficulty: 0, /* b100 abilities100 */
       position: { ...self, yaw: m.self.yaw, pitch: m.self.pitch }, player: { ...m.self.player, time: snapshot.time }, experience: m.self.experience,
       entities: [], weather: snapshot.weather, allowCommands: false, edits: [], worldSpawn: snapshot.worldSpawn /* b68: the server's /setworldspawn (S05) */, ...(snapshot.hardcore ? { hardcore: true } : {}) /* b77: join hardcore flag: death screen, hearts */ };
     await launch(record, prepared, { slice: true });
@@ -4012,7 +4012,7 @@ function tickMining() {
     digAbort: digAbortPacket,
     breakBlock: (p, c, type) => breakBlockPacket(p, c, () => type === undefined || serverFinishDig(p)), // a finished dig is the server's own check (ItemInWorldManager.blockRemoving); creative and instant breaks are unchecked
     hitParticles: (x, y, z, side) => scene.particles.hitBlock(world, x, y, z, side),
-    mayHit: (x, y, z) => mayHitBlock(survival, world.get(x, y, z), world.getMeta(x, y, z), heldId()),
+    mayHit: (x, y, z) => allowsEdit(!survival.adventure) || adventureExempt(world.get(x, y, z), world.getMeta(x, y, z), heldId()), // b105 abilities105: capabilities.allowEdit (S01/S07/S2B), else the mode
   });
   mining = state.mining;
   mineCooldown = state.cooldown;
@@ -4914,7 +4914,7 @@ function animate(now) {
   scene.particleView = { yaw, pitch, mirror: thirdPersonView === 2 };
   // EntityRenderer's potion terms (potion-fx.js): Night Vision / Blindness durations, the Nausea warp amount and the player's feet height.
   const potionEffects = screen === "home" ? null : survival?.effects;
-  scene.potionView = potionEffects ? { nightVision: potionEffects.get(NIGHT_VISION)?.duration ?? 0, blindness: potionEffects.get(BLINDNESS)?.duration ?? 0, waterBreathing: potionEffects.has(13), respiration: getRespiration(survival.inventory.armor), nausea: potionEffects.has(NAUSEA), warp: portalTimer.amount(partial), feetY: position.y, eyeY: position.y + PHYSICS.eye, creative: survival.mode === "creative" } : null;
+  scene.potionView = potionEffects ? { nightVision: potionEffects.get(NIGHT_VISION)?.duration ?? 0, blindness: potionEffects.get(BLINDNESS)?.duration ?? 0, waterBreathing: potionEffects.has(13), respiration: getRespiration(survival.inventory.armor), nausea: potionEffects.has(NAUSEA), warp: portalTimer.amount(partial), feetY: position.y, eyeY: position.y + PHYSICS.eye, creative: isCreativeMode(survival.mode === "creative") /* b105 abilities105: setupFog reads capabilities.isCreativeMode (blt.a(int, float) yw.d) */ } : null;
   scene.setShadows(screen === "home" ? [] : shadowCasters(scene.dropPartial), { x: position.x, y: position.y + PHYSICS.eye, z: position.z });
   // EntityRenderer.getFOVModifier multiplies the field of view by the eased modifier.
   // getFOVModifier: x 60 / 70 while the view block is water (fire-fx.js worldFov).
