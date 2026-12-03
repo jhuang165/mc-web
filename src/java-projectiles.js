@@ -85,7 +85,7 @@ function projectileRecordOf(entity, { shiftX = 0, shiftZ = 0, convertItem = null
     const rocketFire = nbtGet(entity, 'Fire', NBT.SHORT, 0);
     return { list, record: { x: base.x, y: base.y, z: base.z, px: base.x, py: base.y, pz: base.z, mx: base.mx, my: base.my, mz: base.mz, ...(Number.isInteger(rocketFire) && rocketFire !== 0 ? { fire: rocketFire } : {}),
       yaw: base.yaw, pitch: base.pitch, prevYaw: base.yaw, prevPitch: base.pitch, life: nbtGet(entity, 'Life', NBT.INT, 0), lifetime: nbtGet(entity, 'LifeTime', NBT.INT, 0),
-      ...(stack ? { stack: { id: stack.id, count: Number.isInteger(stack.count) ? stack.count : 1, damage: stack.damage ?? 0, ...(fireworks ? { fireworks } : {}) } } : {}) } };
+      ...(stack ? { stack: { ...stack, id: stack.id, count: Number.isInteger(stack.count) ? stack.count : 1, damage: stack.damage ?? 0, ...(fireworks ? { fireworks } : {}) } } : {}) } }; // b106 entnbt106: the whole loaded stack (rawForms, extraRaw) so the item tag is saved as read
   }
   // b81 throwfire81: an EntityPotion or EntityExpBottle is an EntityThrowable too, so its Fire short loads and burns on (witch-potions.js load).
   if (id === 'ThrownExpBottle') return { list, record: { ...base, kind: 'expBottle', damage: 0, ticks: 0, ...(owned ? { owner: 'player' } : {}), ...burning } };

@@ -76,7 +76,7 @@ test("item 1: a raw size above 127 renders by the signed byte but keeps the int 
 const SKIP = /^(Pos\[\d\]|Motion\[\d\]|UUIDMost|UUIDLeast|Rotation\[0\]|Air|Attributes\[\d+\]\.Base)$/;
 // Left open (note): a firework star / rocket item NBT is kept raw natively (an Explosions entry without Colors, Flicker or Trail, a Flight written as a string by an out-of-range byte literal);
 // the port rebuilds a normalised Fireworks compound.
-const KNOWN_OPEN = [/FireworksItem\.tag\.Fireworks\.Explosions\[0\]\./, /FireworksItem\.tag\.Fireworks\.Flight \(native 200b\)/];
+const KNOWN_OPEN = []; // b106 entnbt106: both b105 entries (Explosions[0] with only Type, Flight 200b) closed
 // Rows are paired with the exported entities by id and by the x / z the round trip gave each row (a dropped entity cannot shift the pairing).
 const posOf = (e) => { const l = e.get("Pos")?.value?.items; return l ? [l[0] - 240, l[2] - 208] : [NaN, NaN]; }; // the import area places chunk 0,0 at (240, 208)
 async function compare(rows) {
