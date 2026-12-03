@@ -31,6 +31,7 @@ import { socialTabComplete } from '../src/multiplayer/server-tabcomplete.js'; //
 import { installServerRules } from '../src/servercommands-b59.js';
 import { loadServerProperties, saveProperty, loadFavicon, hardcoreRespawn, overridesFrom, FULL_TEXT } from '../src/multiplayer/server-properties.js'; // b69 serverprops
 import { ackPosLook, expectPosLook } from '../src/multiplayer/server-pos-look.js'; // b102 horse102
+import { respawnSpawnRows } from '../src/multiplayer/server-respawn-spawns.js'; // b106 console106
 import { mobsAndCritMessages } from '../src/multiplayer/server-crit-fx.js'; // b105 mpobjects105: the S0B crit animations right behind the hit's S19
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
@@ -209,6 +210,10 @@ export async function createDedicatedServer({ port = 8089, bind = '127.0.0.1', t
     if (message.type === 'dimRespawn') { ws.netObjs?.clear(); ws.netPeers?.clear(); } // b92 console92: the rebuilt world holds no tracked objects (the rows are spawned again)
     xpMark(ws.netXp ??= {}, message); // b103 console103; b104 console104: { last } = lastExperience
     if (message.type === 'abilities' && message.respawn) for (const [packetId, bytes] of writePackets({ type: 'chunkUnload', columns: oldViewUnloads(simulation, ws.netId) }, {})) simulation.admin.netStats.write(packetId, bytes); // b104 console104: the old player's PlayerManager.removePlayer sends its S21s first
+    if (message.type === 'abilities' && message.respawn) { // b106 console106: the new player's tracker spawns (mobs, items, orbs) and the rows of the other tracked objects, counted once and not sent
+      const w = mobWatch(ws), rows = respawnSpawnRows(simulation, ws.netId); w.memory.clear(); ws.netObjs?.clear();
+      for (const m of [{ type: 'mobs', packets: rows.mobs }, { type: 'dispEnts', trk: rows.objs }]) for (const [packetId, bytes] of writePackets(m, { self: ws.netId, watch: w })) simulation.admin.netStats.write(packetId, bytes);
+    }
     if (message.type === 'abilities' && message.respawn) ws.netRs = startRespawnStream(simulation, simulation.players.get(ws.netId)); // b103 console103: the new player's own S26 stream
     for (const [packetId, bytes] of (ws.netRs && (message.type === 'chunkBulk' || message.type === 'chunkUnload') ? [] : writePackets(message, { ...(message.type === 'dimRespawn' ? { dim: dimNet(simulation, ws.netId, message) } : {}), self: ws.netId, tick: autosave.ticks + 1 /* the tick counter MinecraftServer.u() has raised (S03 every 20) */, chunks: chunkSourceFor(simulation, simulation.players.get(ws.netId)?.dimension | 0), ...(message.type === 'mobs' ? { watch: mobWatch(ws) } : {}), ...(message.type === 'tick' ? { peers: (ws.netPeers ??= new Set()) /* b95 console95: tracked player ids, their S13 is sent at once */ } : {}), ...(message.type === 'dispEnts' ? { objs: (ws.netObjs ??= new Map()) } : {}), ...(message.type === 'dispEnts' || message.type === 'mobs' || message.type === 'tick' || message.type === 'vehicles' ? { destroyed: (ws.netDestroyed ??= { n: 0, next: 0 }) /* b93 console93, b94 console94: every kind's S13 ids of the tick share one queue */ } : {}) }) ?? [])) simulation.admin.netStats.write(packetId, bytes); // b86 console86: /netstat (the encoder fa records each packet); b87 offline87: under its native id; b88: native bytes; b89 console89: one record per native packet the message stands for
     ws.send(text);

@@ -56,6 +56,7 @@ const f = Math.fround;
 const ceilInt = (d) => { const i = Math.trunc(d); return d > i ? i + 1 : i; }; // MathHelper.ceiling_double_int
 const floorFloat = (v) => { const i = Math.trunc(v); return v < i ? i - 1 : i; }; // MathHelper.floor_float
 const idiv = (a, b) => Math.trunc(a / b); // Java int division
+const DRY_FIELDS = ['lastVX', 'lastVY', 'lastVZ', 'lastHead', 'lastHang', 'lastHealth', 'lastAir', 'lastHorse', 'lastLeash', 'lastMeta']; // b106 console106: what startPackets (and watched()) set
 
 // Entity$EnumEntitySize.getXPosition (se.a(double)): the fraction of x within its block picks floor or ceil of x * 32 for each size class.
 export function sizeClass(width) {
@@ -119,8 +120,9 @@ export class TrackerEntry {
     this.lastHorse = e.type === "horse" ? horseFlagsOf(e) : 0; // the horse's data watcher 16 (flag bits) the client last got
     this.lastLeash = ""; // the leash holder last sent in S1B(1) (a key of leashKey)
     this.lastMeta = null; // batch 61: copy-meta.js watched values the client last got (set by watched() at the spawn)
+    this.dry = null; // b106 console106: while dryStart runs, emit() collects here instead of queueing
   }
-  emit(packet) { SEQ.set(packet, ++seqCounter); this.packets.push(packet); this.view.log?.(packet); } // to the client's queue (and a test log)
+  emit(packet) { if (this.dry !== null) { this.dry.push(packet); return; } SEQ.set(packet, ++seqCounter); this.packets.push(packet); this.view.log?.(packet); } // to the client's queue (and a test log)
   send(packet) { if (this.tracked) this.emit(packet); }
   sendAttributes() {} // b90 mobpackets90: the S20 hook (SharedEntry overrides it)
   // EntityTrackerEntry.sendLocationToAllClients
@@ -221,8 +223,7 @@ export class TrackerEntry {
   tryStart() {
     const p = this.view.player, e = this.e;
     if (!p) return;
-    const dx = p.x - idiv(this.lastX, 32), dz = p.z - idiv(this.lastZ, 32);
-    if (dx >= -this.range && dx <= this.range && dz >= -this.range && dz <= this.range) {
+    if (this.inRange(p)) {
       if (!this.tracked && this.view.watches(floor(e.x / 16), floor(e.z / 16))) {
         this.tracked = true;
         this.startPackets();
@@ -231,6 +232,14 @@ export class TrackerEntry {
       this.tracked = false;
       this.emit({ type: "destroy" });
     }
+  }
+  inRange(p) { const dx = p.x - idiv(this.lastX, 32), dz = p.z - idiv(this.lastZ, 32); return dx >= -this.range && dx <= this.range && dz >= -this.range && dz <= this.range; }
+  // b106 console106: the packets startPackets would send a player that starts watching now, collected (not queued, not stamped, no destination) and the entry's last-sent fields put back, so
+  // /netstat can count the spawns a respawned player's new EntityPlayerMP gets (EntityTracker.addEntityToTracker -> my.b(mw) for every tracked entity, bytecode-read) without sending them twice.
+  dryStart() {
+    const keep = DRY_FIELDS.map((k) => this[k]), out = this.dry = [];
+    try { this.startPackets(); } finally { this.dry = null; DRY_FIELDS.forEach((k, n) => { this[k] = keep[n]; }); }
+    return out;
   }
   // The packets a player that starts watching the entity gets: the spawn, the bat's S1C, the rider's and the leash's S1B (EntityTrackerEntry.tryStartWachingThis; batch 61 split it out so
   // a server entry shared by several watchers, multiplayer/server-mob-entries.js, can send it to the one that joins).

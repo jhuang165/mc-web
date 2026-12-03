@@ -237,6 +237,22 @@ export class ServerMobs {
     p.survival.onRevenge = record => Object.assign(view, { hurtBy: record, hurtByTime: mobs.ai.clock });
   }
   removePlayer(id) { dropViewList(this.views); this.views.delete(id); this.tracker.removeWatcher(id); }
+  // b106 console106: the spawn packets a respawned player's new EntityPlayerMP is sent for every mob in range of `pos` (addEntityToTracker -> my.b(mw), bytecode-read), in the wire shape of
+  // track() but built by TrackerEntry.dryStart: nothing is queued or sent, the entries keep their state. For /netstat only (the range test ignores the chunk gate: the columns follow in later ticks).
+  respawnPackets(id, pos) {
+    const out = [];
+    if (!this.views.has(id)) return out;
+    for (const en of this.tracker.entries.values()) {
+      if (!en.entry.inRange(pos)) continue;
+      const e = en.live, i = num(e);
+      for (const pk of en.entry.dryStart()) {
+        const { entity, vehicle, holder, after, ...rest } = pk;
+        if (pk.type === 'attach' && (pk.mode !== 0 && pk.mode !== 1 || pk.mode === 1 && holder?.kind === 'mob')) continue;
+        out.push(pk.type === 'spawn' ? { ...rest, i, mob: e.type, ...mobState(e) } : { ...rest, i });
+      }
+    }
+    return out;
+  }
   // Survival.scaledDamage of a mob's hit: the host decides (the player-state track); true means the hit landed.
   hurt(p, amount, source) { return this.host.damagePlayer(p, amount, source) !== false; }
   // World.getClosestPlayerToEntity for this mob: the AI reads `ai.player` and `ai.survival` for everything it does with the player.
