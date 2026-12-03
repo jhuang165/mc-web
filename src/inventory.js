@@ -54,14 +54,14 @@ export class PlayerInventory {
     this.random = new JavaRandom(0);
     if (randomState) this.random.restore(randomState);
     // InventoryPlayer.readFromNBT keeps a Count 0 stack in the main inventory too (zero-armour-stack-reference.json nbt row).
-    if (Array.isArray(saved)) saved.slice(0, 36).forEach((s, i) => (this.main[i] = this.read(s, true)));
+    if (Array.isArray(saved)) saved.slice(0, 36).forEach((s, i) => (this.main[i] = this.read(s, true, true))); // b105 tiles105: readFromNBT keeps the raw Count byte (above the maximum too; executed, tiles105-reference.json load)
     // armor[0] boots ... armor[3] helmet, as InventoryPlayer.armorInventory. readFromNBT puts any item in a slot 100-103 entry, armour or not,
     // and keeps it (neg-stacks-reference.json playerRead; neg-stacks2-reference.json armour); only the container slot refuses a wrong piece.
-    if (Array.isArray(armor)) armor.slice(0, 4).forEach((s, i) => (this.armor[i] = this.read(s, true)));
+    if (Array.isArray(armor)) armor.slice(0, 4).forEach((s, i) => (this.armor[i] = this.read(s, true, true)));
   }
   // `allowEmpty` keeps a size-0 stack (ItemStack.damageItem leaves a Thorns-broken piece at size 0, a container click can move it into the
   // main inventory, and InventoryPlayer.readFromNBT keeps it in either part).
-  // `rawCount` (container tiles): TileEntity*.readFromNBT keep the Count byte whatever the item's maximum (b104 tiles104), so a saved 65 or 127 stays; the player's own slots still cut it.
+  // `rawCount` (container tiles): TileEntity*.readFromNBT keep the Count byte whatever the item's maximum (b104 tiles104), so a saved 65 or 127 stays; b105 tiles105: InventoryPlayer.readFromNBT keeps it too (the constructor passes it).
   read(s, allowEmpty = false, rawCount = false) {
     // Saves from before ItemDye (id 351) kept bone meal as internal item 310.
     if (s && typeof s === "object" && s.id === 310) s = { ...s, id: 351, damage: 15 };

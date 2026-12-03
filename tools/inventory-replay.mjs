@@ -77,6 +77,7 @@ export function replay(script){
    case 'select':inv.current=+a[1];break;
    case 'click':results.push(json(container.click(+a[1],+a[2],+a[3])));break;
    case 'add':{const s=stack(a,1),ok=inv.add(s);results.push([ok,s.count]);break;}
+   case 'dropone':case 'dropall':{const h=inv.held;if(h){const t=inv.decr(inv.current,a[0]==='dropall'?h.count:1);if(t?.count)drops.push(t);}break;} // b105 tiles105: EntityPlayer.dropOneItem (main.js dropHeld / server-achievements dropThrown): decr, and throwStacks / dropPlayer refuse only an exact size 0
    case 'consume':results.push(inv.consume(MC_IDS[a[1]]));break;
    case 'damage':{const s=copyStack(inv.main[+a[1]]);if(inv.damage(+a[1],+a[2]))broken.push(json({...s,damage:s.damage+ +a[2]}));break;}
    case 'pick':inv.pick(MC_IDS[a[1]],inv.creative);break;

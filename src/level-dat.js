@@ -149,7 +149,7 @@ export function javaPlayerFromNbt(tag, { convertItem = (c, o) => itemStackFromNb
     const slot = get(entry, 'Slot', NBT.BYTE, 0) & 255;
     const target = slot < 36 ? [slots, slot] : slot >= 100 && slot < 104 ? [armor, slot - 100] : null;
     if (!target) { lost.push(`Inventory slot ${slot}`); continue; }
-    const stack = convertItem(entry, { allowEmpty: true }); // InventoryPlayer.readFromNBT keeps Count 0 in main and armour slots
+    const stack = convertItem(entry, { allowEmpty: true, keepCount: true }); // InventoryPlayer.readFromNBT keeps the raw Count byte (0, negative and above the maximum) in main and armour slots (b105 tiles105, executed)
     if (stack) target[0][target[1]] = stack;
   }
   // InventoryEnderChest.loadInventoryFromNBT: Slot & 255, 0-26.
@@ -157,8 +157,9 @@ export function javaPlayerFromNbt(tag, { convertItem = (c, o) => itemStackFromNb
   for (const entry of list(tag, 'EnderItems', NBT.COMPOUND)) {
     const slot = get(entry, 'Slot', NBT.BYTE, 0) & 255;
     if (slot >= 27) { lost.push(`EnderItems slot ${slot}`); continue; }
-    const stack = convertItem(entry);
-    if (stack) enderItems[slot] = stack;
+    // loadInventoryFromNBT stores through setInventorySlotContents: a Count above 64 is cut to 64 whatever the item's maximum; 0 and negative bytes stay (b105 tiles105, executed).
+    const stack = convertItem(entry, { allowEmpty: true, keepCount: true });
+    if (stack) enderItems[slot] = stack.count > 64 ? { ...stack, count: 64 } : stack;
   }
   // PotionEffect.readCustomPotionEffectFromNBT: Id (a registered Potion, else the entry is skipped), Amplifier (signed byte),
   // Duration, Ambient; neither the amplifier nor the duration is checked. The browser keeps id, duration and amplifier.
