@@ -50,3 +50,20 @@ test("mobrec106 ghast: the server copy's own step after the hit is the record's 
   assert.ok(Math.abs(p.serverCopy.motion.x - (-(dx / len) * Math.fround(0.4) * 0.546)) < 1e-5);
   assert.ok(Math.abs(p.serverCopy.motion.z - (-(dz / len) * Math.fround(0.4) * 0.546)) < 1e-5);
 });
+
+// Item 2: the bow skeleton, executed records from the real classes (EW_SET=b97mr EW_B106=1 node tools/verify-endermanwolf.mjs ->
+// public/research/enderman-wolf-b106mr-skeleton-reference.json). Each arrow's Entity.rand seed is the record's input; everything else (walk, line of sight, shot timing, heading,
+// flight, hit, damage, sounds, daylight burning, fleeing, creative and dead targets) is the port's.
+import { reference106 as skel, replayEndermanWolf, firstDivergence } from "./enderman-wolf-replay.js";
+
+test("mobrec106 skeleton: fourteen executed records, each with arrows in flight", () => {
+  assert.equal(skel.records.length, 14);
+  for (const r of skel.records) assert.ok(r.rows.some((row) => row[14].length), r.name);
+});
+for (const r of skel.records) {
+  test(`mobrec106: ${r.name} replays with no divergence`, () => assert.equal(JSON.stringify(firstDivergence(r, replayEndermanWolf(r))), "null"));
+}
+test("mobrec106 skeleton: a creative player is not shot at after the switch (Executed creative-10608)", () => {
+  const r = skel.records.find((x) => /creative/.test(x.name)), shots = r.rows.map((row, t) => [t, row[5][1].length]).filter(([, n]) => n);
+  assert.ok(shots.every(([t]) => t < 60 || t >= 150), JSON.stringify(shots));
+});

@@ -28,6 +28,8 @@ import { RedstoneWorld, pistonTile } from "./redstone.js";
 import { installPistons } from "./piston-live.js";
 import { entityWalkers } from "./entity-simulation.js";
 import { getBiome } from "./java-biomes.js"; // b105 mobrec105
+import { Arrows, arrowTargets } from "./bow.js"; // b106 mobrec106: the skeleton's arrows
+import { mobTargets } from "./projectiles.js";
 import { javaTemperature } from "./java-world.js";
 import { chargeServerCopy } from "./server-copy-stat.js"; // b89 mobrec89
 
@@ -53,6 +55,7 @@ export const reference95 = { ...ref93("b95mr"), records: [...ref93("b95mr").reco
 export const reference96 = { ...ref93("b96mr"), records: [...ref93("b96mr").records, ...ref93("b96mr-pig").records, ...ref93("b96mr-chicken").records, ...ref93("b96mr-sheep").records] }; // b96 mobrec96: cows and mooshrooms, pigs, chickens, sheep shearing with a shears stack
 export const reference97 = { ...ref93("b97mr"), records: [...ref93("b97mr").records, ...ref93("b97mr-shears").records] }; // b97 mobrec97: bats, a count-0 shears stack
 export const reference100 = { ...ref93("b100mr-witch1"), records: ["b100mr-witch1", "b100mr-witch2", "b100mr-witch3", "b100mr-witch4", "b100mr-bat"].flatMap((n) => ref93(n).records) }; // b100 mobrec100: witch potion skip conditions and combos, a bat in water (five files, each under 1.1 MB)
+export const reference106 = ref93("b106mr-skeleton"); // b106 mobrec106: a bow skeleton against a survival player, its arrows in row element 14
 export const reference105 = ref93("b105mr-snowgolem"); // b105 mobrec105: the snow golem in other biomes, rain, water and above y 64
 export const reference92 = JSON.parse(readFileSync(new URL("../public/research/enderman-wolf-b92mr-reference.json", import.meta.url))); // b92 mobrec92
 export const reference91 = JSON.parse(readFileSync(new URL("../public/research/enderman-wolf-b91mr-reference.json", import.meta.url))); // b91 mobrec91
@@ -71,6 +74,7 @@ const TYPE_OF = { E: "enderman", W: "wolf", A: "wolf", T: "wolf", S: "wolf", O: 
   C: "cow", M: "mooshroom", P: "pig", R: "horse", L: "ocelot", U: "ocelot", G: "iron_golem", B: "spider", I: "slime", f: "silverfish", g: "giant", z: "pigman", a: "blaze", N: "snow_golem", K: "witch", X: "creeper", c: "cow", p: "pig", m: "mooshroom", e: "sheep", h: "chicken", y: "chicken", // b95: a lamb; b96: chicken and chick
   J: "cave_spider", // b88 mobrec88
   d: "ghast", // b104 mobrec104
+  x: "skeleton", // b106 mobrec106
   s: "squid", b: "bat", k: "wither_skeleton", w: "wither", // b93 mobrec93
   i: "slime", j: "slime", l: "magma_cube", u: "magma_cube", v: "magma_cube", // b91 mobrec91: slime 2 and 1, magma cube 2 and 4 (jump delay fixed to 20 in the probe)
   Q: "horse", q: "horse", D: "horse", F: "horse", Y: "horse", V: "horse", 3: "horse", 4: "horse", 5: "horse", 6: "horse" }; // b44: the other EntityAITasks mobs (lower case: a baby)
@@ -202,6 +206,21 @@ function run(r, opts) {
       ew.potions.throwAt = (e, target) => { const b = throwAt(e, target); if (b) { thrown.push(b); flying.push(b); } return b; };
     }
   }
+  // b106 mobrec106: a skeleton's arrows (bow.js, ticked after every mob as zc.h does), each arrow's Entity.rand seeded from the record (row element 5[1] "arrow" seeds), compared in row element 14.
+  const x106 = r.name.startsWith("b97mr-skel106"), arrowSeeds = [], shot = [];
+  const arrows = x106 ? new Arrows(() => 0.5) : null;
+  if (x106) {
+    arrows.events = ew.events; // the shot's random.bow and the hit's random.bowhit join the mob events in tick order
+    ew.shoot = (e, target, scale) => {
+      arrows.mobRands.set(e, logs[ents.indexOf(e)]);
+      arrows.rng = () => new JavaRandom(BigInt(arrowSeeds.length ? arrowSeeds.shift() : 1));
+      const a = arrows.skeletonShoot(e, target?.height ? target : { x: target.x, y: target.y, z: target.z, height: 1.8 }, scale, ew.difficulty);
+      if (a) shot.push(a);
+      return a;
+    };
+    ew.lateEntity = { lateHook: () => arrows.tick(ew.world, { targets: arrowTargets(mobTargets(ew.entities.filter((m) => !m.removedHealth), { x: player.x, y: 0, z: player.z }, 0.6, 1.8), false), mobs: ew, survival, player }) };
+  }
+  let arrowsReported = 0;
   // b89 mobrec89: the blaze's small fireballs (fireballs.js, ticked in the mob walk), each one's Entity.rand seeded from the record (row element 5[1] "fireball" seeds).
   const fireballs = [], fireballSeeds = [];
   let fireballsReported = 0, realHp = false;
@@ -363,6 +382,7 @@ function run(r, opts) {
     const pending = xcw ? ew.events.filter((ev) => !ev.sound) : []; // the kill a script op made queued its drops, orbs and so on: they run with this tick's events
     if (!b47) ew.events.length = 0; // b47h: the sounds a script op made (feed, rear) are in the tick's row
     if (x88) { ballSeeds.length = 0; ballSeeds.push(...r.rows[t][5][1].filter((x) => x[0] === "snowball").map((x) => x[7])); }
+    if (x106) { arrowSeeds.length = 0; arrowSeeds.push(...r.rows[t][5][1].filter((x) => x[0] === "arrow").map((x) => x[7])); }
     if (x89) { fireballSeeds.length = 0; fireballSeeds.push(...r.rows[t][5][1].filter((x) => x[0] === "fireball").map((x) => x[7])); }
     if (xcw) { potionSeeds.length = 0; potionSeeds.push(...r.rows[t][5][1].filter((x) => x[0] === "potion").map((x) => x[8])); }
     if (!x47) ew.ai.player.sent = null; // every harness but b47sp sets the probe player (the server copy itself) where the script puts it, so every tick is a position packet (b46mp: put back at the client's place, y included; b47h: a thrown or seated rider)
@@ -434,6 +454,7 @@ function run(r, opts) {
       for (const b of x87 || x92 ? thrown.slice(reported) : ew.potions.projectiles.balls.splice(0)) spawned.push(["potion", b.damage, b.x, b.y, b.z, b.mx, b.my, b.mz]); // b87: the probe prints a new potion after its first update; the flying ones stay in the list
       reported = thrown.length;
       if (x88) { for (const b of balls.slice(ballsReported)) spawned.push(["snowball", b.x, b.y, b.z, b.mx, b.my, b.mz]); ballsReported = balls.length; }
+      if (x106) { for (const b of shot.slice(arrowsReported)) spawned.push(["arrow", b.x, b.y, b.z, b.mx, b.my, b.mz]); arrowsReported = shot.length; }
       if (x89) { for (const b of [...(ew._fireballs?.list ?? []), ...(ew._skulls?.list ?? [])]) if (!fireballs.includes(b)) fireballs.push(b); for (const b of fireballs.slice(fireballsReported)) spawned.push(["fireball", b.x, b.y, b.z, b.vx, b.vy, b.vz]); fireballsReported = fireballs.length; }
       const pm = ew.ai.player.motion; // b46mp: the server copy's motion (mob pushes, hits, blasts); the older sets: the blasts' push on `pv` only
       state.push([booms.slice(), spawned, cells.slice(), [pm.x, pm.y, pm.z]]);
@@ -450,6 +471,10 @@ function run(r, opts) {
         state[10] = [ents.map((e) => (e.effects ?? []).slice().sort((a, b) => a.id - b.id).map((x) => [x.id, x.duration, x.amplifier])),
           [playerHealth, survival.food, survival.saturation, survival.exhaustion, survival.timer], live.map(([k, b]) => [k, b.x, b.y, b.z, b.vx, b.vy, b.vz, b.dead ? 1 : 0])];
         for (const b of fireballs) if (b.dead) b.deadBefore = true;
+      }
+      if (x106) { // row element 14: [[k, x, y, z, motion, dead] of each arrow that updated]
+        state[14] = shot.map((b, k) => [k, b.x, b.y, b.z, b.mx, b.my, b.mz, b.dead ? 1 : 0]).filter((_, k) => !shot[k].deadBefore);
+        for (const b of shot) if (b.dead) b.deadBefore = true;
       }
       if (x90) state[11] = [worldDraws.n]; // row element 11: [World.rand draws so far]
       if (x92) { // row element 12: [x, y, z, health, target, revenge, size, draws, motion] of every child so far, as EndermanWolfProbe's kids list
@@ -529,6 +554,7 @@ export function firstDivergence(r, got) {
       if (!deepSame(want[9][0], have[9][0])) return [t, "snowballs", want[9][0], have[9][0]];
       if (!deepSame(want[9][1], have[9][1])) return [t, "player effects", want[9][1], have[9][1]];
     }
+    if (r.name.startsWith("b97mr-skel106") && !deepSame(want[14], have[14])) return [t, "arrows", want[14], have[14]]; // b106 mobrec106
     if (/^b9[67]mr/.test(r.name) && !deepSame(emptyStack(want[13]), emptyStack(have[13]))) return [t, "held stack", want[13], have[13]]; // b96 mobrec96: the player's held stack after the tick
     if (/^b9[01234567]mr/.test(r.name) && !deepSame(want[11], have[11])) return [t, "world random draws", want[11], have[11]]; // b90 mobrec90: the aux event's pitch is the client's draw, the server world random is not touched by a shot
     if (/^b(89|9[01234567])mr/.test(r.name)) { // b89 mobrec89: the mobs' effects, the player's health and food stats, the fireballs in flight (row element 10)
@@ -556,7 +582,7 @@ function spawnedOf(list) {
       items.set(k, (items.get(k) ?? 0) + e[3]);
     } else if (e[0] === "item-port") { const k = JSON.stringify([e[1], e[2], e[4], e[5], e[6]]); items.set(k, (items.get(k) ?? 0) + e[3]); }
     else if (e[0] === "xp") out.push(["xp", e[1], e[2], e[3], e[4]]); // the velocity is Math.random in EntityXPOrb's constructor
-    else if (e[0] === "snowball" || e[0] === "fireball") out.push(e.slice(0, 7)); // b89: a fireball's eighth element is its seed too // b88: the record's eighth element is the ball's Entity.rand seed (the replay's input)
+    else if (e[0] === "snowball" || e[0] === "fireball" || e[0] === "arrow") out.push(e.slice(0, 7)); // b89: a fireball's eighth element is its seed too // b88: the record's eighth element is the ball's Entity.rand seed (the replay's input)
     else out.push(e.slice(0, 8));
   }
   for (const [k, n] of items) { const [id, dmg, x, y, z] = JSON.parse(k); out.push(["item", id, dmg, n, x, y, z]); }
