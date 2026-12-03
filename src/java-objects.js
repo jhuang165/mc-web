@@ -71,7 +71,7 @@ export function javaObjectFromNbt(entity, { shiftX = 0, shiftZ = 0 } = {}) {
     const value = nbtGet(entity, 'Value', NBT.SHORT, 0);
     const health = nbtGet(entity, 'Health', NBT.SHORT, 0) & 255;
     const age = nbtGet(entity, 'Age', NBT.SHORT, 0);
-    if (age >= 6000) return { lost: 'expired' };
+    // b106 entnbt106 (executed, entnbt106-items-reference.json): Age 6000 and 32767 load and save unchanged, the orb dies on its first update (EntityXPOrb ++age >= 6000), as an Item does; the live load (experience.js) drops it then.
     const fire = nbtGet(entity, 'Fire', NBT.SHORT, 0);
     return { list, record: { x, y: pos[1] - ORB_HALF, z, value, age, health, fire, vx, vy, vz, onGround, ...invulnerableFields(entity), ...keptBaseImport(entity) } }; // b86 summon86: Invulnerable; b88 entnbt88: Air, UUID, PortalCooldown, Dimension
   }

@@ -1,5 +1,4 @@
 import { readCommandBlock } from "./command-block.js";
-import { inertFromNbt } from './inert-drops.js'; // b99 tiles99
 import { LastOutputError, normalizeLastOutput } from "./chat-component.js";
 import { makeSpawner, readNBT as readSpawnerNBT, spawnerJSON } from './mob-spawner.js';
 import { readNoteTile } from "./note-blocks.js";
@@ -738,10 +737,8 @@ export async function importJavaRegionArea(regions, options = {}) {
       const insideArea = x >= destination.chunkX * 16 && x < (destination.chunkX + area.width) * 16 && z >= destination.chunkZ * 16 && z < (destination.chunkZ + area.depth) * 16;
       const item = get(entity, 'Item', NBT.COMPOUND);
       if (!insideArea || drops.length >= IMPORT_DROP_LIMIT || !item) { tally(entityLost, !insideArea ? 'Item (outside area)' : !item ? 'Item (no stack)' : 'Item (over drop limit)'); continue; }
-      const inertRecord = inertFromNbt(x, pos[1] - 0.125, z, get(item, 'id', NBT.SHORT, -1), get(item, 'Count', NBT.BYTE, 0), get(entity, 'Age', NBT.SHORT, 0)); // b99 tiles99: an id 0 stack is the null-item EntityItem (inert-drops.js)
-      if (inertRecord && musicTiles.length >= IMPORT_DROP_LIMIT) { tally(entityLost, 'Item (over drop limit)'); continue; }
-      if (inertRecord) { musicTiles.push(inertRecord); tally(entityConverted, 'Item (null item, inert)'); continue; }
-      const stack = convertItem(item, { allowEmpty: true }); // EntityItem.readEntityFromNBT keeps Count 0 (attributes2-reference.json itemRead)
+      // b106 entnbt106 (Bytecode-read add.a(dh): a stack whose item is null loads as null, then xk.a(dh) calls setDead; executed, entnbt106-items-reference.json id 0 / 99999 / no id rows save the stone fallback of xk.f()): a saved Item with id 0 is dead on load, not the inert drop b99 kept.
+      const stack = convertItem(item, { allowEmpty: true, keepCount: true }); // b106 entnbt106 (executed): Count 100 and 127 stay as read (the stack is not clamped to the maximum); EntityItem.readEntityFromNBT keeps Count 0 (attributes2-reference.json itemRead)
       if (!stack) { tally(entityLost, 'Item (unsupported stack)'); continue; }
       const m = motion && motion.every(Number.isFinite) ? motion : [0, 0, 0];
       // Saved y is the bounding-box bottom; Pos[1] is posY (yOffset 0.125 above it).
