@@ -2,7 +2,7 @@
 // (aye), Path (ayd, the binary heap), PathEntity (ayf), PathFinder (ayg) and
 // PathNavigate (vv). See public/research/pathfinding.md for the obfuscated names,
 // what is ported and the deliberate deviations (a node cap and a search budget).
-import { isPlant, WEB, LADDER, REEDS, FENCE } from "./world.js";
+import { isPlant, WEB, LADDER, REEDS, FENCE, SNOW_LAYER } from "./world.js";
 import { FENCE_GATE, TRAPDOOR, COBBLE_WALL } from "./shaped-blocks.js";
 import { NETHER_FENCE } from "./nether-blocks.js";
 import { isDoor, doorPassable } from "./doors-panes.js";
@@ -183,7 +183,8 @@ export function defaultClassify(id) {
   if (id === WATER) return { water: true, passable: true };
   if (id === LAVA) return { lava: true, passable: false };
   // Material.circuits (torch, ladder) and webs do not block movement.
-  if (id === 20 || id === WEB || id === LADDER || id === REEDS || isPlant(id)) return { passable: true };
+  // b105 mobrec105: BlockSnow (ann) does not override Block.getBlocksMovement (bytecode-read: only Block.b(ahl,III), !material.blocksMovement), and Material.snow (a MaterialLogic) does not block, so a snow layer of any height is clear (executed: a snow golem walks on through its own trail).
+  if (id === 20 || id === WEB || id === LADDER || id === REEDS || id === SNOW_LAYER || isPlant(id)) return { passable: true };
   return { passable: false };
 }
 const classifyCache = new Map();

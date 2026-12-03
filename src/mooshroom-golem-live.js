@@ -55,6 +55,7 @@ export class GolemBalls {
 // player 3 (6), look idle 4; target 1 is the nearest visible IMob within the follow range (EntityAINearestAttackableTarget).
 export function buildSnowGolemTasks(m, K) {
   const { Wander, WatchClosest, LookIdle, ArrowAttack, TargetBase } = K, T = SNOW_GOLEM.tasks.arrowAttack;
+  m.navigator.setAvoidsWater(true); // EntitySnowman.<init> (wr, bytecode-read): getNavigator().setAvoidsWater(true), as the cow and the iron golem do (executed b97mr-snow105-water-shallow-10514: it stays put in a pool)
   class NearestMonster extends TargetBase {
     constructor(brain) { super(brain, true); this.target = null; }
     shouldExecute() {
@@ -130,6 +131,6 @@ export function installMooshroomGolem(EntityWorld) {
       canLayer: (x, y, z) => snowCanStay(w, x, y, z),
       setLayer: (x, y, z) => w.set(x, y, z, SNOW_LAYER, false, 0),
     });
-    if (placed.length) this.events.push({ blockEdit: placed });
+    if (placed.length) this.events.push({ blockEdit: placed, snowTrail: placed });
   };
 }
