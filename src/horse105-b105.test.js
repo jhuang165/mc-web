@@ -93,3 +93,109 @@ test("horse: the dedicated server's rider yaw, pitch * 0.5, half strafe and quar
   }
   assert.ok(Math.hypot(e.x - s0.x, e.z - s0.z) > 3, "the horse walked");
 });
+
+// ---- item 2: MC_MOVECHECK105 (server-move-check.js) ----
+import { checkReportedMove, moveCheckOn } from "./multiplayer/server-move-check.js";
+import { OAK_STAIRS, LADDER, WATER } from "./world.js";
+
+function moveWorld() {
+  const world = new World("mp-movecheck105");
+  for (let x = 20; x <= 110; x++) for (let z = 20; z <= 110; z++) for (let y = 9; y <= 40; y++) world.put(x, y, z, y === 9 ? 1 : 0, 0, false);
+  for (let i = 0; i < 4; i++) for (let y = 10; y < 10 + i; y++) world.put(70 + i, y, 64, 1, 0, false); // a staircase of full steps up the +x side (below the stairs)
+  for (let i = 0; i < 4; i++) world.put(70 + i, 10 + i, 64, OAK_STAIRS, 0, false); // stair blocks facing up to +x
+  for (let x = 76; x <= 80; x++) for (let z = 60; z <= 68; z++) { world.put(x, 9, z, 1, 0, false); for (let y = 10; y <= 12; y++) world.put(x, y, z, WATER, 0, false); } // a pool 3 deep
+  for (let y = 10; y <= 20; y++) { world.put(60, y, 68, 1, 0, false); world.put(60, y, 69, LADDER, 3, false); } // a ladder column on the +z side of a wall
+  world.spawn = () => ({ x: 64.5, y: 10, z: 64.5 });
+  return world;
+}
+const SCENES = [
+  { name: "walk", start: [64.5, 10, 64.5], ticks: 60, yaw: () => 0, c: () => ({ forward: 1 }) },
+  { name: "sprint", start: [64.5, 10, 64.5], ticks: 60, yaw: () => 0, c: () => ({ forward: 1, sprint: true }) },
+  { name: "sprint jump", start: [64.5, 10, 64.5], ticks: 80, yaw: () => 0, c: () => ({ forward: 1, sprint: true, jump: true }) },
+  { name: "backward and strafe", start: [64.5, 10, 64.5], ticks: 60, yaw: (t) => t * 0.1, c: (t) => ({ forward: t % 20 < 10 ? 1 : 0, strafe: t % 20 < 10 ? 0 : 1, sneak: t % 40 > 30 }) },
+  { name: "stairs up", start: [68.5, 10, 64.5], ticks: 40, yaw: () => -Math.PI / 2, c: () => ({ forward: 1, jump: false }) },
+  { name: "stairs sprint jump", start: [67.5, 10, 64.5], ticks: 40, yaw: () => -Math.PI / 2, c: () => ({ forward: 1, sprint: true, jump: true }) },
+  { name: "water swim", start: [74.5, 10, 64.5], ticks: 90, yaw: () => -Math.PI / 2, c: (t) => ({ forward: 1, jump: t > 20 }) },
+  { name: "ladder climb", start: [60.5, 10, 70.5], ticks: 60, yaw: () => 0, c: () => ({ forward: 1 }) },
+  { name: "ladder sneak hold", start: [60.5, 10, 70.5], ticks: 60, yaw: () => 0, c: (t) => ({ forward: t < 20 ? 1 : 0, sneak: t >= 20 }) },
+];
+function runScene(sc, mode, flag) {
+  const prev = process.env.MC_MOVECHECK105;
+  if (flag) process.env.MC_MOVECHECK105 = "on"; else delete process.env.MC_MOVECHECK105;
+  try {
+    const s = new DedicatedSimulation({}, { world: moveWorld(), gameMode: mode, mobs: false });
+    const p = s.addPlayer("a", "ax", key(7));
+    p.position.copy({ x: sc.start[0], y: sc.start[1], z: sc.start[2] }); p.previous.copy(p.position);
+    s.input("a", { type: "input", controls: { ...IDLE_INPUT }, yaw: 0, pitch: 0, current: 0, hotbar: Array(9).fill(null) }); p.s08 = null;
+    const trace = [];
+    for (let t = 0; t < sc.ticks; t++) {
+      s.input("a", { type: "input", controls: { ...IDLE_INPUT, ...sc.c(t) }, yaw: sc.yaw(t), pitch: 0, current: 0, hotbar: Array(9).fill(null) });
+      s.tick();
+      trace.push([p.position.x, p.position.y, p.position.z]);
+    }
+    return { trace, corrections: p.corrections ?? 0, s08: p.s08?.n ?? 0, moved: Math.hypot(trace.at(-1)[0] - sc.start[0], trace.at(-1)[1] - sc.start[1], trace.at(-1)[2] - sc.start[2]) };
+  } finally { if (prev === undefined) delete process.env.MC_MOVECHECK105; else process.env.MC_MOVECHECK105 = prev; }
+}
+test("MC_MOVECHECK105 is off unless set to 'on'", () => {
+  const prev = process.env.MC_MOVECHECK105;
+  delete process.env.MC_MOVECHECK105; assert.equal(moveCheckOn(), false);
+  process.env.MC_MOVECHECK105 = "off"; assert.equal(moveCheckOn(), false);
+  process.env.MC_MOVECHECK105 = "on"; assert.equal(moveCheckOn(), true);
+  if (prev === undefined) delete process.env.MC_MOVECHECK105; else process.env.MC_MOVECHECK105 = prev;
+});
+for (const mode of ["survival", "creative"]) for (const sc of SCENES) {
+  test(`measured (${mode}): ${sc.name} triggers no false correction and keeps the trajectory with the check on`, () => {
+    const off = runScene(sc, mode, false), on = runScene(sc, mode, true);
+    assert.ok(off.moved > 0.4, `${sc.name} moved ${off.moved}`);
+    assert.equal(on.corrections, 0, `${sc.name}: ${on.corrections} false corrections`);
+    if (/stairs/.test(sc.name)) assert.ok(Math.max(...off.trace.map((r) => r[1])) > 11.9, 'climbed the stairs');
+    if (sc.name === 'ladder climb') assert.ok(Math.max(...off.trace.map((r) => r[1])) > 14, 'climbed the ladder');
+    if (sc.name === 'water swim') assert.ok(off.trace.some((r) => r[0] > 75.5), 'swam into the pool');
+    assert.equal(on.s08, 0, "no S08 was sent");
+    assert.deepEqual(on.trace, off.trace);
+  });
+}
+function oneTick(mode = "survival") {
+  const s = new DedicatedSimulation({}, { world: moveWorld(), gameMode: mode, mobs: false });
+  const p = s.addPlayer("a", "ax", key(8));
+  p.position.copy({ x: 64.5, y: 10, z: 64.5 }); p.previous.copy(p.position);
+  s.input("a", { type: "input", controls: { ...IDLE_INPUT }, yaw: 0, pitch: 0, current: 0, hotbar: Array(9).fill(null) }); p.s08 = null;
+  s.tick();
+  return { s, p, from: { x: p.position.x, y: p.position.y, z: p.position.z } };
+}
+test("a move over 10 blocks is 'moved too quickly': back to the accepted spot with an S08 (dedicated server: no owner exemption)", () => {
+  const { s, p, from } = oneTick();
+  p.dimOut = []; p.s08 = null;
+  p.position.copy({ x: from.x + 12, y: from.y, z: from.z }); p.serverCopy.motion.x = 12; // the copy's own motion would have to carry it
+  assert.equal(checkReportedMove(s, p, from, s.world), "quickly");
+  assert.deepEqual([p.position.x, p.position.y, p.position.z], [from.x, from.y, from.z]);
+  const out = p.dimOut.filter((m) => m.type === "posLook");
+  assert.equal(out.length, 1); assert.equal(p.s08.n, 1);
+});
+test("a move far from where the copy ends is 'moved wrongly' (survival), but not in Creative", () => {
+  for (const [mode, want] of [["survival", "wrongly"], ["creative", null]]) {
+    const { s, p, from } = oneTick(mode);
+    p.dimOut = []; p.s08 = null;
+    p.position.copy({ x: from.x + 0.5, y: from.y, z: from.z }); p.serverCopy.motion.x = 0.5; // 0.5 horizontal in one packet: the copy's clipped move is the same (open ground) -> no mismatch
+    assert.equal(checkReportedMove(s, p, from, s.world), null);
+    s.world.put(65, 10, 64, 1, 0, false); s.world.put(65, 11, 64, 1, 0, false); // a wall the copy cannot enter but the packet claims to have crossed
+    p.position.copy({ x: from.x + 1.5, y: from.y, z: from.z }); p.serverCopy.motion.x = 1.5;
+    assert.equal(checkReportedMove(s, p, from, s.world), mode === "creative" ? "blocked" : want);
+  }
+});
+test("in the tick: with the flag on a launch of over 10 blocks in one tick is answered with an S08 and put back; with it off it is not", () => {
+  const prev = process.env.MC_MOVECHECK105;
+  try {
+    for (const flag of [true, false]) {
+      if (flag) process.env.MC_MOVECHECK105 = "on"; else delete process.env.MC_MOVECHECK105;
+      const { s, p, from } = oneTick();
+      p.dimOut = []; p.s08 = null;
+      p.velocity.x = -40; s.mobs.knock = () => { p.serverCopy.motion.x = -40; }; // a launch both the port's motion and the copy's own (knockback reaches both) carry: over 10 blocks in the tick
+      s.input("a", { type: "input", controls: { ...IDLE_INPUT }, yaw: 0, pitch: 0, current: 0, hotbar: Array(9).fill(null) });
+      s.tick();
+      const posLooks = p.dimOut.filter((m) => m.type === "posLook").length;
+      if (flag) { assert.ok((p.corrections ?? 0) >= 1 && posLooks >= 1, `corrected ${p.corrections} / ${posLooks}`); assert.ok(Math.abs(p.position.x - from.x) < 1, "back at the accepted spot"); }
+      else { assert.equal(p.corrections ?? 0, 0); assert.equal(posLooks, 0); }
+    }
+  } finally { if (prev === undefined) delete process.env.MC_MOVECHECK105; else process.env.MC_MOVECHECK105 = prev; }
+});

@@ -448,6 +448,7 @@ function collisionBoxes(world, b, e, s = null) {
   else blockBoxes(world, b, out, cellCollisionBoxes); // b79 mpperf79: the cell scan, air cells skipped (Block.addCollisionBoxesToList: fence arms etc. stay separate boxes)
   return out;
 }
+export { collisionBoxes as serverCollisionBoxes }; // b105 horse105: server-move-check.js tests the copy's box at the accepted and the packet's spot
 // b87 mpperf87: entityPushOut's `collisionBoxes(world, box).length` test with moveEntity's scratch list and pooled block boxes (no fresh list or box arrays). The
 // scratch path is collisionBoxes' own (mpperf81 blockBoxes81 gives the same boxes as blockBoxes); a nested call (scratch taken) asks the reference.
 function anyCollisionBox87(world, box) {
