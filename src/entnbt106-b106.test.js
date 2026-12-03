@@ -90,3 +90,78 @@ test("the executed 0-tick rows import and export as the native classes wrote the
   assert.deepEqual(problems, []);
 });
 
+
+// ---- item 2: the object tick rows of entnbt105-reference.json replayed through the port's live lists after import ----
+// Native rows: [name, tag, ticks, written compound after summon and `ticks` onUpdate calls ("!dead" when the entity was removed)]; the port side loads the imported record
+// (the loaders main.js uses: primeTnt for TNT, Minecarts.fromJSON, FallingBlocks, FireworkRockets.load) and ticks the same count.
+import { primeTnt, tickTnt } from "./explosion.js";
+import { Minecarts } from "./minecarts.js";
+import { FallingBlocks } from "./falling.js";
+import { FireworkRockets } from "./fireworks-live.js";
+import { JavaRandom } from "./java-random.js";
+
+const ref105 = JSON.parse(readFileSync(new URL("../public/research/entnbt105-reference.json", import.meta.url)));
+const tickRows = (name) => ref105.edge.filter((r) => r[0] === name && r[2] > 0);
+const field = (row, key) => { const m = new RegExp(`(?:^|;)${key}=(-?[0-9.]+)`).exec(row[3]); return m ? Number(m[1]) : undefined; };
+const byte = (n) => (n << 24) >> 24;
+const importRows = async (rows) => (await roundTrip(rows.map((r) => [r[0], r[1]]))).record;
+const wait = (rows, got, what) => assert.equal(got.length, rows.length, `${what}: every row imports as one entity`);
+
+test("item 2a: primed TNT Fuse after 1 and 3 ticks (a byte; dead at fuse <= 0 on the tick) matches the native rows through tickTnt", async () => {
+  const rows = tickRows("PrimedTnt"), record = await importRows(rows), world = new World("97", "javaStreamed", 12);
+  wait(rows, record.tnt, "PrimedTnt");
+  rows.forEach((r, i) => {
+    const t = record.tnt[i], e = Object.assign(primeTnt(t.x, t.y + 0.0, t.z, { fuse: t.fuse }), { vx: 0, vy: 0, vz: 0 });
+    let dead = false;
+    for (let k = 0; k < r[2] && !dead; k++) dead = !!tickTnt(world, e);
+    if (r[3].startsWith("!")) assert.ok(dead, `${r[1]} x${r[2]}: native removed it`);
+    else { assert.ok(!dead, `${r[1]} x${r[2]}`); assert.equal(byte(e.fuse), field(r, "Fuse"), `${r[1]} x${r[2]}`); }
+  });
+});
+
+test("item 2b: TNT cart TNTFuse and furnace cart Fuel / Push after 1, 3 and 5 ticks match the native rows through Minecarts.tick", async () => {
+  const world = new World("97", "javaStreamed", 12);
+  for (const name of ["MinecartTNT", "MinecartFurnace"]) {
+    const rows = tickRows(name), record = await importRows(rows);
+    wait(rows, record.minecarts.carts, name);
+    rows.forEach((r, i) => {
+      const m = Minecarts.fromJSON({ version: 1, carts: [record.minecarts.carts[i]] }), cart = m.carts[0], exploded = [];
+      const host = { explode: (c) => exploded.push(c), particle() {}, sound() {}, transfer() {}, changed() {} };
+      for (let k = 0; k < r[2] && !cart.dead && !exploded.length; k++) m.tick(world, { host });
+      const dead = cart.dead || exploded.length > 0;
+      if (r[3].startsWith("!")) return assert.ok(dead, `${name} ${r[1]} x${r[2]}: native removed it`);
+      assert.ok(!dead, `${name} ${r[1]} x${r[2]}`);
+      if (name === "MinecartTNT") assert.equal(cart.fuse, field(r, "TNTFuse"), `${r[1]} x${r[2]}`);
+      else {
+        assert.equal((cart.fuel << 16) >> 16, field(r, "Fuel"), `${r[1]} x${r[2]}`);
+        assert.equal(Math.abs(cart.pushX), Math.abs(field(r, "PushX")), `${r[1]} x${r[2]} PushX`);
+        assert.equal(Math.abs(cart.pushZ), Math.abs(field(r, "PushZ")), `${r[1]} x${r[2]} PushZ`);
+      }
+    });
+  }
+});
+
+test("item 2c: falling block Time after 1 and 3 ticks (an int saved as a byte, a missing block removes it on the first tick) matches the native rows", async () => {
+  const rows = tickRows("FallingSand"), record = await importRows(rows), world = new World("97", "javaStreamed", 12);
+  rows.forEach((r, i) => {
+    const t = record.falling[i];
+    if (!t) return assert.ok(r[3].startsWith("!"), `${r[1]} x${r[2]}: not imported but native kept it`);
+    const fb = new FallingBlocks(world, {}, [t]);
+    for (let k = 0; k < r[2] && fb.entities.length; k++) fb.tick();
+    const alive = fb.entities.filter((e) => !e.dead);
+    if (r[3].startsWith("!")) assert.equal(alive.length, 0, `${r[1]} x${r[2]}: native removed it`);
+    else { assert.equal(alive.length, 1, `${r[1]} x${r[2]}`); assert.equal(byte(alive[0].ticks), field(r, "Time"), `${r[1]} x${r[2]}`); }
+  });
+});
+
+test("item 2d: rocket Life and LifeTime after 1 and 3 ticks (Life increments, dies at Life > LifeTime) match the native rows through FireworkRockets", async () => {
+  const rows = tickRows("FireworksRocketEntity"), record = await importRows(rows), world = new World("97", "javaStreamed", 12);
+  wait(rows, record.rockets.rockets, "FireworksRocketEntity");
+  rows.forEach((r, i) => {
+    const fr = new FireworkRockets(new JavaRandom(1));
+    fr.load({ rockets: [record.rockets.rockets[i]] });
+    for (let k = 0; k < r[2] && fr.rockets.length; k++) fr.tick(world, { explode() {}, sound() {}, spark() {} });
+    if (r[3].startsWith("!")) assert.equal(fr.rockets.length, 0, `${r[1]} x${r[2]}: native removed it`);
+    else { assert.equal(fr.rockets.length, 1, `${r[1]} x${r[2]}`); assert.equal(fr.rockets[0].life, field(r, "Life"), `${r[1]} x${r[2]}`); assert.equal(fr.rockets[0].lifetime, field(r, "LifeTime")); }
+  });
+});
