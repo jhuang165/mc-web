@@ -1,3 +1,4 @@
+import { pickupSize } from "./sleeper-eye.js"; // b105 credit105
 // Browser-independent ordering for the living mob/player-XP part of the live
 // movement tick. Simulation mutations are synchronous; callers own presentation.
 
@@ -100,7 +101,7 @@ export function tickLivingSimulation(state, hooks = {}) {
   if (state.orbPass) xpOrbs.coolDown(); // b74 order74: the orbs are taken in finishEntitySimulation's pickup pass (list order with the items); the cooldown still counts down here
   else if (survival.health > 0) {
     const oldLevel = experience.level;
-    const amount = xpOrbs.collect(position, width, height);
+    const size = pickupSize(state.sleeping, width, height), amount = xpOrbs.collect(position, size.width, size.height); // b105 credit105: a sleeper's 0.2 box
     if (amount) {
       experience.add(amount);
       const volume = experience.levelUp(oldLevel, state.playerTicks);

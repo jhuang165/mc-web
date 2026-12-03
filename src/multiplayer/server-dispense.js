@@ -6,7 +6,8 @@
 // Clients see them as `dispEnts` (a snapshot of the entities near the player, each tick) and `dispFx` (explosions, potion breaks, rocket bursts, sounds); see client-dispense.js.
 // Not connected: arrows and thrown balls do not hit players, minecarts and boats need the vehicle track (`sim.vehicles.dispenseBoat / dispenseCart`, absent: the stack is kept),
 // nothing here is saved across a restart.
-import { pickupPass } from './server-pickup-order.js'; // b74 mppickup74
+import { pickupSize } from '../sleeper-eye.js'; // b105 credit105
+import { pickupPass, playerBox } from './server-pickup-order.js'; // b74 mppickup74
 import { Arrows, arrowTargets } from '../bow.js';
 import { impactEnderPearl } from '../ender-pearl.js';
 import { arrowPunch } from '../player-knockback.js';
@@ -117,8 +118,8 @@ export class ServerDispense {
     const cands = [];
     for (const p of this.sim.players.values()) {
       if (p.dead || !p.survival || (p.dimension | 0) !== this.dim) continue;
-      const q = p.position, hw = f(PHYSICS.width / 2);
-      if (!(q.x + hw > i && q.x - hw < i + 1 && q.y + PHYSICS.height > j && q.y < j + 1 && q.z + hw > k && q.z - hw < k + 1)) continue;
+      const q = p.position, size = pickupSize(!!p.sleeping, PHYSICS.width, PHYSICS.height), hw = f(size.width / 2); // b105 credit105: the selector searches the sleeper's 0.2 x 0.2 box
+      if (!(q.x + hw > i && q.x - hw < i + 1 && q.y + size.height > j && q.y < j + 1 && q.z + hw > k && q.z - hw < k + 1)) continue;
       if (p.survival.inventory.armor[position - 1]) continue; // the selector skips an entity that wears one already
       cands.push({ ref: p, pos: [q.x, q.y + f(1.62), q.z], player: true });
     }
@@ -310,8 +311,8 @@ export class ServerDispense {
     const q = Math.fround;
     for (const p of this.sim.players.values()) {
       if (p.dead || !p.survival || p.survival.health <= 0 || (p.dimension | 0) !== lane.dim || !lane.arrows.list.some(a => a.inGround)) continue;
-      const hw = q(0.3), at = p.position, was = lane.arrows.list.filter(a => !a.dead);
-      if (!pickupPass(this.sim, lane, p, [at.x - hw, at.y, at.z - hw, at.x + hw, at.y + q(1.8), at.z + hw], (lane.dim ? this.dimState(lane.dim)?.vehicles : this.sim.vehicles)?.ridingBox?.(p) ?? null)) continue; // b73 mpriders73: the ridden box widens the pickup box; b74 mppickup74: with dropped items in reach, one pass in list order
+      const was = lane.arrows.list.filter(a => !a.dead);
+      if (!pickupPass(this.sim, lane, p, playerBox(p), (lane.dim ? this.dimState(lane.dim)?.vehicles : this.sim.vehicles)?.ridingBox?.(p) ?? null)) continue; // b73 mpriders73: the ridden box widens the pickup box; b74 mppickup74: with dropped items in reach, one pass in list order
       for (const a of was) if (a.dead) (this.collected ??= []).push({ i: this.id(a), by: p.id, dim: lane.dim, x: a.x, y: a.y, z: a.z });
     }
   }

@@ -108,7 +108,7 @@ export function watchMobStats(mobs, { live }) {
     if (source.player) {
       stats.increment(STAT.mobKills);
       stats.kill(e.type);
-    }
+    } else if (e.type === "ender_dragon" && e.attackingPlayer != null) stats.increment(STAT.mobKills); // b105 credit105 (bytecode-read sv.a(ro): addToPlayerScore on aX(), onKillEntity only on the source's entity): a crystal-heal kill credits the last player to hit (aR) with the score but no kill-by-type stat
     return result;
   };
   mobs.attack = function (e, tool, ...rest) {

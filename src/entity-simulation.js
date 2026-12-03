@@ -5,6 +5,7 @@ import { isFrozen } from "./saved-order.js"; // b62
 import { tickTnt, TNT_POWER } from "./explosion.js";
 import { hangingArrowTargets } from "./hanging.js";
 import { collectPickups } from "./pickup-order.js"; // b73
+import { pickupSize } from "./sleeper-eye.js"; // b105 credit105
 import { ringEntityActive } from './streaming-ticks.js';
 import { tickMinecartOne, finishMinecartSimulation, tickBoatOne, finishBoatSimulation, pushMobOnVehicles } from "./structure-simulation.js";
 
@@ -73,7 +74,7 @@ export function tickEntitySimulation(state, hooks = {}) {
 }
 
 function collectItems(state, hooks) {
-  const { items, survival, position, width, height } = state, { itemPicked = () => {}, itemsCollected = () => {} } = hooks;
+  const { items, survival, position } = state, { width, height } = pickupSize(state.sleeping, state.width, state.height), { itemPicked = () => {}, itemsCollected = () => {} } = hooks;
   if (survival.health <= 0) return;
   const picked = items.collect(position, width, height, (stack) => survival.inventory.add(stack));
   for (const result of picked) itemPicked(result);
@@ -82,7 +83,7 @@ function collectItems(state, hooks) {
 
 // The player's box and the ridden entity's (EntityPlayer.onLivingUpdate's trigger box inputs).
 function pickupBoxes(state) {
-  const { arrows, position, width, height } = state;
+  const { arrows, position } = state, { width, height } = pickupSize(state.sleeping, state.width, state.height); // b105 credit105: a sleeper's 0.2 box
   const { x, y, z } = position, half = Math.fround(width) / 2; // b72: setSize(0.6F, 1.8F) keeps the floats (ChunkOrderProbe trigger scenes sit on the box edges)
   const playerBox = [x - half, y, z - half, x + half, y + Math.fround(height), z + half];
   // b72: a living ridden entity (cart, boat or mount) widens the pickup box to the union (EntityPlayer.onLivingUpdate; executed in ArrowTriggerProbe)
@@ -99,7 +100,7 @@ function collectArrows(state, hooks) {
 // b73 (pickup-order.js): after the list walk items and stuck arrows are taken in ONE pass, in the world's list order, as EntityPlayer.onLivingUpdate does; each arrow's pop sound
 // is flushed at once so it stays between the items' sounds.
 function collectItemsAndArrows(state, hooks) {
-  const { items, arrows, survival, position, width, height } = state, { itemPicked = () => {}, itemsCollected = () => {}, arrowsCollected = () => {}, flushArrows = () => {} } = hooks;
+  const { items, arrows, survival, position } = state, { width, height } = pickupSize(state.sleeping, state.width, state.height), { itemPicked = () => {}, itemsCollected = () => {}, arrowsCollected = () => {}, flushArrows = () => {} } = hooks;
   if (survival.health > 0) {
     const { playerBox, ridingBox } = pickupBoxes(state);
     const orbs = state.xpOrbs && hooks.orbTaken ? state.xpOrbs : null; // b74 order74: orbs in the same pass (main.js hooks orbTaken, living-simulation.js then leaves them out)

@@ -4,6 +4,7 @@ import { ExperienceOrbs, Experience } from '../experience.js';
 import { isWet } from '../weather.js'; // b83 rain83
 import { PHYSICS } from '../world.js';
 import { ServerInventory } from './server-inventory.js';
+import { pickupSize } from '../sleeper-eye.js'; // b105 credit105
 import { pickupPass, playerBox, ridingBoxOf } from './server-pickup-order.js'; // b74 mppickup74
 
 // Items, experience and inventory authority of a Survival dedicated server (batch 59).
@@ -132,7 +133,8 @@ export class ServerItems { // b62: `mirror` (undefined = off) is the legacy Crea
         return true;
       }
     } // b74 mppickup74: stuck arrows in reach join the pass (list order)
-    sim.items.collect(p.position, PHYSICS.width, PHYSICS.height, stack => this.takeItem(p, byStack.get(stack), stack, room.get(byStack.get(stack)?.eid), auth));
+    const size = pickupSize(!!p.sleeping, PHYSICS.width, PHYSICS.height); // b105 credit105
+    sim.items.collect(p.position, size.width, size.height, stack => this.takeItem(p, byStack.get(stack), stack, room.get(byStack.get(stack)?.eid), auth));
     return true;
   }
 
@@ -168,7 +170,7 @@ export class ServerItems { // b62: `mirror` (undefined = off) is the legacy Crea
     for (const p of players) {
       if (p.dead) continue; // a dead player collects nothing (b60)
       this.xp.cooldown = p.xpCooldown;
-      const v = this.xp.collect(p.position, PHYSICS.width, PHYSICS.height);
+      const size = pickupSize(!!p.sleeping, PHYSICS.width, PHYSICS.height), v = this.xp.collect(p.position, size.width, size.height); // b105 credit105
       p.xpCooldown = this.xp.cooldown;
       if (v > 0) { p.experience.add(v); (p.itemsOut ??= []).push({ type: 'playerOp', op: 'addExperience', args: [v] }); }
     }

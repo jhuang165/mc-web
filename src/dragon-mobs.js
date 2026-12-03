@@ -113,7 +113,11 @@ export function dragonHost(mobs, e, ctx = {}) {
     // source (a refused one does not) and the blow that takes the last health runs onDeath (kill credit, achievements, stats); `ctx.source` is the full damage source of the call (a crystal's blast has none).
     hurt: (d, a, source, h) => {
       const was = d.health, hit = livingHurt(d, a, source, h);
-      if (hit && source?.player) d.recentlyHit = 100;
+      // b105 credit105 (bytecode-read sv.a(ro, F) 208-296, sv.d, sv.a(ro), rn.a/c, yz.b(sa, int), yz.a(sv)): a player source sets attackingPlayer (aR) too; every counted hit goes into the dragon's CombatTracker
+      // (`mobs.noteHit`: the server's kill credit), and onDeath scores aX() = best attacker, else aR while recentlyHit > 0. The end crystal's blast (wz.a: createExplosion(null, ...)) and bP's
+      // attackEntityFromPart(head, setExplosionSource(null), 10) name no entity, so Entity.onKillEntity (kill-by-type stat, killEnemy) never runs; only addToPlayerScore (mobKills, totalKillCount) can.
+      if (hit && source?.player) { d.recentlyHit = 100; d.attackingPlayer = ctx.source?.playerName ?? "Player"; }
+      if (hit) mobs.noteHit?.(d, was - d.health, ctx.source ?? source);
       if (hit && was > 0 && d.health <= 0) mobs.onDeath(d, ctx.source ?? { name: "explosion", explosion: true });
       return hit;
     },
@@ -144,6 +148,7 @@ export function dragonUpdate(mobs, e, player, survival) {
     }
   }
   // The wing flap sound and the death puffs belong to the client copy (entity-tracker.js ClientEntity.dragonUpdate); the server's spawnParticle is a no-op.
+  if (e.recentlyHit > 0) e.recentlyHit--; else e.attackingPlayer = null; // b105 credit105 (bytecode-read sv.C, as entities.js): the dragon's update `continue`d past this, so one hit kept the credit for ever; it runs after onDeathUpdate and before onLivingUpdate (the crystal's heal)
   dragonTick(e, host);
   e.yaw = (-e.rotationYaw * Math.PI) / 180;
   // xa.e ends with renderYawOffset = rotationYaw (the death spin too) and leaves rotationYawHead alone; EntityLivingBase.onUpdate then runs the legacy turn (sv.f, the dragon is not
