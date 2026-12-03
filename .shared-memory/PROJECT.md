@@ -177,6 +177,22 @@ Batch 101 (2026-11-27, ten tracks in `../wt101-<name>` on `batch101-<track>101`,
 - Verification: one full `npm test` on the merged tree: 11071/11071. Build and bridge tests ok. No browser checks.
 - Open: "Still open from batch 101" in `public/research/remaining-gaps.md`.
 
+Batch 106 (2026-12-03, ten tracks in `../wt106-<name>` on `batch106-<track>106`, cut from b5ab318b7, merged --no-ff on `batch106-lead`; track agents ran on Sonnet; shared rules `../artifacts/b106-lead/track-rules.md`; lead note `b106-lead-track.md`; no browser checks or full test runs in tracks):
+- 0.135.0, by track (details in the `*-b106-track.md` notes and "Done in batch 106" in `public/research/remaining-gaps.md`):
+  - path106: `PathProbe106` swept the native `ayg` cell test over every block id and metadata (`path106-reference.json`); `defaultClassify` answers from it (pressure plates, signs, portals, fire, redstone parts, carpet, vines and others passable), rails take the rail branch, the iron door has no wooden door flags.
+  - abilities106: server capability readers all derive from the mode (jar scan); double plant halves break together (`block-break-simulation.js`); a respawn S39 never leaves the player flying (`flyingFromS39`), single-player respawn clears flying.
+  - console106: `/netstat` counts the respawner's mob, item and orb spawns through `TrackerEntry.dryStart`; an effect added and removed in one tick sends S1D then S1E; the client keeps its experience until the respawn.
+  - mpobjects106: hanging S13 flushed in the same tick for entities ahead of the player; gear S04 without a status at the mob's own place; a rider takes its mount's place for the watcher rule.
+  - credit106: single-player mobKills for indirect deaths through `KillCredit` in `stats-live.js`; the server's attackingPlayer test.
+  - mpperf106: `movePlayer` scratch objects and a closure-free `pushOutOfBlocks` behind `MC_MPPERF106=on|off|verify`; hashes unchanged; heap growth about 2.1% lower.
+  - spcopy106: an Overworld death gives stashed Nether and End TNT the dead body (`giveStashDeathBody`); away-run revenge and the Teleporter probe left open.
+  - tiles106: mob Equipment raw Counts on load, save, drops and pickup; cart kill keeps size 0 and negative stacks; 786 workbench records matched (`Tiles106Probe`).
+  - entnbt106: rocket FireworksItem kept raw (`Entnbt106Probe`); object tick rows replayed through the live lists; Item Count 100 and 127, orb Age 6000 and dead id 0 Items (`Entnbt106ItemProbe`).
+  - mobrec106: the S12 after a mob hit carries the server copy's motion (`server-velocity.js`); 14 bow skeleton records replay with no divergence.
+- Lead: no merge conflicts. Post-merge fixes in three old tests: `villager.test.js` (path106: a closed iron door blocks the villager, whose breakDoors flag names only the wooden door, so it walks round the wall), `regionimport76-b76.test.js` (entnbt106: an orb of Age 6000 loads) and `cmd-exec-b83.test.js` (a flake already on main: it read `entities[0]`, an ocelot kitten one summon in seven; it now reads the summoned mob, which is last).
+- Verification: one full `npm test` on the merged tree: 11449/11452; the three failures were fixed in the test files and rerun 27/27, with `cmd-exec-b83` passing 10 runs. Build and bridge tests ok. No browser checks.
+- Open: "Still open from batch 106" in `public/research/remaining-gaps.md`.
+
 Batch 105 (2026-12-03, ten tracks in `../wt105-<name>` on `batch105-<track>105`, cut from a7a09c06f, merged --no-ff on `batch105-lead`; track agents ran on Sonnet; shared rules `../artifacts/b105-lead/track-rules.md`; lead note `b105-lead-track.md`; no browser checks or full test runs in tracks):
 - 0.134.0, by track (details in the `*-b105-track.md` notes and "Done in batch 105" in `public/research/remaining-gaps.md`):
   - horse105: server pig and horse steering proved native (pig records, `wi.e(FF)`); the three `nh.a(jd)` move checks behind `MC_MOVECHECK105=on`, default off (`server-move-check.js`; the client sends no position).

@@ -2,6 +2,50 @@
 
 Verified against `src/`, the generated parity catalogues and the research docs on branch b11-catalogue. This list is not a parity claim: rows marked Partial elsewhere in the catalogues still need audits that are not listed here. Where a research doc contradicts the code (for example `slime.md` saying magma cubes are missing, `eye-of-ender.md` saying there is no End), the code and tests were treated as authoritative and the doc is stale.
 
+## Done in batch 106
+
+Batch 106 covered these areas (track agents ran on Sonnet):
+- **Pathfinding.** `PathProbe106` ran the native PathFinder cell test (`ayg`) over every registered block id at all 16 metadata values, plus 347 gap, door, trapdoor, gate and rail scenarios (`path106-reference.json`). `defaultClassify` now answers from that sweep. Pressure plates, signs, portals, fire, redstone wire, repeaters, comparators, levers, buttons, tripwire and hooks, lily pads, cocoa, flower pots, skulls, carpet and vines no longer count as walls. Rails take the rail branch, so a mob that is not on a rail avoids them. The iron door no longer gets the wooden door's open and break flags. Doors, trapdoors, gates, fences and walls already matched.
+- **Abilities.** A scan of every jar class for capability reads found that each dedicated-server reader derives from the game mode, which natively always agrees with the flags. Breaking either half of a double plant now removes the other half: Creative drops nothing, and the top half drops as `ako` does (grass and fern only with shears). A respawn S39 never leaves the player flying, and a single-player respawn clears flying.
+- **The dedicated server.** `/netstat` counts the spawn packets a respawned player gets for the tracked mobs, items and orbs around it, built by a dry `startPackets` that sends nothing. An effect added and removed within one tick now sends S1D then S1E. The multiplayer client keeps its experience bar until the respawn.
+- **Multiplayer objects.** A hanging entity or knot that leaves the world before the player's place in the entity list has its S13 flushed in the same tick. A gear S04 without a status of its own goes at the mob's place among the loop statuses. A rider takes its mount's place for the watcher rule.
+- **Kill credit.** In single player, a mob that a player hit and that then dies of fire, lava, a fall, drowning, a cactus, suffocation or the void scores mobKills through the CombatTracker port (`KillCredit`). The kill-by-type stat stays with direct kills. On the server, attackingPlayer gives credit while it is set, not only while recentlyHit is above 0.
+- **Server speed.** Behind `MC_MPPERF106=on|off|verify`: scratch objects in `movePlayer` and a `pushOutOfBlocks` with no closures. Hashes are unchanged. Heap growth is about 2.1% lower, and `movePlayer`'s share of the heap profile fell from 2.7% to 1.16%. No time gain is claimed.
+- **The single-player copy.** If the player dies in the Overworld while a Nether or End stash holds their primed TNT, the stashed TNT gets the dead body as its placer, as natively.
+- **Tiles.** Mob Equipment keeps raw Counts on load, save, death drops and pickup. A negative or above-64 stack drops whole as one item; only size 0 is refused (1800 executed records). A destroyed chest or hopper cart leaves size 0 and negative stacks in their slots (40 scenarios). 786 workbench records matched with no change.
+- **Entity NBT.** A rocket's FireworksItem keeps the raw Fireworks and Explosion tags (`Entnbt106Probe`, 60 rows). Primed TNT, TNT and furnace carts, falling blocks and rockets replayed through the live lists with no divergence. `Entnbt106ItemProbe` (111 rows): an Item entity keeps Count 100 and 127, an XP orb with Age 6000 or more loads, and a saved id 0 Item is dead on load.
+- **Mob records.** A dedicated-server player's S12 after a mob hit now carries the server copy's knocked-back motion, as the direct ghast record shows. 14 executed bow-skeleton records, arrows included, replay with no divergence.
+
+Found wrong in the batch 105 list:
+- No item in the list itself was wrong.
+- Older claims and tests that were wrong:
+  - Batch 99 said a saved id 0 Item loads as an inert drop. Natively it is dead on load (`tiles99-b99.test.js` edited).
+  - `mphealth-b60.test.js` expected the client's experience to be 0 at the death message.
+  - `mpstats2-b64.test.js` set a state the server never produces: recentlyHit at 0 with attackingPlayer still set.
+  - `mpobjects105-b105.test.js` fired its status before the mob's update instead of during it.
+  - `villager.test.js` expected a villager to stop at a closed iron door. Its breakDoors flag covers only the wooden door, so natively the iron door blocks the path and the villager walks round the wall.
+  - `regionimport76-b76.test.js` expected an orb of Age 6000 to be lost at import. Natively it loads and dies on its first update.
+  - `cmd-exec-b83.test.js` read the first mob after a tagless summon. One ocelot summon in seven puts two kittens ahead of the ocelot, so the test failed intermittently, on main as well.
+
+Still open from batch 106:
+- **Multiplayer.**
+  - Movement checks: `MC_MOVECHECK105` stays off. The client sends no position, so the three checks need client-reported positions and client prediction before they can catch anything. Building that is the user's decision.
+  - The dedicated server: the respawner's spawn count ignores the chunk gate (it lands on the respawn tick). Carts, boats and paintings are not counted. A double plant that loses its support to an explosion, a piston, water or the soil keeps its other half (`server-support-loss.js` has no double plant rule).
+  - Multiplayer objects: hanging entities never unload with their chunks. A mob removed and re-added within one tick keeps its old place. A mob skipped by `lateHook` or `skipOne` keeps its S04 in the tracker flush. A rider on a mount outside the mob tracker (a horse or a boat) keeps its own place.
+  - Speed: `moveEntityBody` (2.56%), `moveWith` (2.54%), `updateAITasks`, `explosionBlocksWith`, `plain`, `lootPickupOne`, ai.js `get width` and `tickMobs` are each above 1% of the heap. The 1.16% left in `movePlayer` is the result and body objects that callers keep.
+  - Server commands: /publish stays off. End island tails past 128 blocks are cut on some seeds (left for the user's decision). WebSocket compression stays off.
+  - Not seen in a browser: two `mobs` messages in one tick, the S07 game type reset, void fog when the flag and the mode disagree, the experience bar under the death screen and after the respawn, a flying S39 after a respawn, plus the batch 67 to 105 lists.
+- **Single player.**
+  - The copy: the away run has no player revenge target. The TNT placer stands in another dimension, and settling it needs an executed EntityAIHurtByTarget probe. The away run uses the traced position, sampled about once a second. The Nether Teleporter's terrain read stays on the page thread; moving it needs a probe with a real chunk provider.
+  - Kill credit: a dead player is never dropped as the revenge target, so a respawn within 100 ticks of a hit still credits the new player. Indirect death messages were not re-audited. The tick timing of `KillCredit` (the top of the world tick against the victim's own update) is unproven.
+  - Pathfinding: only the planner is compared. Door opening and breaking while walking, the move helper over rails and trapdoors, and whether a mob on a pressure plate triggers it are not re-proven. The unregistered ids 165 to 169 are skipped, and inexactly stored blocks are compared by class only.
+  - Tiles: a hopper cart that pulls from a container above and pushes into a hopper below has no executed record. Cart window clicks are only bytecode-read and port-read.
+  - Entity NBT: an Item with a Damage the port cannot hold (wool 20, for example) is dropped whole on import; natively it is kept.
+  - Mob records: a fireball's fire uses an unseeded Random. Skeletons in the dark and on spawn paths, wither skeleton arrows, bow enchantments on mob arrows and spider jockeys have no records.
+  - Not seen in a browser: the snow golem trail, a 127 stack in the hotbar and grid, TNT across a portal, a size -2 slime, the raw horse coat, double plant breaks, the pickup and merging of an above-maximum item drop, plus the batch 100 to 105 lists.
+- **Rendering.** No native pixel capture.
+- **Effects.** The game uses the Java 8 effect order; which JRE 1.7.10 players ran is not settled.
+
 ## Done in batch 105
 
 Batch 105 covered these areas (track agents ran on Sonnet):
@@ -24,24 +68,7 @@ Found wrong in the batch 104 list:
 - "Argument boxing in `moveEntityBody`" did not reproduce.
 - The lead's briefs said the ender chest keeps raw Counts and that S39 follows S07. The ender chest cuts above 64, and S39 comes first.
 
-Still open from batch 105:
-- **Multiplayer.**
-  - Movement checks: `MC_MOVECHECK105` stays off. The client sends no position, so the three checks need client-reported positions and client prediction before they can catch anything. Building that is the user's decision.
-  - The dedicated server: the respawner's tracker spawns of mobs and objects are still not counted (it needs a count-only path through `startPackets`). An effect added and removed within one tick counts neither S1D nor S1E. The client zeroes its own experience at death, where native keeps it until the respawn; this is not visible.
-  - Multiplayer objects: the hanging S13's flush slot is not modelled. A mob's gear S04 without a status still goes in the tracker flush. The watcher rule uses entry order as the entity-list order.
-  - Speed: `movePlayer` allocations (2.7% of heap, shared with single player) are the largest item left. The `next` sites, `players.values()` loops and `plain` copies are each below 1%.
-  - Mob records: the direct ghast hit's knockback is not replayed on the dedicated server.
-  - Server commands: /publish stays off. End island tails past 128 blocks are cut on some seeds (left for the user's decision). WebSocket compression stays off.
-  - Not seen in a browser: two `mobs` messages in one tick, the S07 game type reset, void fog when the flag and the mode disagree, plus the batch 67 to 104 lists.
-- **Single player.**
-  - The copy: if the player dies in the Overworld while a Nether or End stash holds their TNT, the new player becomes the placer (natively the old body). The away run uses the traced position, sampled about once a second. The Nether Teleporter's terrain read stays on the page thread; moving it needs a probe with a real chunk provider.
-  - Kill credit: a mob a player hit that then dies of fire or a fall scores no mobKills in single player (it needs a CombatTracker). Only the dragon is handled.
-  - Tiles: mob Equipment still cuts to 64 on load (`java-mobs.js`). Cart transfers with 0 or negative stacks and the 3x3 workbench grid have no executed records.
-  - Entity NBT: firework star and rocket item tags are normalised (natively kept raw). The object tick rows were not replayed through the live world.
-  - Mob records: the pathfinder treats carpet, portals, fire and other unlisted non-solid blocks as walls, where native reads `blocksMovement`. A fireball's fire uses an unseeded Random.
-  - Not seen in a browser: the snow golem trail, a 127 stack in the hotbar and grid, TNT across a portal, a size -2 slime, the raw horse coat, plus the batch 100 to 104 lists.
-- **Rendering.** No native pixel capture.
-- **Effects.** The game uses the Java 8 effect order; which JRE 1.7.10 players ran is not settled.
+Still open from batch 105: carried into "Still open from batch 106" above, less what batch 106 fixed or found wrong.
 
 ## Done in batch 104
 
