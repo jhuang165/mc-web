@@ -202,7 +202,7 @@ import { namedTitle, pruneTableNames } from "./tile-names.js";
 import { ContainerScreen, makeStack, copyStack } from "./inventory.js";
 import { CreativeScreen, CREATIVE_TABS, SEARCH, SURVIVAL_TAB, tabArea, itemTab, GUI_WIDTH } from "./creative.js";
 import { ItemEntities } from "./item-entities.js";
-import { Projectiles, mobTargets, thrownHit, forgetOwnerBodies } from "./projectiles.js";
+import { Projectiles, mobTargets, thrownHit, forgetOwnerBodies, saveTntPlacer, loadTntPlacer } from "./projectiles.js";
 import { EyesOfEnder, spawnEyeShatter, spawnEyeTrail } from "./eye-of-ender-live.js";
 import { MapsClock } from "./maps-clock-live.js";
 import { ITEM_FILLED_MAP, mapStore } from "./maps.js";
@@ -1430,7 +1430,7 @@ function save() {
   active.fireballs = [...(mobs?._fireballs?.serialize(world.dimension ?? 0) ?? []), ...(mobs?._skulls?.serialize(world.dimension ?? 0) ?? [])]; // fireballs.js; tagged with the dimension they fly in
   active.arrows = arrows.serialize();
   // EntityTNTPrimed.writeEntityToNBT keeps only the fuse (plus Entity's position and motion).
-  active.tnt = primed.map((e) => ({ x: e.x, y: e.y, z: e.z, vx: e.vx, vy: e.vy, vz: e.vz, fuse: e.fuse, fire: e.fire | 0, ...entityBaseSave(e) })); // b82 fireext82: Entity's Fire (moveEntity's counter); b87 summon87: Entity.writeToNBT's other keys (entity-base-nbt.js)
+  active.tnt = primed.map((e) => ({ x: e.x, y: e.y, z: e.z, vx: e.vx, vy: e.vy, vz: e.vz, fuse: e.fuse, fire: e.fire | 0, ...entityBaseSave(e), ...saveTntPlacer(e) })); // b82 fireext82: Entity's Fire (moveEntity's counter); b87 summon87: Entity.writeToNBT's other keys (entity-base-nbt.js)
   active.weather = weather.saveWeather(); // while in the Nether/End: the Overworld's timers, which keep running (weather.js awayOverworld)
   active.bed = bedSleep.save();
   active.flying = flying && survival.creative ? true : undefined;
@@ -2085,7 +2085,7 @@ async function launch(record, prepared, { slice = false } = {}) {
     fishing.load(record.fishing);
     objectTracker = new ObjectTracker(10, Math.random, entityIds); // a fresh client world: nothing is tracked yet
     bindObjectTracker();
-    primed = watchJoin((Array.isArray(record.tnt) ? record.tnt : []).filter((t) => t && [t.x, t.y, t.z, t.vx, t.vy, t.vz, t.fuse].every(Number.isFinite)).map((t) => Object.assign(primeTnt(t.x, t.y + TNT_Y_OFFSET, t.z, { fuse: t.fuse }), { vx: t.vx, vy: t.vy, vz: t.vz, fire: Number.isInteger(t.fire) ? t.fire : 0 }, entityBaseRestore(t))), joinedAs("tnt"));
+    primed = watchJoin((Array.isArray(record.tnt) ? record.tnt : []).filter((t) => t && [t.x, t.y, t.z, t.vx, t.vy, t.vz, t.fuse].every(Number.isFinite)).map((t) => Object.assign(primeTnt(t.x, t.y + TNT_Y_OFFSET, t.z, { fuse: t.fuse }), loadTntPlacer(t, !realLoad), { vx: t.vx, vy: t.vy, vz: t.vz, fire: Number.isInteger(t.fire) ? t.fire : 0 }, entityBaseRestore(t))), joinedAs("tnt")); // b105 spcopy105: a stash keeps the placer, a real load drops it (EntityTNTPrimed saves only Fuse)
     if (genPrimed) { primed.push(...genPrimed); genPrimed = null; }
     tntRenderer?.clear();
     arrows.load(record.arrows);

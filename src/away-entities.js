@@ -25,7 +25,7 @@ import { EntityWorld, ENTITY_TYPES } from "./entities.js";
 import { Survival } from "./survival.js";
 import { WitchPotions } from "./witch-potions.js";
 import { Arrows, arrowTargets } from "./bow.js";
-import { Projectiles, mobTargets, thrownHit } from "./projectiles.js";
+import { Projectiles, mobTargets, thrownHit, saveTntPlacer, loadTntPlacer } from "./projectiles.js";
 import { FireworkRockets } from "./fireworks-live.js";
 import { Hanging, hangingArrowTargets } from "./hanging.js";
 import { drainMobEvents, explodeEvent, spawnLoot } from "./living-simulation.js";
@@ -47,7 +47,7 @@ const FROZEN_MOBS = new Set(["ender_dragon", "ender_crystal", "wither"]);
 const PLAYER_FAR = 1e9; // the stand-in position of the absent player (never read as a target: `absent` and not alive)
 const num = (v) => Number.isFinite(v);
 
-export function awayEntities(plan, { world, ticking, entityTicks = ticking, rt, fire, weather, tiles, readStack, maxStack, transfer = null, sound = () => {}, light = null, runCommand = null, cycling = () => true }) {
+export function awayEntities(plan, { world, ticking, entityTicks = ticking, rt, fire, weather, tiles, readStack, maxStack, transfer = null, sound = () => {}, light = null, runCommand = null, cycling = () => true, shadowBody = null }) {
   const e = plan.entities;
   if (!e) return null;
   // Entities update only where every chunk within 32 blocks is loaded (entityTicks, away-world.js); tile entities and block writes use `ticking`.
@@ -108,7 +108,7 @@ export function awayEntities(plan, { world, ticking, entityTicks = ticking, rt, 
   const ownRandom = () => { const r = new JavaRandom(Math.floor(seeder.nextDouble() * 2 ** 48)); return () => r.nextFloat(); };
   items.entityRandom = ownRandom; xp.entityRandom = ownRandom;
   const primed = tnt.inside.filter((t) => [t.x, t.y, t.z, t.vx, t.vy, t.vz, t.fuse].every(num))
-    .map((t) => Object.assign(primeTnt(t.x, t.y + TNT_Y_OFFSET, t.z, { fuse: t.fuse, random }), { vx: t.vx, vy: t.vy, vz: t.vz, fire: Number.isInteger(t.fire) ? t.fire : 0 }, entityBaseRestore(t)));
+    .map((t) => Object.assign(primeTnt(t.x, t.y + TNT_Y_OFFSET, t.z, { fuse: t.fuse, random }), loadTntPlacer(t), { vx: t.vx, vy: t.vy, vz: t.vz, fire: Number.isInteger(t.fire) ? t.fire : 0 }, entityBaseRestore(t))); // b105 spcopy105: the stash keeps the placer
   const minecarts = Minecarts.fromJSON({ version: 1, carts: carts.inside }, { ids });
   const boats = Boats.fromJSON(boatsSplit.inside, { ids });
   minecarts.blockHook = (x, y, z) => { rt.redstone.collide(x, y, z); rt.flush(); };
@@ -168,8 +168,10 @@ export function awayEntities(plan, { world, ticking, entityTicks = ticking, rt, 
     get falling() { return self.falling; } };
   const cartHost = { runCommand, explode: (cart, x, y, z, power) => { self.explode(x, y, z, power, {}); }, particle() {}, sound() {}, changed() {}, transfer, rain };
   const dropVehicle = (d) => { if (d.stack) self.spill(d.stack, d.x, d.posY, d.z, d.delay ?? 10); };
+  // b105 spcopy105: a stashed TNT lit by the player blasts as its placer: the old body when he died (frozen), else the traced player (away-commands.js shadow: position and held item at this tick).
+  const tntPlacer = (ctx) => { if (ctx.attacker !== "player") return {}; const body = ctx.placerBody ?? shadowBody?.(); return body ? { attacker: "player", placerBody: body } : {}; };
   const walkHooks = {
-    maxStack, explodeTnt: (x, y, z, power, ctx) => self.explode(x, y, z, power, { exploder: ctx.exploder }), tntRain: rain, rocketHooks: () => ({ rain }),
+    maxStack, explodeTnt: (x, y, z, power, ctx) => self.explode(x, y, z, power, { exploder: ctx.exploder, ...tntPlacer(ctx) }), tntRain: rain, rocketHooks: () => ({ rain }),
     arrowOptions: () => ({ targets: [...arrowTargets(mobTargets(mobs.entities, null), true), ...hangingArrowTargets(hanging)], hanging, mobs, survival: mobSv, player: null,
       igniteTnt: (x, y, z, placer) => { primed.push(primeTnt(x + 0.5, y + 0.5, z + 0.5, { placer, random })); world.set(x, y, z, 0); rt.fluidChanges([[x, y, z, 46, 0]]); } }),
     // Batch 47: the ball's ray takes the carts, boats and hanging entities too (vehicleTargets / thrownAtVehicleOrHanging, as in main.js); no player threw it, so the hit has no owner.
@@ -233,12 +235,12 @@ export function awayEntities(plan, { world, ticking, entityTicks = ticking, rt, 
   };
   const self = {
     items, xp, primed, minecarts, boats, mobs, arrows, projectiles, rockets, hanging, falling: null,
-    explode(x, y, z, size, { exploder = null, attacker = null, smoking = true, flaming = false, blue = false } = {}) {
+    explode(x, y, z, size, { exploder = null, attacker = null, smoking = true, flaming = false, blue = false, placerBody = null } = {}) {
       // b83 blastorder83: the run's minecarts and boats are in the blast's list too (hurt, pushed, a broken one drops at once through the walk's own drop); the run holds no eyes of
       // ender or fishing hooks (eyes stay in the dimension's saved record, a hook belongs to its absent angler), so there are none to push.
       const out = applyExplosion({ world, weather, mobs, items, xpOrbs: xp, arrows, projectiles, rockets /* b82 spblast82 */, hanging, falling: self.falling, primed, minecarts, boats, survival,
         position: { x: 0, y: 0, z: 0 }, velocity: { x: 0, y: 0, z: 0 }, farming: { observe() {} } },
-      { x, y, z, size, exploder, attacker, smoking, flaming, blue }, { ignite: (fx, fy, fz) => fire.ignite(fx, fy, fz), sound, vehicleDrop: dropVehicle });
+      { x, y, z, size, exploder, attacker, smoking, flaming, blue, placerBody }, { ignite: (fx, fy, fz) => fire.ignite(fx, fy, fz), sound, vehicleDrop: dropVehicle });
       rt.fluidChanges(out.changes.filter((c) => c[4] === 0 && c[3] !== 0));
       return out;
     },
@@ -286,7 +288,7 @@ export function awayEntities(plan, { world, ticking, entityTicks = ticking, rt, 
     // Every list in its saved form: the records outside the run unchanged, the run's entities serialized.
     finish() {
       // b52so: the run's entities are stamped with their place in the native save walk, above the records the run left alone
-      const run = { mobs: mobs.serialize(), drops: items.serialize(), xpOrbs: xp.serialize(), tnt: primed.map((t) => ({ x: t.x, y: t.y, z: t.z, vx: t.vx, vy: t.vy, vz: t.vz, fuse: t.fuse, fire: t.fire | 0, ...entityBaseSave(t) })), arrows: arrows.serialize(), projectiles: projectiles.serialize(),
+      const run = { mobs: mobs.serialize(), drops: items.serialize(), xpOrbs: xp.serialize(), tnt: primed.map((t) => ({ x: t.x, y: t.y, z: t.z, vx: t.vx, vy: t.vy, vz: t.vz, fuse: t.fuse, fire: t.fire | 0, ...entityBaseSave(t), ...saveTntPlacer(t) })), arrows: arrows.serialize(), projectiles: projectiles.serialize(),
         carts: minecarts.carts.length ? minecarts.toJSON().carts : [], boats: boats.carts.length ? boats.toJSON() : [], hanging: hanging.toJSON(), rockets: rockets.serialize(), potions: mobs.potions.serialize(),
         fireballs: [...(mobs._fireballs?.serialize(0) ?? []), ...(mobs._skulls?.serialize(0) ?? [])], // b53so: stamped like the other records
         falling: self.falling?.serialize() ?? [] }; // b58so: the falling blocks are stamped like the rest (their records are returned in `falling`)
