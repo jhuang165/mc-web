@@ -127,7 +127,7 @@ test('keepInventory true keeps the inventory and drops nothing', () => {
   assert.equal(s.serverSurvival.outgoing(a)[0].keep, true);
 });
 
-test('XP: min(level * 7, 100) orbs appear at deathTime 20 at the death position; the player is reset', () => {
+test('XP: min(level * 7, 100) orbs appear at deathTime 20 at the death position; the dead player keeps the experience', () => {
   const { s, a } = joined();
   a.experience.add(500);
   const level = a.experience.level, expected = Math.min(level * 7, 100);
@@ -140,7 +140,7 @@ test('XP: min(level * 7, 100) orbs appear at deathTime 20 at the death position;
   run(s, 2);
   const total = s.serverItems.xp.orbs.reduce((n, o) => n + o.value, 0);
   assert.equal(total, expected);
-  assert.equal(a.experience.total, 0);
+  assert.equal(a.experience.total, 500, 'b105 console105: the dead player keeps its experience until the respawn (clonePlayer), natively');
 });
 
 test('doMobLoot false drops no orbs, and a respawn before tick 20 drops none (the entity is replaced)', () => {
@@ -262,5 +262,5 @@ test('respawn after death: full vitals, no effects, a new experience when keepIn
   assert.ok(s.serverSurvival.respawn(a));
   assert.equal(a.survival.health, 20);
   assert.equal(a.survival.effects.active.size, 0);
-  assert.deepEqual(s.serverSurvival.outgoing(a).filter(m => m.type === 'healthEffectEnd'), [{ type: 'healthEffectEnd', id: POISON }]);
+  assert.deepEqual(s.serverSurvival.outgoing(a).filter(m => m.type === 'healthEffectEnd'), []); // b105 console105: the new EntityPlayerMP never had the effect; no S1E is sent (clearActivePotions has only the /effect and milk callers: am, adi)
 });

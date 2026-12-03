@@ -400,7 +400,7 @@ export async function createDedicatedServer({ port = 8089, bind = '127.0.0.1', t
         player.refusal = null; player.blocks = null; player.openSign = null; player.openBeacon = null; player.effectsOut = null; player.cracksOut = null; player.collectedOut = null; player.soundsOut = null; player.itemsOut = null; player.mobPackets = null;
         if (ws) { // b103 console103: the update's S26 bulks of a respawned player's new view square, then its S1F (lastExperience test)
           if (ws.netRs) { const cols = stepRespawnStream(ws.netRs); if (cols?.length) for (const [packetId, bytes] of writePackets({ type: 'chunkBulk', columns: cols }, { chunks: chunkSourceFor(simulation, player.dimension | 0) })) simulation.admin.netStats.write(packetId, bytes); else if (!realStreamBusy(ws.netRs, pid)) ws.netRs = null; }
-          for (const [packetId, bytes] of (player.dead ? [] : xpSyncRecords(ws.netXp, player.experience?.total))) simulation.admin.netStats.write(packetId, bytes);
+          for (const [packetId, bytes] of xpSyncRecords(ws.netXp, player.experience?.total)) simulation.admin.netStats.write(packetId, bytes);
         }
         if (ws?.netDestroyed) for (const [packetId, bytes] of drainDestroyed(ws.netDestroyed)) simulation.admin.netStats.write(packetId, bytes); // b93 console93, b94 console94: the player's onUpdate sends the S13 ids queued last tick together with the ones the port already held (every kind), counted after this slot's mob, vehicle and entity messages
       }

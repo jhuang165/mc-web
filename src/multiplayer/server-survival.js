@@ -126,16 +126,17 @@ export class ServerSurvival {
     const s = p.survival, items = this.sim.items, v = (p.vitals ??= { sent: null });
     if (p.name === 'Notch') items.dropPlayer(makeStack(APPLE, 1), p.position, p.yaw, p.pitch, true, false);
     v.die = true; v.keep = this.keepInventory(); // the S19 status 3 message tells the client whether its own inventory goes
+    p.deathXp = { ticks: 0 }; // b105 console105 (bytecode-read sv.aF): the orbs come at deathTime 20 from the level and the keepInventory rule of that tick; the experience is not cleared at death (clonePlayer / a new EntityPlayerMP at the respawn)
     if (v.keep) return;
     for (const stack of s.inventory.takeAll()) items.dropPlayer(stack, p.position, p.yaw, p.pitch, true, true);
-    p.deathXp = { ticks: 0, value: p.experience?.death() ?? 0 };
   }
   tickDeath(p) {
     p.deathTime = (p.deathTime ?? 0) + 1; // b88 boatray88: sv.aF's ++deathTime (processPlayer's onUpdateEntity); setDead at 20 (boat-place-entities.js playerListed)
     const d = p.deathXp;
     if (!d || ++d.ticks < DEATH_XP_TICKS) return;
     p.deathXp = null;
-    if (String(this.sim.gameRules?.doMobLoot ?? 'true').toLowerCase() === 'true' && d.value > 0) this.sim.serverItems.xp.spawn(d.value, p.position);
+    const value = this.keepInventory() ? 0 : p.experience?.deathPoints() ?? 0; // yz.e: 0 under keepInventory, read now
+    if (String(this.sim.gameRules?.doMobLoot ?? 'true').toLowerCase() === 'true' && value > 0) this.sim.serverItems.xp.spawn(value, p.position);
   }
   /**
    * S19 status 2 (a fresh hit) comes from the hurt sound Survival.damage queued; it is drained here since the tick clears them. Status 3 is set by dropOnDeath (EntityPlayerMP.onDeath).
@@ -169,7 +170,9 @@ export class ServerSurvival {
     const v = (p.vitals ??= { sent: null }), out = [];
     this.takeHurt(p);
     if (v.hurt || v.die) { out.push({ type: 'healthHurt', ...(v.hurt ? { hurt: true } : {}), ...(v.die ? { die: true, keep: !!v.keep } : {}) }); v.hurt = v.die = false; }
-    const sent = (v.effects ??= new Map()), now = p.survival.effects.active;
+    const sent = (v.effects ??= new Map()), now = p.survival.effects.active, log = (p.survival.effects.removed ??= []);
+    // b105 console105 (bytecode-read mw.b(rw), sv.aO, sv.aP, sv.m): every removal (expiry, milk, /effect clear, /effect <id> 0) is an S1E when it happens, before a re-add's S1D. Ids never sent (added and removed in one tick) send nothing here.
+    for (const id of log.splice(0)) if (sent.delete(id)) out.push({ type: 'healthEffectEnd', id });
     for (const e of p.survival.effects.ordered()) { // HashMap order (the S1D burst at login walks getActivePotionEffects)
       const old = sent.get(e.id);
       if (!old || old.amplifier !== e.amplifier || !!old.ambient !== !!e.ambient || e.duration > old.duration || (e.duration !== old.duration && e.duration % 600 === 0)) out.push({ type: 'healthEffect', id: e.id, amplifier: e.amplifier, duration: e.duration, ambient: !!e.ambient });
@@ -203,6 +206,7 @@ export class ServerSurvival {
     Object.assign(s, { health: 20, food: 20, saturation: 5, exhaustion: 0, timer: 0, air: 300, fire: 0, absorption: 0, hurtTicks: 0, hurtAmount: 0, protection: 60, combat: new CombatTracker(), lastDamage: '', lastSource: null, lastAttacker: null });
     s.effects = new Effects(); s.effects.player = s;
     this.discardWindow(p); // the new EntityPlayerMP has a fresh ContainerPlayer: the cursor and the 2x2 grid of the dead one are gone, not thrown
+    if (p.vitals) p.vitals.effects = new Map(); // b105 console105 (bytecode-read oi.a(mw, int, boolean)): the new EntityPlayerMP has no effects and sends no S1E for the old ones (the client's respawn starts its own Survival clean)
     p.deathXp = null; if (!this.keepInventory()) p.experience = new Experience(); // clonePlayer keeps the inventory and XP only under keepInventory
     p.position.copy(spawn);
     p.previous.copy(p.position);
