@@ -523,6 +523,26 @@ public class EndermanWolfScenarios {
     sc93("b97mr-ghast105-direct-10532", 10532, 200, "d", new double[][] {{80.5, 64.5, 12.0}, {64.5, 64.5, 12.0}}, false, pillar, "40 look 90 0");
     sc88("b97mr-cave105-lit-hurt-10528", 10528, 200, "J", new double[][] {{68.5, 64.5}, {64.5, 64.5}}, 15, "0 look 90 0", "40 melee 0");
   }
+  // Batch 106 (mobrec106, EW_B106=1 with b97mr): a bow skeleton (x) against a survival player on open ground: it walks into range, shoots every 20 to 60 ticks with line of sight, flees the sun and a wolf, and stops at a creative or dead target.
+  // Each arrow is a real zc: its Entity.rand seed (SeedRandom, counted up from 7000000 + seed * 1000) is in the spawn entry, its flight and hit in row element 14.
+  static void run106() throws Exception {
+    int[][] none = new int[0][0];
+    double[][] open = {{76.5, 64.5}, {64.5, 64.5}};
+    sc93("b97mr-skel106-open-10601", 10601, 260, "x", open, false, none);
+    sc93("b97mr-skel106-near-10602", 10602, 200, "x", new double[][] {{68.5, 64.5}, {64.5, 64.5}}, false, none);
+    sc93("b97mr-skel106-far-10603", 10603, 300, "x", new double[][] {{94.5, 64.5}, {64.5, 64.5}}, false, none, "0 walk 1 0.15 0", "100 walk 1 0 0");
+    sc93("b97mr-skel106-wall-10604", 10604, 220, "x", open, false, new int[][] {{70, 64, 55, 70, 67, 75, 1, 0}});
+    sc93("b97mr-skel106-walkaway-10605", 10605, 300, "x", new double[][] {{74.5, 64.5}, {64.5, 64.5}}, false, none, "40 walk 1 -0.25 0", "120 walk 1 0 0");
+    sc93("b97mr-skel106-day-10606", 10606, 200, "x", open, false, none, "0 day on");
+    EndermanWolfProbe.scenario("b97mr-skel106-shade-10607", 10607, 200, "x", open, new String[] {"0 day on"}, new int[][] {{0, 0, 200, 200}}, none, false, 15);
+    sc93("b97mr-skel106-creative-10608", 10608, 260, "x", open, false, none, "60 creative 1 on", "150 creative 1 off");
+    sc93("b97mr-skel106-melee-10609", 10609, 160, "x", new double[][] {{66.5, 64.5}, {64.5, 64.5}}, false, none, "30 melee 0", "31 melee 0", "60 melee 0");
+    sc93("b97mr-skel106-wolf-10610", 10610, 240, "xW", new double[][] {{70.5, 64.5}, {74.5, 60.5}, {64.5, 64.5}}, false, none);
+    sc93("b97mr-skel106-dead-10611", 10611, 260, "x", open, false, none, "70 health 1 0");
+    sc93("b97mr-skel106-hard-10612", 10612, 260, "x", open, false, none, "0 difficulty 3");
+    sc93("b97mr-skel106-easy-10613", 10613, 260, "x", open, false, none, "0 difficulty 1");
+    sc93("b97mr-skel106-two-10614", 10614, 260, "xx", new double[][] {{76.5, 64.5}, {72.5, 58.5}, {64.5, 64.5}}, false, none);
+  }
   // Batch 104 (mobrec104, EW_B104=1 with b97mr): a ghast (d) against a survival player: it flies, charges and shoots at 64 blocks with line of sight; the player walks out of range, switches to creative or dies.
   static void run104() throws Exception {
     int[][] none = new int[0][0];

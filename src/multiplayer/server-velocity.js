@@ -18,11 +18,19 @@ export const velocityPacket = v => {
 export function markVelocityChanged(p, tick) {
   if (NO_S12.has(p.survival?.lastDamage)) return false;
   p.velHit = tick;
+  // b106 mobrec106 (executed ghast105-direct-10532, mw.b(ft) reads the entity's motion at the tracker pass): the S12 carries the EntityPlayerMP's motion at that moment, which a mob's hit
+  // has just knocked back (the copy's, server-copy-step.js), not the client's velocity, which only takes the knock when its queue drains at the next player tick.
+  const m = p.serverCopy && !p.serverCopy.dead ? p.serverCopy.motion : null;
+  p.velHitMotion = m ? { x: m.x, y: m.y, z: m.z } : null;
   return true;
 }
 
 // The `vel` field of a presence row for the tick `tick`, or {}.
-export const velocityField = (p, tick) => (p.velHit === tick && p.velocity ? { vel: velocityPacket(p.velocity) } : {});
+export const velocityField = (p, tick) => {
+  if (p.velHit !== tick) return {};
+  const v = p.dead ? p.velocity : p.velHitMotion ?? p.velocity; // a dead player's throw is his velocity (applyDeathThrow)
+  return v ? { vel: velocityPacket(v) } : {};
+};
 
 // Client half: S12 sets the player's own motion.
 export function ownVelocity(row) {
