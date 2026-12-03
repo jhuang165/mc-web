@@ -72,6 +72,7 @@ import { isLegacyCreature, legacyThink } from "./legacy-creature.js";
 import { keptCopy94 } from "./mpperf94-fast.js"; // b94 mpperf94
 import { fast103, fail103, lavaAround103 } from "./mpperf103-fast.js"; // b103 mpperf103
 import { fast104, fail104, pushAll104, setBox104 } from "./mpperf104-fast.js"; // b104 mpperf104
+import { fast106, fail106 } from "./mpperf106-fast.js"; // b106 mpperf106
 import { fast105 } from "./mpperf105-fast.js"; // b105 mpperf105
 import { SQUID, BAT, squidCanSpawn, batCanSpawn, legacyBodyTurn, squidWet, squidLivingUpdate } from "./squid-bat.js";
 import { ENDER_CRYSTAL_TYPE, crystalUpdate, crystalAttack } from "./ender-crystal-mobs.js";
@@ -509,8 +510,39 @@ const shift = (bb, dx, dy, dz) => {
 // later corners overwrite earlier ones. Never up or down, unlike the Entity version in item-entities.js.
 const PUSH_OUT = f(0.1);
 export function pushOutOfBlocks(world, e, width) {
+  if (fast106.mode === "off") return pushOutOfBlocksOld(world, e, width);
+  if (fast106.mode === "verify") {
+    const ref = { x: e.x, y: e.y, z: e.z, vx: e.vx, vz: e.vz };
+    pushOutOfBlocksOld(world, ref, width);
+    pushOutOfBlocksFast106(world, e, width);
+    if (!Object.is(ref.vx, e.vx) || !Object.is(ref.vz, e.vz)) fail106("pushOutOfBlocks");
+    return;
+  }
+  pushOutOfBlocksFast106(world, e, width);
+}
+function pushOutOfBlocksOld(world, e, width) {
   const r = f(width) * 0.35, y = e.y + 0.5;
   for (const [sx, sz] of [[-1, 1], [-1, -1], [1, -1], [1, 1]]) pushOutCorner(world, e, e.x + sx * r, y, e.z + sz * r);
+}
+// b106 mpperf106: the same four corners in the same order, no literal of arrays and no closure per corner.
+function pushOutOfBlocksFast106(world, e, width) {
+  const r = f(width) * 0.35, y = e.y + 0.5;
+  for (let i = 0; i < 4; i++) pushOutCorner106(world, e, e.x + PUSH_SX106[i] * r, y, e.z + PUSH_SZ106[i] * r);
+}
+const PUSH_SX106 = [-1, -1, 1, 1], PUSH_SZ106 = [1, -1, -1, 1];
+const blocked106 = (world, x, y, z) => normalCube(world.get(x, y, z)) || normalCube(world.get(x, y + 1, z));
+function pushOutCorner106(world, e, px, py, pz) {
+  const x = Math.floor(px), y = Math.floor(py), z = Math.floor(pz), fx = px - x, fz = pz - z;
+  if (!blocked106(world, x, y, z)) return;
+  let side = -1, best = 9999;
+  if (!blocked106(world, x - 1, y, z) && fx < best) (best = fx), (side = 0);
+  if (!blocked106(world, x + 1, y, z) && 1 - fx < best) (best = 1 - fx), (side = 1);
+  if (!blocked106(world, x, y, z - 1) && fz < best) (best = fz), (side = 4);
+  if (!blocked106(world, x, y, z + 1) && 1 - fz < best) (best = 1 - fz), (side = 5);
+  if (side === 0) e.vx = -PUSH_OUT;
+  if (side === 1) e.vx = PUSH_OUT;
+  if (side === 4) e.vz = -PUSH_OUT;
+  if (side === 5) e.vz = PUSH_OUT;
 }
 function pushOutCorner(world, e, px, py, pz) {
   const x = Math.floor(px), y = Math.floor(py), z = Math.floor(pz), fx = px - x, fz = pz - z,
