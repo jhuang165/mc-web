@@ -173,7 +173,7 @@ test("/summon keeps Entity.readFromNBT's Fire, OnGround, FallDistance and Air on
     if (nativeOk !== portOk) { bad.push(`${name} ${tag}: success ${portOk} != ${nativeOk} ${lines.join(" | ")}`); continue; }
     if (!nativeOk) continue;
     const n = out.spawned[0], fire = n.fire, nbt = n.nbt;
-    const mob = tag ? g.mobs.entities.at(-1) : g.mobs.entities[0], load = g.calls.loads.at(-1)?.[1];
+    const mob = g.mobs.entities.at(-1), load = g.calls.loads.at(-1)?.[1]; // b106 lead: the summoned mob is last (onSpawnWithEgg's extras, an ocelot's kittens one time in seven, join the list ahead of it: command-host.js); `entities[0]` was a kitten then
     let e = null, fields = ["fire"];
     if (mob) { e = mob; fields = ["fire", "onGround", "fallDistance", "air"]; }
     else if (g.calls.items.length) { e = g.calls.items.at(-1); fields = ["fire", "onGround"]; }

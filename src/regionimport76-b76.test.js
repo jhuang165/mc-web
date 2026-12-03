@@ -38,7 +38,7 @@ test('import keeps an orb of Value 0, Value above 2477 and Health 0 with the nat
   const big = javaObjectFromNbt(tag).record;
   assert.deepEqual([big.value, big.age], [5000, -30]);
   tag.set('Age', { type: NBT.SHORT, value: 6000 });
-  assert.equal(javaObjectFromNbt(tag).lost, 'expired', 'xpOrbAge 6000 ends on the first tick');
+  assert.equal(javaObjectFromNbt(tag).record?.age, 6000, 'b106 entnbt106 (executed, entnbt106-items-reference.json): Age 6000 loads and saves unchanged; the orb dies on its first update (was: lost at import)');
 });
 
 test('the orb list keeps those orbs on load, and a Health 0 orb dies when hit', () => {

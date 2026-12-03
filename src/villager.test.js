@@ -172,12 +172,16 @@ test("iron doors and open or missing doors are left alone", () => {
   world.put(66, 0, 64, 98, 0);
   world.put(66, 1, 64, 98, 8);
   const { ew, e } = villagerWorld(world, 4, 62.5, 64.5, 1), p = new Survival({});
+  let inDoor = false;
   for (let i = 0; i < 80; i++) {
     if (i === 2) ew.ai.brain(e).navigator.tryMoveToXYZ(69.5, 0, 64.5, 0.6);
     ew.tick(far, p, 0);
+    if (Math.floor(e.x) === 66 && Math.floor(e.z) === 64) inDoor = true;
   }
   assert.equal(world.getMeta(66, 0, 64), 0);
-  assert.ok(e.x < 66);
+  // b106 path106: the villager's breakDoors flag names only the wooden door (ayg.a, path106-reference.json), so a closed iron door blocks its path, which goes round the wall's end
+  // instead (was `e.x < 66`: the port's path ran into the iron door's cell and stopped there).
+  assert.equal(inDoor, false);
   assert.equal(ew.drain().filter((x) => x.doorUpdate).length, 0);
 });
 
