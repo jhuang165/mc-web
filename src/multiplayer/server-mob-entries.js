@@ -50,6 +50,7 @@ export class SharedEntry extends TrackerEntry {
   set tracked(v) { if (this.cur) { if (v) this.set.add(this.cur); else this.set.delete(this.cur); } }
   emit(packet) {
     if (this.held !== null) { this.held.push(packet); return; } // b88 track88
+    if (this.dry !== null) { this.dry.push(packet); return; } // b106 console106: TrackerEntry.dryStart
     if (fast87.mode !== 'off' && fast85.mode !== 'off') { this.emit87(packet); return; }
     super.emit(packet);
     if (fast85.mode === 'off') { this.dest.set(packet, this.cur ? [this.cur] : [...this.set]); return; }

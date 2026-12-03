@@ -33,12 +33,14 @@ export function setClientHealth(s, health) {
 }
 
 /** S19 status 2 / 3 (`healthHurt`): the sound names to play now, plus the hurt counters; a death without keepInventory empties the client's own copy (the server dropped the items). */
-export function applyHurtMessage(s, experience, m) {
+export function applyHurtMessage(s, _experience, m) {
   const sounds = [];
   if (m?.hurt) { s.hurtTime = 10; s.clientResist = 20; sounds.push('game.player.hurt'); }
   if (m?.die) {
     sounds.push('game.player.die');
-    if (m.keep === false) { s.inventory.takeAll(); experience?.death(); }
+    // b106 console106 (bytecode-read bjb.a(ib) S06, bjk.n, the S19 handler, bao.a(int) the respawn): nothing on the client zeroes the experience at the death message: the dead EntityPlayerSP keeps its
+    // bar (and GuiGameOver's score, getScore) until the respawn builds a new player, whose experience the server's S1F sets. `xpLostAtDeath` makes main.js's respawn start the new bar empty.
+    if (m.keep === false) { s.inventory.takeAll(); s.xpLostAtDeath = true; }
   }
   return sounds;
 }

@@ -172,7 +172,14 @@ export class ServerSurvival {
     if (v.hurt || v.die) { out.push({ type: 'healthHurt', ...(v.hurt ? { hurt: true } : {}), ...(v.die ? { die: true, keep: !!v.keep } : {}) }); v.hurt = v.die = false; }
     const sent = (v.effects ??= new Map()), now = p.survival.effects.active, log = (p.survival.effects.removed ??= []);
     // b105 console105 (bytecode-read mw.b(rw), sv.aO, sv.aP, sv.m): every removal (expiry, milk, /effect clear, /effect <id> 0) is an S1E when it happens, before a re-add's S1D. Ids never sent (added and removed in one tick) send nothing here.
-    for (const id of log.splice(0)) if (sent.delete(id)) out.push({ type: 'healthEffectEnd', id });
+    // b106 console106 (bytecode-read mw.a(rw) / mw.b(rw)): an effect added and removed inside one tick still sends its S1D (onNewPotionEffect) and then its S1E; `fresh` holds the new adds of the tick.
+    const fresh = (p.survival.effects.added ??= []);
+    for (const id of log.splice(0)) {
+      if (sent.delete(id)) { out.push({ type: 'healthEffectEnd', id }); continue; }
+      const k = fresh.findIndex((x) => x.id === id);
+      if (k >= 0) { const [x] = fresh.splice(k, 1); out.push({ type: 'healthEffect', id, amplifier: x.amplifier, duration: x.duration, ambient: !!x.ambient }, { type: 'healthEffectEnd', id }); }
+    }
+    fresh.length = 0;
     for (const e of p.survival.effects.ordered()) { // HashMap order (the S1D burst at login walks getActivePotionEffects)
       const old = sent.get(e.id);
       if (!old || old.amplifier !== e.amplifier || !!old.ambient !== !!e.ambient || e.duration > old.duration || (e.duration !== old.duration && e.duration % 600 === 0)) out.push({ type: 'healthEffect', id: e.id, amplifier: e.amplifier, duration: e.duration, ambient: !!e.ambient });
@@ -206,6 +213,7 @@ export class ServerSurvival {
     Object.assign(s, { health: 20, food: 20, saturation: 5, exhaustion: 0, timer: 0, air: 300, fire: 0, absorption: 0, hurtTicks: 0, hurtAmount: 0, protection: 60, combat: new CombatTracker(), lastDamage: '', lastSource: null, lastAttacker: null });
     s.effects = new Effects(); s.effects.player = s;
     this.discardWindow(p); // the new EntityPlayerMP has a fresh ContainerPlayer: the cursor and the 2x2 grid of the dead one are gone, not thrown
+    p.survival.effects.added?.splice(0); // b106 console106: the old player's unsent adds belong to the removed entity
     if (p.vitals) p.vitals.effects = new Map(); // b105 console105 (bytecode-read oi.a(mw, int, boolean)): the new EntityPlayerMP has no effects and sends no S1E for the old ones (the client's respawn starts its own Survival clean)
     p.deathXp = null; if (!this.keepInventory()) p.experience = new Experience(); // clonePlayer keeps the inventory and XP only under keepInventory
     p.position.copy(spawn);
