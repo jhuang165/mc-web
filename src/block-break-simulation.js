@@ -1,6 +1,6 @@
 import {populationDrops,populationXp} from './population-content.js';
 import { SKULL, SKULLS, skullDrops } from './skull.js';
-import { ICE, WATER, WOOL, RED_FLOWER, SNOW_LAYER, BED } from './world.js';
+import { ICE, WATER, WOOL, RED_FLOWER, SNOW_LAYER, BED, DOUBLE_PLANT } from './world.js';
 import { plantDropDamage } from './plant-damage.js';
 import { bedHarvested } from './bed.js';
 import { snowballsFor, iceLeavesWater } from './snow.js';
@@ -71,6 +71,16 @@ export function breakPlayerBlock({ world, survival, items, xpOrbs, farming, tree
   // BlockBed.onBlockHarvested: a Creative player breaking the head removes the foot first (the head then goes with it).
   const bed = block === BED;
   if (bed) bedHarvested(world, ...p, creative);
+  // b106 abilities106: BlockDoublePlant.onBlockHarvested (ako.a, bytecode-read). The top half: a Creative player removes the lower half without a drop; otherwise the lower half
+  // is destroyed (a grass or fern pair drops only with shears in hand, private b(): two tall grass / fern; any other type drops itself). The lower half's break needs no code here:
+  // its top half goes with it (onNeighborBlockChange, no drop), and a Creative player removes the top first.
+  let lowerDrops = null;
+  const lowerCell = [p[0], p[1] - 1, p[2]];
+  if (block === DOUBLE_PLANT && (meta & 8) && world.get(...lowerCell) === DOUBLE_PLANT) {
+    if (!creative) lowerDrops = populationDrops(DOUBLE_PLANT, world.getMeta(...lowerCell), { random, shears: shearing });
+    world.set(...lowerCell, 0);
+  }
+  if (block === DOUBLE_PLANT && !(meta & 8) && world.get(p[0], p[1] + 1, p[2]) === DOUBLE_PLANT) world.set(p[0], p[1] + 1, p[2], 0);
   // BlockTripWire.onBlockHarvested: shears disarm the string (metadata |8, flags 4: no notify) before it breaks; breakBlock then sees the bit.
   if (block === 114 && shearing) world.put(...p, 114, meta | 8);
   if (!world.set(...p, 0) && !((door || bed) && creative && !world.get(...p))) return false;
@@ -120,6 +130,7 @@ export function breakPlayerBlock({ world, survival, items, xpOrbs, farming, tree
     const head = headOfBase(...p, meta);
     if (world.get(...head) === PISTON_HEAD) { world.set(...head, 0); updateBlock(head[0], head[2], head[1]); }
   }
+  if (lowerDrops?.length) items.dropBlock(lowerDrops.map(d => makeStack(d.id, d.count, d.damage ?? 0, undefined, d.tags)), ...lowerCell);
   if (!creative) {
     items.dropBlock(drops.map((d) => makeStack(
       d.id,
