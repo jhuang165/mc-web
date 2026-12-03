@@ -49,5 +49,8 @@ export function joinGameType(mode, s39) {
 }
 /** S07: the new player's capabilities are the game type's rewrite of a fresh set; an S39 before it is gone with the old player. */
 export function respawnGameType(mode) { flags = gameTypeCapabilities(mode); allowEdit = gameTypeAllowsEdit(mode); }
+/** b106 abilities106: isFlying after an S39 on the multiplayer client. A same-dimension respawn's S39 (`respawn` set) reaches the old player; S07's new player starts with isFlying false
+ * whatever the packet said (Bytecode-read bjb.a(hs): a new bjf, then setGameType), so only a plain S39 carries the flag. */
+export const flyingFromS39 = (a) => a?.flying === true && !a?.respawn;
 /** PlayerCapabilities.allowEdit as the client reads it (EntityPlayer.isCurrentToolAdventureModeExempt, canPlayerEdit): the stored flag, else the mode (`modeAllows`: not adventure). */
 export const allowsEdit = (modeAllows) => (flags && allowEdit !== null ? allowEdit : !!modeAllows);

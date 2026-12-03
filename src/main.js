@@ -265,7 +265,7 @@ const finishDrinking = (player) => finishDrinkingItem(player, finishBucketDrinki
 import { captureBucketTarget } from "./buckets-simulation.js";
 import { HUNGER, POISON } from "./status-effects.js";
 import { PlayerMotion, fovMultiplier, setAbilitySpeeds, shownAbilitySpeeds } from "./player-movement.js";
-import { setAbilityFlags, respawnGameType, allowsEdit, allowsFlight, isCreativeMode, disablesDamage, capabilityCreative } from "./ability-flags.js"; // b101 abilities101; b104 abilities104: capabilityCreative
+import { setAbilityFlags, respawnGameType, flyingFromS39, allowsEdit, allowsFlight, isCreativeMode, disablesDamage, capabilityCreative } from "./ability-flags.js"; // b101 abilities101; b104 abilities104: capabilityCreative
 import { aimedPickEntity, entityPickAction } from "./entity-pick.js"; // b104 abilities104
 import { abilitySpeedsOf, abilityRecordFields, clientModeOf } from "./multiplayer/abilities.js"; // b100 abilities100
 import { drainKnockback } from "./player-knockback.js";
@@ -1008,7 +1008,7 @@ async function joinMultiplayer(settings) {
   client.onChunks = m => { if (multiplayer?.ready && active?.remote) applyChunkMessage(m, { world, scene, blockCount: BLOCKS.length, entities: cols => { remoteMobs?.dropColumns(cols); remoteVehicles?.dropColumns(cols); remotePlayers?.dropColumns(cols); /* b73 streamfix73 */ } /* b72 mpstream72 */, tiles: list => applyTiles(list, { world, signs, skulls: SKULLS, beacons, spawners, chests: survival.chests, enders: survival.enderTiles, commandBlocks: redstoneRuntime?.commandBlocks /* b80 mpcmd80 */ }), dropTiles: cols => dropTilesIn(cols, { signs, skulls: SKULLS, beacons, spawners, chests: survival.chests, enders: survival.enderTiles, pistons: remotePistons }) /* b73 streamfix73: Chunk.onChunkUnload drops the tile entities */ }); }; // b71 mpchunks: S26 bulk columns and S21 unloads
   connectMaps(); client.onMaps = m => applyMapMessage(m); // b69 mpmaps: S34 map updates fill the page's map store (multiplayer/client-maps.js)
   client.onMusic = e => noteEvent(e, { sound: (name, x, y, z, volume, pitch) => sounds.play(name, { volume, pitch, position: { x, y, z } }), particle: (...a) => scene.fx.spawn(...a) }); // b66 mpbooks: S24 note block
-  client.onAbilities = a => { setAbilitySpeeds(abilitySpeedsOf(a)); setAbilityFlags(a); if (a.respawn) respawnGameType(survival.mode); /* b105 abilities105: S07 follows the S39 */ flying = a.flying === true; }; /* b101 abilities101: handlePlayerAbilities copies the flags verbatim */ // b100 abilities100: S39 on a respawn (code-read only)
+  client.onAbilities = a => { setAbilitySpeeds(abilitySpeedsOf(a)); setAbilityFlags(a); if (a.respawn) respawnGameType(survival.mode); /* b105 abilities105: S07 follows the S39 */ flying = flyingFromS39(a); }; /* b106 abilities106: S07's new player is not flying */ /* b101 abilities101: handlePlayerAbilities copies the flags verbatim */ // b100 abilities100: S39 on a respawn (code-read only)
   client.onDragonCredits = () => multiplayerCredits(client); // b64 mpdragon: S2B game state 4 (the End poem), then C16 respawn
   client.onBolt = message => remoteLightning?.apply(message); // b66 mplightning: the server's lightning bolt
   client.onTabReply = options => chatUi.tabReply(options); // b69 mptabcomplete: S3A
@@ -3136,6 +3136,7 @@ async function respawnPlayer() {
     playerBody.reset(position, yaw, pitch);
     velocity.set(0, 0, 0);
     fallDistance = 0;
+    flying = false; // b106 abilities106: the respawned EntityPlayer is a new PlayerCapabilities (isFlying false)
     motion.inWeb = false;
     renderHotbar();
     renderVitals();
