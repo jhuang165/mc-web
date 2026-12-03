@@ -92,7 +92,7 @@ export function mobDrops(e, { playerHit, burning = false, bySkeleton = false, lo
   // nextInt(1 + nextInt(maxDamage - 25)), kept within [1, maxDamage - 25].
   // EntityLiving.dropEquipment of a mob wearing gear (mob-equipment.js): the bow, a golden sword, armour, a picked-up item.
   // The native stacks are converted by `toLive` (entities.js passes mob-equipment-live.js's).
-  if (e.equipment) for (const stack of dropEquipment(e, rand, { playerHit, looting })) { const live = toLive?.(stack); if (live) add(live.id, 1, live.damage, live.enchantments); }
+  if (e.equipment) for (const stack of dropEquipment(e, rand, { playerHit, looting })) { const live = toLive?.(stack); if (live && live.count === 1) add(live.id, 1, live.damage, live.enchantments); else if (live) out.push([live.id, live.damage, live.enchantments, live.count ?? 1]); } // b106 tiles106: one entity of the whole Count (EntityItem keeps 100 and -1)
   // A mob record without gear (combat-reference.json's bare entities) keeps the skeleton's bow and the pigman's sword.
   else if (e.type === "skeleton" && playerHit && f(rand.nextFloat() - f(looting * f(0.01))) < BOW_DROP) {
     const k = Math.max(BOW_DURABILITY - 25, 1);

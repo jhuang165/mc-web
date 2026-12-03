@@ -58,7 +58,7 @@ export function replay(script){
    case 'case':p=new Survival({slots:[]});inv=p.inventory;results=[];drops=[];broken=[];container=Object.assign(p.openInventory(),{drops});out.push({case:a[1]});break;
    case 'creative':inv.creative=true;break;
    case 'remote':break;
-   case 'workbench':container=Object.assign(p.openWorkbench(),{drops});break;
+   case 'workbench':case 'bench':container=Object.assign(p.openWorkbench(),{drops});break;
    case 'furnace':container=Object.assign(p.openFurnace('0,0,0'),{drops});break;
    case 'chest':container=Object.assign(new ChestContainer(inv,chestInventory(newChest())),{drops});break;
    case 'largechest':container=Object.assign(new ChestContainer(inv,new LargeChestInventory(chestInventory(newChest()),chestInventory(newChest()))),{drops});break;

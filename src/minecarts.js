@@ -607,8 +607,10 @@ export class Minecarts {
         this.drops.push({ stack: s ? piece : null, original: u ? piece : null, x: cart.x + ox, posY: cart.posY + oy, z: cart.z + oz, motion, delay: 0 });
       }
     }
-    cart.slots.fill(null);
-    cart.unmapped.fill(null);
+    // The spill loop only subtracts what it drops: a stack of size 0 or below drops nothing and stays in its slot (Executed, b106 tiles106 chest-spill / hopper-spill records); a spilled one is size 0 natively, the port empties it.
+    for (let i = 0; i < cart.slots.length; i++) {
+      if ((cart.slots[i] ?? cart.unmapped[i])?.count > 0) { cart.slots[i] = null; cart.unmapped[i] = null; }
+    }
     return spilled;
   }
   setDead(cart) {
