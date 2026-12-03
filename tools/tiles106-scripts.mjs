@@ -45,3 +45,45 @@ export function cartScript() {
   }
   return { script: out.join("\n"), count: n };
 }
+
+// benchScript(): the 3x3 workbench grid (slots 1-9, result slot 0) with a raw stack, in the tiles105 gridScript format after a `bench` line. The grid cases are the 2x2 grid cases moved to
+// slots 5 and 9; the recipe cases fill the grid so the result slot holds a craftable result (planks -> sticks, log -> planks, 9 diamonds -> block) and click it every way.
+export function benchScript() {
+  const out = []; let n = 0;
+  const add = (name, lines) => { out.push(`case ${name}`, "bench", ...lines, "end", ""); n++; };
+  const ITEMS = { diamond: [264, 0], pearl: [368, 0], sword: [267, 0] }; // no single-item recipe: `put` of a stack above 64 skips the recipe match natively but the port replay re-matches
+  for (const [iname, [id, dmg]] of Object.entries(ITEMS)) for (const size of [65, 127, 0, -3]) {
+    const st = (c) => `${id} ${c} ${dmg}`;
+    for (const gridHas of ["empty", "same", "other"]) {
+      const pre = gridHas === "same" ? [`put 5 ${st(3)}`] : gridHas === "other" ? ["put 5 3 3 0"] : [];
+      add(`${iname}-${size}-${gridHas}-cursor-left`, [...pre, `cursor ${st(size)}`, "click 5 0 0", "click 9 0 0"]);
+      add(`${iname}-${size}-${gridHas}-cursor-right`, [...pre, `cursor ${st(size)}`, "click 5 1 0", "click 9 1 0"]);
+      add(`${iname}-${size}-${gridHas}-pickup-place`, [...pre, `inv 18 ${st(size)}`, "click 19 0 0", "click 5 0 0", "click 1 0 0"]);
+      for (const key of [0, 4, 8]) {
+        add(`${iname}-${size}-${gridHas}-key${key}`, [...pre, `inv ${key} ${st(size)}`, `click 5 ${key} 2`]);
+        add(`${iname}-${size}-${gridHas}-key${key}-corner`, [...pre, `inv ${key} ${st(size)}`, `click 9 ${key} 2`]);
+      }
+      add(`${iname}-${size}-${gridHas}-shift-main`, [...pre, `inv 18 ${st(size)}`, "click 19 0 1"]);
+      add(`${iname}-${size}-${gridHas}-shift-hotbar`, [...pre, `inv 2 ${st(size)}`, "click 39 0 1"]);
+      add(`${iname}-${size}-${gridHas}-double`, [...pre, `cursor ${st(2)}`, `inv 20 ${st(size)}`, "click 5 0 6"]);
+      add(`${iname}-${size}-${gridHas}-drag`, [...pre, `cursor ${st(size)}`, "click -999 0 5", "click 5 1 5", "click 6 1 5", "click -999 2 5"]);
+    }
+    add(`${iname}-${size}-grid-q`, [`put 5 ${st(size)}`, "click 5 0 4", "click 5 1 4"]);
+    add(`${iname}-${size}-grid-close`, [`put 5 ${st(size)}`, `put 9 ${st(size)}`, "close"]);
+    add(`${iname}-${size}-grid-shift-out`, [`put 9 ${st(size)}`, "click 9 0 1"]);
+    add(`${iname}-${size}-grid-shift-out-full`, [`put 9 ${st(size)}`, ...Array.from({ length: 36 }, (_, i) => `inv ${i} 4 64 0`), "click 9 0 1"]);
+  }
+  // recipes: planks (5) in a column -> 4 sticks (280); log (17) -> 4 planks; nine diamonds -> diamond block
+  const recipes = { sticks: [[[2, 5], [5, 5]], 280], planks: [[[1, 17]], 5], block: [[1, 2, 3, 4, 5, 6, 7, 8, 9].map((s) => [s, 264]), 57] };
+  for (const [rname, [cells, result]] of Object.entries(recipes)) for (const size of [65, 127, 1, 0, -3]) for (const which of ["all", "first"]) {
+    // the raw stacks reach the grid by number-key swaps from the hotbar (a left click places at most the slot limit and does not call put, which would skip the recipe match)
+    const fill = cells.flatMap(([s, id], i) => [`inv ${i} ${id} ${which === "all" || i === 0 ? size : 7} 0`, `click ${s} ${i} 2`]);
+    const tail = [
+      ["take", ["click 0 0 0"]], ["take-right", ["click 0 1 0"]], ["take-twice", ["click 0 0 0", "click 0 0 0"]],
+      ["shift", ["click 0 0 1"]], ["shift-full", [...Array.from({ length: 36 }, (_, i) => `inv ${i} 4 64 0`), "click 0 0 1"]],
+      ["onto-cursor", [`cursor ${result} 5 0`, "click 0 0 0"]], ["key", ["click 0 3 2"]], ["q", ["click 0 0 4"]], ["double", [`cursor ${result} 2 0`, "click 0 0 6"]],
+    ];
+    for (const [tname, lines] of tail) add(`${rname}-${size}-${which}-${tname}`, [...fill, ...lines]);
+  }
+  return { script: out.join("\n"), count: n };
+}

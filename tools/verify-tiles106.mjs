@@ -8,7 +8,7 @@ import path from "node:path";
 import os from "node:os";
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
-import { mobScript, cartScript } from "./tiles106-scripts.mjs";
+import { mobScript, cartScript, benchScript } from "./tiles106-scripts.mjs";
 const exec = promisify(execFile),
   root = path.dirname(fileURLToPath(import.meta.url)),
   exists = (p) => access(p).then(() => true, () => false);
@@ -52,10 +52,11 @@ const sparse = (list) => list.flatMap((v, i) => (v === null ? [] : [[i, v]]));
 const compact = (c) => [c.case, c.loaded, c.saved, c.log];
 const mob = rows(await run(["mob"], mobScript().script)).map(compact);
 const cart = rows(await run(["cart"], cartScript().script)).map((c) => [c.case, c.frames]);
-const counts = { mob: mob.length, cart: cart.length };
+const bench = rows(await run(["bench"], benchScript().script)).map((c) => [c.case, sparse(c.inventory), c.cursor, sparse(c.armor), c.current, sparse(c.slots), c.results, c.drops, c.broken]);
+const counts = { mob: mob.length, cart: cart.length, bench: bench.length };
 await writeFile(path.join(root, "../public/research/tiles106-reference.json"), JSON.stringify({
   target: "Minecraft Java 1.7.10", clientSha1: CLIENT_SHA1,
-  method: "Unchanged classes (tools/probes/Tiles106Probe.java). mob: EntityList.createEntityFromNBT over an Equipment list with the Count byte, then EntityLiving.writeEntityToNBT, dropEquipment (sw.a(ZI)) and onLivingUpdate (sw.e) pickup in a WorldServer double; [case, loaded equipment [id,count,damage], saved Equipment, log of die / tick steps]. cart: EntityMinecartChest / EntityMinecartHopper on a rail row with raw slot stacks (CartsProbe world double with the entity-inventory query answered), item entities above / beside the hopper cart and killMinecart; [case, frames [tick, cart state, item entities, items spawned that tick]], a frame only when something changed.",
-  counts, mob, cart,
+  method: "Unchanged classes (tools/probes/Tiles106Probe.java). mob: EntityList.createEntityFromNBT over an Equipment list with the Count byte, then EntityLiving.writeEntityToNBT, dropEquipment (sw.a(ZI)) and onLivingUpdate (sw.e) pickup in a WorldServer double; [case, loaded equipment [id,count,damage], saved Equipment, log of die / tick steps]. cart: EntityMinecartChest / EntityMinecartHopper on a rail row with raw slot stacks (CartsProbe world double with the entity-inventory query answered), item entities above / beside the hopper cart and killMinecart; [case, frames [tick, cart state, item entities, items spawned that tick]], a frame only when something changed. bench: the Tiles105Probe click-script runner over ContainerWorkbench (aaf), [case, main, cursor, armour, current, container slots, results, drops, broken] as tiles105 inventory.",
+  counts, mob, cart, bench,
 }) + "\n");
 console.log(JSON.stringify(counts));

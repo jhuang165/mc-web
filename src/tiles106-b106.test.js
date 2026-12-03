@@ -10,12 +10,13 @@ import { NBT } from "./nbt.js";
 import { JavaRandom } from "./java-random.js";
 import { dropEquipment, readGear, saveGear } from "./mob-equipment.js";
 import { gearFieldsFrom, pickUpLoot, toLiveStack } from "./mob-equipment-live.js";
-import { mobScript, cartScript } from "../tools/tiles106-scripts.mjs";
+import { mobScript, cartScript, benchScript } from "../tools/tiles106-scripts.mjs";
 import { solidBlock } from "./world.js";
 import { Minecarts } from "./minecarts.js";
 import { hopperSuck } from "./cart-hopper.js";
 import { itemFromOriginal } from "./region-import.js";
 import { ITEMS } from "./survival.js";
+import { replay } from "../tools/inventory-replay.mjs";
 import { populationBlockMapperReady } from "./population-world.js";
 
 await populationBlockMapperReady;
@@ -54,7 +55,7 @@ function recordOf(c) {
 }
 const ORIG = (s) => s; // equipment stacks are native (1.7.10) ids already
 
-test("native: record count", () => assert.deepEqual(ref.counts, { mob: 1800, cart: 40 }));
+test("native: record count", () => assert.deepEqual(ref.counts, { mob: 1800, cart: 40, bench: 786 }));
 
 test("mob Equipment load, save, death drops and pickup keep a raw Count (1800 records, zombie / skeleton / pigman / creeper)", () => {
   const cases = mobCases(), bad = [];
@@ -169,4 +170,18 @@ test("chest and hopper carts: raw slot stacks, hopper pickup merge and killMinec
   const cases = cartCases();
   assert.equal(cases.length, ref.cart.length);
   for (const c of cases) cartReplay(c, byName.get(c.name));
+});
+
+// ---- the 3x3 workbench container with raw stacks (Executed: reference "bench" section, ContainerWorkbench aaf).
+test("workbench grid and result slot: cursor, number keys, shift-click, double-click, drags, Q and recipe results over raw stacks (786 records)", () => {
+  const sparse = (list) => list.flatMap((v, i) => (v === null ? [] : [[i, v]]));
+  const { script } = benchScript(), actual = replay(script);
+  assert.equal(actual.length, ref.bench.length);
+  const bad = [];
+  ref.bench.forEach((r, i) => {
+    const a = actual[i], got = [a.case, sparse(a.inventory), a.cursor, sparse(a.armor), a.current, sparse(a.slots), a.results, a.drops, a.broken];
+    if (JSON.stringify(r) !== JSON.stringify(got)) bad.push([r, got]);
+  });
+  const names = bad.map(([r]) => r[0]);
+  assert.equal(bad.length, 0, `bench: ${bad.length} mismatches (${names.slice(0, 12).join(", ")}), first: ${bad[0] && JSON.stringify(bad[0])}`);
 });
