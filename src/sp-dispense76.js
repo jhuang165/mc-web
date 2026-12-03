@@ -8,6 +8,7 @@ import { fromLiveStack } from "./mob-equipment-live.js";
 import { toOriginal } from "./block-registry.js";
 import { GenWorld } from "./gen-world.js";
 import { orderTargets } from "./candidate-order.js";
+import { pickupSize } from "./sleeper-eye.js"; // b105 credit105
 
 const f = Math.fround;
 // The native Material of the cell (gen-world.js' per-original-id table; a web, a sign and glass are solid, a ladder, torch, carpet and snow layer are not), executed against the probe.
@@ -47,9 +48,9 @@ export function dressMob(e, stack, position) {
 export function equipArmor({ player, survival, mobs, size }, [i, j, k], stack, position) {
   const cands = [];
   if (player && survival.health > 0 && !survival.inventory.armor[position - 1]) {
-    const q = player.position, hw = f(player.width / 2);
-    if (q.x + hw > i && q.x - hw < i + 1 && q.y + player.height > j && q.y < j + 1 && q.z + hw > k && q.z - hw < k + 1)
-      cands.push({ ref: "player", player: true, box: [q.x - hw, q.y, q.z - hw, q.x + hw, q.y + player.height, q.z + hw] });
+    const q = player.position, size = pickupSize(player.sleeping, player.width, player.height), hw = f(size.width / 2); // b105 credit105: a sleeper is a 0.2 x 0.2 box in the selector's search
+    if (q.x + hw > i && q.x - hw < i + 1 && q.y + size.height > j && q.y < j + 1 && q.z + hw > k && q.z - hw < k + 1)
+      cands.push({ ref: "player", player: true, box: [q.x - hw, q.y, q.z - hw, q.x + hw, q.y + size.height, q.z + hw] });
   }
   const all = [...(player ? [{ ref: "player", player: true, box: [player.position.x, player.position.y, player.position.z, player.position.x, player.position.y, player.position.z] }] : []), ...(mobs?.entities ?? []).map((e) => ({ ref: e, box: [e.x, e.y, e.z, e.x, e.y, e.z] }))];
   for (const e of mobs?.entities ?? []) { const c = mobCandidate(e, [i, j, k], position, size); if (c) cands.push(c); }

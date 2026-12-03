@@ -1,0 +1,78 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { World } from "./world.js";
+import { DedicatedSimulation } from "./multiplayer/simulation.js";
+import { IDLE_INPUT } from "./multiplayer/protocol.js";
+import { makeStack } from "./inventory.js";
+import { equipArmor } from "./sp-dispense76.js";
+import { ItemEntities } from "./item-entities.js";
+import { tickEntitySimulation } from "./entity-simulation.js";
+
+const key = (n) => `00000000-0000-0000-0000-${String(n).padStart(12, "0")}`;
+function server() {
+  const world = new World("credit105");
+  for (let x = 40; x <= 90; x++) for (let z = 40; z <= 90; z++) for (let y = 9; y <= 20; y++) world.put(x, y, z, y === 9 ? 1 : 0, 0, false);
+  world.spawn = () => ({ x: 64.5, y: 10, z: 64.5 });
+  const sim = new DedicatedSimulation({}, { world, mobs: true, gameMode: "survival" });
+  sim.mobs.mobs.entities.length = 0; sim.mobs.spawning = false;
+  const p = sim.addPlayer("p0", "Alex", key(1)); p.position.copy({ x: 64.5, y: 10, z: 64.5 }); p.previous.copy(p.position);
+  sim.input(p.id, { type: "input", controls: { ...IDLE_INPUT }, yaw: 0, pitch: 0, current: 0, hotbar: Array(9).fill(null) });
+  for (let i = 0; i < 3; i++) sim.tick();
+  return { sim, p };
+}
+const count = (p) => p.survival.inventory.main.filter(Boolean).length;
+// yz.e() builds the collision list from boundingBox.expand(1, 0.5, 1) of the CURRENT box; sleepInBedAt did setSize(0.2, 0.2). An item 1.3 away in x is inside the grown standing box (1.425 with the item's half 0.125) and outside the sleeper's (1.225).
+function pickupAt(sleeping) {
+  const { sim, p } = server();
+  p.sleeping = sleeping;
+  const e = sim.items.spawn({ id: 1, count: 1, damage: 0 }, p.position.x + 1.3, p.position.y, p.position.z, { motion: [0, 0, 0] });
+  e.delay = 0;
+  sim.serverItems.pickup(p, [e.eid], null);
+  return count(p);
+}
+test("credit105: the client's pickup message: a standing player takes an item 1.3 away, a sleeper does not", () => {
+  assert.equal(pickupAt(false), 1);
+  assert.equal(pickupAt(true), 0);
+});
+test("credit105: the server's orb pass collects with the sleeper's 0.2 box", () => {
+  for (const [sleeping, w] of [[false, 0.6], [true, 0.2]]) {
+    const { sim, p } = server(); p.sleeping = sleeping;
+    const seen = []; const collect = sim.serverItems.xp.collect.bind(sim.serverItems.xp);
+    sim.serverItems.xp.collect = (pos, width, height) => { seen.push([width, height]); return collect(pos, width, height); };
+    sim.serverItems.tickOrbs(0);
+    assert.deepEqual(seen.map(([a]) => +a.toFixed(2)), [w]);
+    assert.equal(+seen[0][1].toFixed(2), sleeping ? 0.2 : 1.8);
+  }
+});
+test("credit105: a stuck arrow 1.45 away (inside the grown standing box) is not taken by a sleeper (tick pass)", () => {
+  for (const sleeping of [false, true]) {
+    const { sim, p } = server(); p.sleeping = sleeping;
+    const arrows = sim.dispense.arrows;
+    const a = arrows.make({ x: p.position.x + 1.45, y: p.position.y + 0.5, z: p.position.z, mx: 0, my: 0, mz: 0, yaw: 0, pitch: 0 }, arrows.rng(), { inGround: true, pickup: 1, shooter: null });
+    a.shake = 0; arrows.list.push(a);
+    sim.dispense.collectArrows(sim.dispense);
+    assert.equal(a.dead === true, !sleeping, sleeping ? "a sleeper's 0.2 box does not reach it" : "a standing player takes it");
+  }
+});
+test("credit105: dispenser armour: the selector searches the sleeper's 0.2 x 0.2 box (server)", () => {
+  for (const sleeping of [false, true]) {
+    const { sim, p } = server(); p.sleeping = sleeping; p.position.copy({ x: 64.8, y: 10, z: 64.5 });
+    assert.equal(sim.dispense.equip([65, 10, 64], makeStack(298, 1), 4), !sleeping);
+  }
+});
+test("credit105: dispenser armour: the selector searches the sleeper's 0.2 x 0.2 box (single player)", () => {
+  for (const sleeping of [false, true]) {
+    const survival = { health: 20, inventory: { armor: [null, null, null, null] } };
+    const ok = equipArmor({ player: { position: { x: 64.8, y: 10, z: 64.5 }, width: 0.6, height: 1.8, sleeping }, survival, mobs: { entities: [] }, size: () => [0.6, 1.8] }, [65, 10, 64], makeStack(298, 1), 4);
+    assert.equal(ok, !sleeping);
+  }
+});
+test("credit105: single player item pickup uses the sleeper's box", () => {
+  for (const sleeping of [false, true]) {
+    const items = new ItemEntities(), taken = [];
+    const e = items.spawn({ id: 1, count: 1, damage: 0 }, 65.8, 10, 64.5, { motion: [0, 0, 0] }); e.delay = 0;
+    const survival = { health: 20, inventory: { add: (s) => { taken.push(s); return 0; } } };
+    tickEntitySimulation({ world: new World("credit105sp"), items, primed: [], projectiles: { tick() {}, drain: () => [] }, arrows: { tick() {}, collect: () => 0, list: [] }, mobs: null, survival, position: { x: 64.5, y: 10, z: 64.5 }, width: 0.6, height: 1.8, sleeping });
+    assert.equal(taken.length, sleeping ? 0 : 1);
+  }
+});

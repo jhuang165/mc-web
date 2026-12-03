@@ -1,4 +1,5 @@
 import { refreshResources, onResourcesRefreshed } from "./resource-refresh.js"; // first: registers every pack-dependent texture as it loads
+import { pickupSize } from "./sleeper-eye.js"; // b105 credit105
 import { cartInventoryAt } from "./cart-inventory.js";
 import { heldLightCell } from "./held-light.js";
 import { isStemCake, popDrops } from './stems-cake.js';
@@ -778,7 +779,8 @@ function syncMultiplayerItems(list) {
   scene.setDrops(takenDrops.size ? items.items.filter(e => !takenDrops.has(e.eid)) : items.items);
   if (!multiplayer?.ready) return; // b85 pickup85: EntityItem.onCollideWithPlayer has no game-mode test; a Creative player collects too
   const inv = survival.inventory, wanted = [], fits = [], byStack = new Map(items.items.map(e => [e.stack, e]));
-  items.collect(position, PHYSICS.width, PHYSICS.height, stack => {
+  const pick = pickupSize(bedSleep.sleeping, PHYSICS.width, PHYSICS.height); // b105 credit105
+  items.collect(position, pick.width, pick.height, stack => {
     const e = byStack.get(stack);
     const fit = e ? pickupFit(inv, stack) : 0; // a partial fit takes part of the stack and leaves the rest on the ground
     if (e && fit > 0 && !(requestedPickups.get(e.eid) > tickCounter - 10)) { wanted.push(e.eid); fits.push(fit); requestedPickups.set(e.eid, tickCounter); }
@@ -1876,7 +1878,7 @@ async function launch(record, prepared, { slice = false } = {}) {
         setAir: (x, y, z) => { const old = world.get(x, y, z); world.set(x, y, z, 0, true, 0); redstoneRuntime.fluidChanges([[x, y, z, old, 0]]); },
         // b76 spdispense76 (sp-dispense76.js): the replaceable-block rule and the Nether's fizz of ItemBucket.tryPlaceContainedLiquid, and armour worn by the player or a loot-picking mob in front
         isReplaceable: (id, w, x, y, z) => replaceableCell(world, x, y, z), nether: () => !!world.isHell, fizz: (x, y, z) => netherFizz((name, px, py, pz, volume, pitch) => sounds.play(name, { volume, pitch, position: { x: px, y: py, z: pz } }), x, y, z),
-        armorType: (stack) => ITEMS[stack.id]?.armor, equip: (cell, stack, slot) => { const ok = equipArmor({ player: { position, width: PHYSICS.width, height: PHYSICS.height }, survival, mobs, size: (m) => mobs.size(m) }, cell, stack, slot); if (ok) saved = false; return ok; },
+        armorType: (stack) => ITEMS[stack.id]?.armor, equip: (cell, stack, slot) => { const ok = equipArmor({ player: { position, width: PHYSICS.width, height: PHYSICS.height, sleeping: bedSleep.sleeping }, survival, mobs, size: (m) => mobs.size(m) }, cell, stack, slot); if (ok) saved = false; return ok; },
         setFire: (x, y, z) => { fire.ignite(x, y, z); },
         breakBlock: (x, y, z) => { const b = world.get(x, y, z); if (b) fluids.wash(x, y, z, b); },
         boneMeal: (x, y, z, original, rand) => { const g = useBoneMeal({ world, trees, farming, flowers: FLOWERS, grassRandom: boneRandom, items, rand }, x, y, z); for (const q of g.changed) scene.updateBlock(q[0], q[2], q[1]); if (g.farm) applyFarmUpdates(farming.drain()); return g.used; }, // b67 bonemeal3: ItemDye.func_150919_a, world Random from the dispenser
@@ -3344,7 +3346,7 @@ function tickSurvival(inWater, oldPosition, inLavaNow = false) {
     },
   };
   entityTick = { state: { world, items, primed, projectiles, arrows, rockets, mobs, xpOrbs, falling, survival, position, sneaking: !!motion.sneaking, onGround: grounded, flying,
-    minecarts, boats, hanging, velocity, rider, alive: survival.health > 0, width: PHYSICS.width, height: PHYSICS.height }, hooks: {
+    minecarts, boats, hanging, velocity, rider, alive: survival.health > 0, width: PHYSICS.width, height: PHYSICS.height, sleeping: bedSleep.sleeping }, hooks: {
     carts: cartHooks,
     boats: boatHooks,
     // the live rocket's hooks (fireworks-live.js): the 32-block ring, the 64-block tracking range for status 17, sounds and sparks; the client rocket copies draw the trail and the explosion (object-tracker.js)

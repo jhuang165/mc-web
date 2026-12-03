@@ -6,10 +6,11 @@
 // With no dropped item in reach the old arrow-only path (Arrows.collect) runs unchanged. Orbs compete only with orbs (xpCooldown, executed), so they keep their own pass (tickOrbs).
 import { collectPickups } from '../pickup-order.js';
 import { PHYSICS } from '../world.js';
+import { pickupSize } from '../sleeper-eye.js'; // b105 credit105
 
 const q = Math.fround;
 // The player's box (width 0.6F, height 1.8F) from his feet.
-export function playerBox(p) { const hw = q(0.3), at = p.position; return [at.x - hw, at.y, at.z - hw, at.x + hw, at.y + q(1.8), at.z + hw]; }
+export function playerBox(p) { const at = p.position, { width, height } = pickupSize(!!p.sleeping, q(0.6), q(1.8)), hw = q(width / 2); return [at.x - hw, at.y, at.z - hw, at.x + hw, at.y + height, at.z + hw]; } // b105 credit105: a sleeper's 0.2 x 0.2 box
 export const ridingBoxOf = (sim, p) => (p.dimension | 0 ? sim.dimensions?.state?.(p.dimension | 0)?.vehicles : sim.vehicles)?.ridingBox?.(p) ?? null;
 
 /**
@@ -18,10 +19,10 @@ export const ridingBoxOf = (sim, p) => (p.dimension | 0 ? sim.dimensions?.state?
  */
 export function pickupPass(sim, lane, p, box, ridingBox, only = null) {
   const items = sim.items, arrows = lane.arrows, auth = sim.serverItems.authority(p);
-  const reach = auth && items.items.length > 0 && items.pickupCandidates(p.position, PHYSICS.width, PHYSICS.height).some((c) => !only || only.has(c.ref));
+  const size = pickupSize(!!p.sleeping, PHYSICS.width, PHYSICS.height), reach = auth && items.items.length > 0 && items.pickupCandidates(p.position, size.width, size.height).some((c) => !only || only.has(c.ref));
   if (!reach) return only ? 0 : arrows.collect(box, p.survival, undefined, ridingBox); // the arrow-only path of the tick
   const byStack = new Map(items.items.map((e) => [e.stack, e]));
-  const got = collectPickups({ items, arrows, survival: p.survival, feet: p.position, width: PHYSICS.width, height: PHYSICS.height, playerBox: box, ridingBox, keepItem: only ? (e) => only.has(e) : null,
+  const got = collectPickups({ items, arrows, survival: p.survival, feet: p.position, width: size.width, height: size.height, playerBox: box, ridingBox, keepItem: only ? (e) => only.has(e) : null,
     add: (stack) => sim.serverItems.takeItem(p, byStack.get(stack), stack, Infinity, true) });
   return got.items.length + got.arrows;
 }

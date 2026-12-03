@@ -4,6 +4,8 @@
 // so the eye of a sleeper is posY + 1.62 = minY + 0.2 + 1.62. Explosion.doExplosionA, canEntityBeSeen and the use-entity reach read posY and posY + getEyeHeight.
 const f = Math.fround;
 export const SLEEP_Y_OFFSET = f(0.2), PLAYER_EYE = f(1.62), SLEEP_BOX = f(0.2);
+// b105 credit105 (bytecode-read yz.e() 306-357: the collision list is boundingBox.expand(1, 0.5, 1) of the current box, sleeping or not): a lying player collects with the 0.2 x 0.2 box.
+export const pickupSize = (sleeping, width, height) => (sleeping ? { width: SLEEP_BOX, height: SLEEP_BOX } : { width, height });
 // `y` is the port's box minY (position.y).
 export const serverPosY = (y, sleeping) => (sleeping ? y + SLEEP_Y_OFFSET : y);
 export const serverEyeY = (y, sleeping) => serverPosY(y, sleeping) + PLAYER_EYE;
