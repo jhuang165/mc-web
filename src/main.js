@@ -202,7 +202,7 @@ import { namedTitle, pruneTableNames } from "./tile-names.js";
 import { ContainerScreen, makeStack, copyStack } from "./inventory.js";
 import { CreativeScreen, CREATIVE_TABS, SEARCH, SURVIVAL_TAB, tabArea, itemTab, GUI_WIDTH } from "./creative.js";
 import { ItemEntities } from "./item-entities.js";
-import { Projectiles, mobTargets, thrownHit, forgetOwnerBodies, saveTntPlacer, loadTntPlacer } from "./projectiles.js";
+import { Projectiles, mobTargets, thrownHit, forgetOwnerBodies, saveTntPlacer, loadTntPlacer, giveStashDeathBody } from "./projectiles.js";
 import { EyesOfEnder, spawnEyeShatter, spawnEyeTrail } from "./eye-of-ender-live.js";
 import { MapsClock } from "./maps-clock-live.js";
 import { ITEM_FILLED_MAP, mapStore } from "./maps.js";
@@ -3097,7 +3097,7 @@ function showGameOver() {
 // when the respawn finishes (the Overworld's) and, for a Nether/End death, to the live lists he leaves behind.
 let pendingDeathBody = null;
 function deathBodyHere() { return { corpseOf: "player", dead: true, position: { x: position.x, y: position.y, z: position.z }, survival: { creative: !!survival.creative, held: survival.held ? { ...survival.held } : null, health: 0, inventory: { armor: (survival.inventory?.armor ?? []).map((a) => (a ? { ...a } : a)) } } }; } // b94 credit94: armour left after the death drop (keepInventory keeps it) for Bane on the body's arrows
-function giveDeathBody(body) { for (const b of projectiles.balls) if (!b.dead && !b.dispensed) b.ownerBody ??= body; for (const b of mobs?.potions?.projectiles?.balls ?? []) if (!b.dead && b.owner === "player") b.ownerBody ??= body; for (const a of arrows.list) if (!a.dead && a.shooter === "player") a.ownerBody ??= body; for (const e of primed) if (e.placer === "player") e.placerBody ??= body; }
+function giveDeathBody(body) { for (const b of projectiles.balls) if (!b.dead && !b.dispensed) b.ownerBody ??= body; for (const b of mobs?.potions?.projectiles?.balls ?? []) if (!b.dead && b.owner === "player") b.ownerBody ??= body; for (const a of arrows.list) if (!a.dead && a.shooter === "player") a.ownerBody ??= body; for (const e of primed) if (e.placer === "player") e.placerBody ??= body; giveStashDeathBody(active, body); } // b106 spcopy106: the other dimensions' stashed TNT too
 async function respawnPlayer() {
     if (dimensionOf(active)) { // died in the Nether/End: back to the Overworld, then the usual respawn below
       if (!multiplayer) { pendingDeathBody = deathBodyHere(); giveDeathBody(pendingDeathBody); }

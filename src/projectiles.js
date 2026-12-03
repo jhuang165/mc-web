@@ -415,6 +415,15 @@ export function saveTntPlacer(t) {
   const body = t.placerBody ? saveOwnerBody({ ownerBody: t.placerBody }).ownerBody : null;
   return { placer: "player", ...(body ? { placerBody: body } : {}) };
 }
+// b106 spcopy106: the player dies and respawns while another dimension's stash holds his primed TNT. The placer field there still points at the old EntityPlayerMP (no `new mw`
+// outside respawn, b105), so the stash record gets the dead body; a record that already has one keeps it. Returns how many records changed.
+export function giveStashDeathBody(root, body) {
+  const saved = saveOwnerBody({ ownerBody: body }).ownerBody;
+  if (!saved) return 0;
+  let n = 0;
+  for (const blob of Object.values(root?.dimensions ?? {})) for (const t of Array.isArray(blob?.state?.tnt) ? blob.state.tnt : []) if (t?.placer === "player" && !t.placerBody) { t.placerBody = structuredClone(saved); n++; }
+  return n;
+}
 export function loadTntPlacer(d, keep = true) {
   if (!keep || d?.placer !== "player") return {};
   const body = d.placerBody ? loadOwnerBody({ ownerBody: d.placerBody }).ownerBody : null;
