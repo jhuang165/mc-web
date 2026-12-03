@@ -266,18 +266,20 @@ export function cartFromNbt(tag, type, { shiftX = 0, shiftZ = 0, lost = () => {}
   if (type === 6) {
     // CommandBlockLogic.readDataFromNBT (agp.b), the one reader of tile and cart (b95 tiles95, executed on the tile): Command through getString (any tag), CustomName
     // when a string tag (an empty name kept), TrackOutput only from a byte tag (an int 0 is ignored).
-    cart.command = { command: getStringAny(tag, 'Command'), successCount: get(tag, 'SuccessCount', NBT.INT, 0) };
+    cart.command = { command: getStringAny(tag, 'Command'), successCount: get(tag, 'SuccessCount', NBT.INT, 0), customName: '@', trackOutput: true }; // b105 entnbt105 (executed): the logic's defaults are "@" and TrackOutput true (the cart saved no name and crashed the export)
     if (tag.get('CustomName')?.type === NBT.STRING) cart.command.customName = tag.get('CustomName').value;
     if (tag.get('TrackOutput')?.type === NBT.BYTE) cart.command.trackOutput = get(tag, 'TrackOutput', NBT.BYTE, 1) !== 0;
     const last = get(tag, 'LastOutput', NBT.STRING);
-    if (typeof last === 'string') cart.command.lastOutput = last;
+    if (typeof last === 'string' && last !== '') cart.command.lastOutput = normalizeLastOutput(last); // b105 entnbt105 (executed): fk.a(LastOutput) then fk.a(component) on save, so a bare string saves as its JSON ("out" with quotes)
   }
   if (isContainerType(type)) for (const entry of compounds(tag, 'Items')) {
     const slot = get(entry, 'Slot', NBT.BYTE, 0) & 255, id = get(entry, 'id', NBT.SHORT), count = get(entry, 'Count', NBT.BYTE, 0);
-    if (slot >= slotCount(type) || !Number.isInteger(id) || count <= 0) { lost(`cart slot ${slot}`); continue; }
-    const item = { slot, id, damage: get(entry, 'Damage', NBT.SHORT, 0), count };
+    if (slot >= slotCount(type) || !Number.isInteger(id) || id === 0) { lost(`cart slot ${slot}`); continue; } // b105 entnbt105 (executed): EntityMinecartContainer keeps Count 0 and negative stacks as read (loadItemStackFromNBT), and an id 0 entry holds nothing
+    const item = { slot, id, damage: Math.max(0, get(entry, 'Damage', NBT.SHORT, 0)), count }; // setItemDamage: a negative Damage reads 0 (executed)
     const nbt = get(entry, 'tag', NBT.COMPOUND);
     if (nbt) readItemTag(item, nbt);
+    const dup = cart.items.findIndex((x) => x.slot === slot); // a later entry for the same slot replaces the earlier one (setInventorySlotContents)
+    if (dup >= 0) cart.items.splice(dup, 1);
     cart.items.push(item);
   }
   return cart;
