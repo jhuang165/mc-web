@@ -150,8 +150,8 @@ export function dropEquipment(gear, rand, { playerHit = false, looting = 0 } = {
       const k = Math.max(max - 25, 1);
       drop.damage = Math.max(1, Math.min(k, max - rand.nextInt(rand.nextInt(k) + 1)));
     }
-    // Entity.entityDropItem refuses a stackSize 0 stack (a Thorns-broken piece) after the rolls (probed, zero-stacks-reference.json mobDrop).
-    if ((s.count ?? 1) > 0) out.push(drop);
+    // Entity.entityDropItem refuses a stackSize 0 stack (a Thorns-broken piece) after the rolls and nothing else: a negative or above-64 Count drops whole (probed, zero-stacks-reference.json mobDrop, tiles106-reference.json mob).
+    if ((s.count ?? 1) !== 0) out.push(drop);
   });
   return out;
 }
@@ -198,7 +198,7 @@ export function pickUpItem(gear, candidate, rand) {
   const slot = armorPosition(candidate), current = gear.equipment[slot];
   if (!prefersPickup(slot, current, candidate)) return null;
   let dropped = null;
-  if (current && f(rand.nextFloat() - f(0.1)) < gear.dropChances[slot] && (current.count ?? 1) > 0) dropped = current; // entityDropItem refuses stackSize 0
+  if (current && f(rand.nextFloat() - f(0.1)) < gear.dropChances[slot] && (current.count ?? 1) !== 0) dropped = current; // entityDropItem refuses stackSize 0 only
   gear.equipment[slot] = cloneStack(candidate);
   gear.dropChances[slot] = 2;
   return { slot, dropped };
@@ -226,8 +226,8 @@ export function readGear(saved) {
   if (Array.isArray(saved.equipment)) saved.equipment.slice(0, 5).forEach((s, i) => {
     if (!s || !Number.isInteger(s.id) || s.id <= 0 || s.id > 4095) return;
     const max = maxDamage(s.id);
-    // ItemStack.loadItemStackFromNBT keeps Count 0 (a Thorns-broken piece; probed, zero-stacks-reference.json mobNbt).
-    gear.equipment[i] = { id: s.id, count: Number.isFinite(s.count) ? Math.max(0, Math.min(64, s.count | 0)) : 1, damage: Math.max(0, Math.min(max || 32767, Number.isFinite(s.damage) ? s.damage | 0 : 0)),
+    // ItemStack.loadItemStackFromNBT keeps the Count byte whole (0 for a Thorns-broken piece, above 64 and negative: zero-stacks-reference.json mobNbt, tiles106-reference.json mob).
+    gear.equipment[i] = { id: s.id, count: Number.isFinite(s.count) ? s.count | 0 : 1, damage: Math.max(0, Math.min(max || 32767, Number.isFinite(s.damage) ? s.damage | 0 : 0)),
       ...(Array.isArray(s.enchantments) && s.enchantments.length ? { enchantments: s.enchantments.filter((e) => Number.isInteger(e?.id) && Number.isInteger(e?.lvl)).map((e) => enchPair(e)) } : {}), ...skullFields(s) };
   });
   if (Array.isArray(saved.dropChances)) saved.dropChances.slice(0, 5).forEach((c, i) => { if (Number.isFinite(c)) gear.dropChances[i] = f(c); });

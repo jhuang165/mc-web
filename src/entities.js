@@ -1410,7 +1410,7 @@ export class EntityWorld {
     const held = e.equipment?.[0];
     for (const stack of pickUpLoot(e, items.items, box, (item) => items.box(item), entityRandom(e), (item) => { this.itemPickedUp?.(e, item); if (item.thrower && item.stack?.id === 303) this.thrownDiamond?.(item.thrower, item); })) { // b79: mplanes79 S0D + spswing79 diamondsToYou (live 303 = native diamond 264)
       const live = toLiveStack(stack);
-      if (live) this.events.push({ drop: live.id, count: 1, ...(live.damage ? { damage: live.damage } : {}), ...(live.enchantments ? { enchantments: live.enchantments } : {}), position: { x: e.x, y: e.y, z: e.z } });
+      if (live) this.events.push({ drop: live.id, count: 1, ...(live.count !== undefined && live.count !== 1 ? { stackCount: live.count } : {}), ...(live.damage ? { damage: live.damage } : {}), ...(live.enchantments ? { enchantments: live.enchantments } : {}), position: { x: e.x, y: e.y, z: e.z } });
     }
     this.ai.brains?.get?.(e)?.syncCombatTask?.(e.equipment?.[0] !== held); // setCurrentItemOrArmor(0) re-runs setCombatTask even for another sword
   }
@@ -1809,8 +1809,8 @@ export class EntityWorld {
     // ... and only while gamerule doMobLoot is true (dropFewItems, dropEquipment and the rare drop alike); each item joins the list now (emitLoot).
     if ((e.growingAge >= 0 || e.type === "zombie" || e.type === "pigman") && gameRule("doMobLoot")) {
       const at = { x: e.x, y: e.y, z: e.z };
-      for (const [drop, damage, enchantments] of mobDrops(e, { playerHit: e.recentlyHit > 0, burning: e.fire > 0, bySkeleton: killerType === "skeleton" || killerType === "wither_skeleton", looting: source.player ? source.looting || 0 : 0, toLive: toLiveStack }, entityRandom(e)))
-        this.emitLoot({ drop, count: 1, ...(damage ? { damage } : {}), ...(enchantments ? { enchantments } : {}), position: at });
+      for (const [drop, damage, enchantments, stackCount] of mobDrops(e, { playerHit: e.recentlyHit > 0, burning: e.fire > 0, bySkeleton: killerType === "skeleton" || killerType === "wither_skeleton", looting: source.player ? source.looting || 0 : 0, toLive: toLiveStack }, entityRandom(e)))
+        this.emitLoot({ drop, count: 1, ...(stackCount !== undefined ? { stackCount } : {}), ...(damage ? { damage } : {}), ...(enchantments ? { enchantments } : {}), position: at });
     }
     // b94 entnbt94: a live mob loaded with a DeathTime keeps counting from it (executed: it stays put while alive); 20 or more never reaches the removal
     if (Number.isInteger(e.deathKept) && e.type !== "ender_dragon") { if (e.deathKept < 20) { e.death = e.deathKept; delete e.deathKept; } else e.death = 0; } else e.death = 0;
