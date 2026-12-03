@@ -28,7 +28,8 @@ export class Experience {
  // (field_82249_h, not saved) is within 100 ticks of ticksExisted. Returns the volume or 0.
  levelUp(oldLevel,ticks){const f=Math.fround;for(let l=oldLevel+1;l<=this.level;l++)if(l%5===0&&f(this.lastLevelUp||0)<f(ticks)-100){this.lastLevelUp=ticks;return f(f(l>30?1:f(l/30))*f(0.75));}return 0;}
  // b100 entnbt100 (bytecode-read yz.e): getExperiencePoints is int level * 7 (wraps), 100 when that is above 100; a negative level (or a wrapped product) gives a negative count, which drops nothing (onDeathUpdate loops while > 0).
- death(){const p=Math.imul(this.level|0,7),dropped=p>100?100:p;this.total=0;this.levelState=false;this.update();return dropped;}
+ deathPoints(){const p=Math.imul(this.level|0,7);return p>100?100:p;} // b105 console105 (bytecode-read yz.e): the orb count from the level at the time, nothing is cleared (the dead EntityPlayerMP keeps its experience until the respawn)
+  death(){const dropped=this.deathPoints();this.total=0;this.levelState=false;this.update();return dropped;}
  serialize(){return{total:this.total,score:this.score,...(this.levelState?{level:this.level,progress:Number.isFinite(this.progress)?this.progress:String(this.progress)}:{})};}
 }
 export const splitExperience=n=>{const out=[];for(const size of [2477,1237,617,307,149,73,37,17,7,3,1])while(n>=size){out.push(size);n-=size;}return out;};

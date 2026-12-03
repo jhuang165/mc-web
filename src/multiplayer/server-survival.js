@@ -126,16 +126,17 @@ export class ServerSurvival {
     const s = p.survival, items = this.sim.items, v = (p.vitals ??= { sent: null });
     if (p.name === 'Notch') items.dropPlayer(makeStack(APPLE, 1), p.position, p.yaw, p.pitch, true, false);
     v.die = true; v.keep = this.keepInventory(); // the S19 status 3 message tells the client whether its own inventory goes
+    p.deathXp = { ticks: 0 }; // b105 console105 (bytecode-read sv.aF): the orbs come at deathTime 20 from the level and the keepInventory rule of that tick; the experience is not cleared at death (clonePlayer / a new EntityPlayerMP at the respawn)
     if (v.keep) return;
     for (const stack of s.inventory.takeAll()) items.dropPlayer(stack, p.position, p.yaw, p.pitch, true, true);
-    p.deathXp = { ticks: 0, value: p.experience?.death() ?? 0 };
   }
   tickDeath(p) {
     p.deathTime = (p.deathTime ?? 0) + 1; // b88 boatray88: sv.aF's ++deathTime (processPlayer's onUpdateEntity); setDead at 20 (boat-place-entities.js playerListed)
     const d = p.deathXp;
     if (!d || ++d.ticks < DEATH_XP_TICKS) return;
     p.deathXp = null;
-    if (String(this.sim.gameRules?.doMobLoot ?? 'true').toLowerCase() === 'true' && d.value > 0) this.sim.serverItems.xp.spawn(d.value, p.position);
+    const value = this.keepInventory() ? 0 : p.experience?.deathPoints() ?? 0; // yz.e: 0 under keepInventory, read now
+    if (String(this.sim.gameRules?.doMobLoot ?? 'true').toLowerCase() === 'true' && value > 0) this.sim.serverItems.xp.spawn(value, p.position);
   }
   /**
    * S19 status 2 (a fresh hit) comes from the hurt sound Survival.damage queued; it is drained here since the tick clears them. Status 3 is set by dropOnDeath (EntityPlayerMP.onDeath).
