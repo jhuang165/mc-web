@@ -27,3 +27,7 @@
 - Not run in a browser: the main.js hunks, void fog in a creative/survival-flag mismatch, S07 respawn.
 - `flying` (main.js local) is still taken from the S39 only; a native S07 clears isFlying, which the server's `flying: false` already provides.
 - Server-side creative-flag reads (Block.onBlockHarvested drops, ItemStack.damageItem) belong to server code, which reads the server mode; not audited for the client.
+
+## Jar scan result (completed after the first draft; Bytecode-read, all 1783 classes, `getfield yw.a..e`)
+- Client-run readers beyond those above: `yz.q(sa)` (interactWith: restores/keeps the stack by `isCreativeMode`) - the port does not predict entity interaction on the multiplayer client (server decides, S2F follows), so nothing to fix; `yz.D()` (portal wait, disableDamage) and `sv.C()` / `yz.a(float)` (drowning, exhaustion) act on the server's player; `yz.g_`, `yz.aC`, `yz.as`, `yz.e`, `sv.e` read isFlying (the port's `flying` copy); `yz.b(float)` (fall) reads allowFlying; `yz.e(III)` / `yz.a(IIIIadd)` read allowEdit (consistent with the mode). `hk`, `jh` (S39 / C13 ctor), `nh` (server C13 handler) are the packets.
+- Server-side only: item `a(add, ahb, yz)` classes (batch 103), Block harvest/activate classes, entity `c(yz)` / `a(yz)` interact handlers (leash, mounts), `zw` / `zc` (item entity pickup).
