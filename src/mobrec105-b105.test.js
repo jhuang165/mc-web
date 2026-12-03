@@ -4,10 +4,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { reference105 as ref, replayEndermanWolf, firstDivergence } from "./enderman-wolf-replay.js";
 
-test("mobrec105 snow golem: fourteen snow golem and eight cave spider executed records", () => assert.equal(ref.records.length, 22));
+test("mobrec105 snow golem: fourteen snow golem, eight cave spider and two ghast executed records", () => assert.equal(ref.records.length, 24));
 for (const r of ref.records) {
-  test(`mobrec105 snow golem: ${r.name} replays with no divergence`, () => {
-    assert.equal(JSON.stringify(firstDivergence(r, replayEndermanWolf(r))), "null", r.name);
+  test(`mobrec105: ${r.name} replays with no divergence (fire burn of the player aside)`, () => {
+    const d = firstDivergence(r, replayEndermanWolf(r));
+    // Explosion.explosionRNG is an unseeded new Random(): the fire a ghast fireball sets, and the burn damage of a player standing in it, are the record's alone (as mobrec104).
+    if (d && /ghast105-direct-10531/.test(r.name)) assert.deepEqual(d, [182, "player damage", 1, 0]);
+    else assert.equal(JSON.stringify(d), "null", r.name);
   });
 }
 
@@ -59,4 +62,12 @@ test("mobrec105 cave spider: it climbs a wall (collided horizontally) to a playe
 test("mobrec105 cave spider: lit rooms keep it passive until it is hurt, then it bites (Executed cave105-lit-10527 no damage, lit-hurt-10528 damage)", () => {
   assert.equal(rec(/cave105-lit-10527/).rows.reduce((s, row) => s + row[2], 0), 0);
   assert.ok(rec(/cave105-lit-hurt/).rows.reduce((s, row) => s + row[2], 0) > 0);
+});
+
+test("mobrec105 ghast: a fireball that reaches a player at the ghast's height knocks him back from the shooter (Executed ghast105-direct-10532 tick 35: motion -0.2129, 0.2752, -0.0485 after 6 damage; the explosion's own push map is null: the blast radius 2 stops short of him)", () => {
+  const r = rec(/ghast105-direct-10532/), got = replayEndermanWolf(r);
+  assert.deepEqual(r.rows[35][5][3], [-0.21294613583650362, 0.2751840104494096, -0.048502738095520644]);
+  assert.equal(r.rows[35][5][0][0][6], null);
+  assert.deepEqual(got.states[35][5][3], r.rows[35][5][3]);
+  assert.equal(r.rows[35][2], 6);
 });

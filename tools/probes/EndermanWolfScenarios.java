@@ -517,6 +517,10 @@ public class EndermanWolfScenarios {
     int[][] slabs = {{72, 0, 50, 72, 0, 80, 44, 8}, {72, 1, 50, 72, 3, 80, 1, 0}};
     EndermanWolfProbe.scenario("b97mr-cave105-slab-10526", 10526, 240, "JB", new double[][] {{68.5, 64.5}, {68.5, 66.5}, {78.5, 64.5}}, new String[] {"0 look 90 0"}, new int[0][0], slabs, false, 0);
     sc88("b97mr-cave105-lit-10527", 10527, 200, "J", new double[][] {{68.5, 64.5}, {64.5, 64.5}}, 15, "0 look 90 0", "100 hit 0 0 1");
+    // Part three: a ghast shooting a player on a pillar at its own height, so the fireball reaches him and its blast pushes him (Explosion.func_77279_a knockback map entry, the S27 the server sends).
+    int[][] pillar = {{64, 11, 64, 64, 11, 64, 1, 0}};
+    sc93("b97mr-ghast105-direct-10531", 10531, 200, "d", new double[][] {{84.5, 64.5, 12.0}, {64.5, 64.5, 12.0}}, false, pillar);
+    sc93("b97mr-ghast105-direct-10532", 10532, 200, "d", new double[][] {{80.5, 64.5, 12.0}, {64.5, 64.5, 12.0}}, false, pillar, "40 look 90 0");
     sc88("b97mr-cave105-lit-hurt-10528", 10528, 200, "J", new double[][] {{68.5, 64.5}, {64.5, 64.5}}, 15, "0 look 90 0", "40 melee 0");
   }
   // Batch 104 (mobrec104, EW_B104=1 with b97mr): a ghast (d) against a survival player: it flies, charges and shoots at 64 blocks with line of sight; the player walks out of range, switches to creative or dies.
