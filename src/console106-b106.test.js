@@ -63,3 +63,14 @@ test("an effect added and removed inside one tick sends S1D then S1E (mw.a(rw), 
   fx.add({ id: 3, amplifier: 0, duration: 100 }); // a plain add is still one S1D
   assert.deepEqual(ss.outgoing(p).map((m) => m.type + ":" + m.id), ["healthEffect:3"]);
 });
+
+test("the client keeps its experience at the death message (it empties at the respawn)", async () => {
+  const { applyHurtMessage } = await import("./multiplayer/client-health.js");
+  const { Survival } = await import("./survival.js"), { Experience } = await import("./experience.js");
+  const c = new Survival({}, "survival"), xp = new Experience(); xp.add(500);
+  applyHurtMessage(c, xp, { die: true, keep: false });
+  assert.equal(xp.total, 500);
+  assert.equal(c.xpLostAtDeath, true);
+  const k = new Survival({}, "survival"); applyHurtMessage(k, xp, { die: true, keep: true });
+  assert.notEqual(k.xpLostAtDeath, true);
+});

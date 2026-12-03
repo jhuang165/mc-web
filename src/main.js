@@ -3122,6 +3122,7 @@ async function respawnPlayer() {
     const kept = (ruleOn(active, "keepInventory") || multiplayer) && { slots: survival.inventory.serialize(), armor: survival.inventory.serializeArmor() };
     scoreboardLive.respawn(); // the new EntityPlayerMP re-sends its health criteria
     mobs?.playerJoined?.(true); // the new EntityPlayerMP takes a new entity id and joins the end of loadedEntityList (tracker-joint2-b53.test.js)
+    const xpLost = survival.xpLostAtDeath === true; // b106 console106: a multiplayer death without keepInventory empties the experience at the respawn, not at the death message (client-health.js)
     survival = new Survival({ time, slots: [], ...kept, furnaces: survival.furnaces, chests: survival.chests, dispensers: survival.dispensers, hoppers: survival.hoppers, brewing: survival.brewing }, survival.mode);
     statsLive.bind(survival);
     portalTimer.reset();
@@ -3130,7 +3131,7 @@ async function respawnPlayer() {
     survival.furnaceActive = key => !world.streaming || world.isTicking(...[key.split(",")[0],key.split(",")[2]].map(Number));
     survival.furnaceChanged = key => redstoneRuntime?.containerClosed([key]);
     updateDifficulty();
-    if (!kept) experience=new Experience();
+    if (!kept || xpLost) experience=new Experience();
     position.copy(new THREE.Vector3(...Object.values(spawn)));
     previous.copy(position);
     playerBody.reset(position, yaw, pitch);

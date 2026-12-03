@@ -86,7 +86,7 @@ test('client: Absorption and Resistance reduce the drop again, as the client dam
   assert.equal(c.clientResist, 20);
 });
 
-test('client: healthHurt gives the hurt and death sounds; a death without keepInventory empties the client copy and its XP', () => {
+test('client: healthHurt gives the hurt and death sounds; a death without keepInventory empties the client copy; its XP stays until the respawn (b106)', () => {
   const c = new Survival({}, 'survival'), xp = new Experience(); xp.add(100);
   c.inventory.main[0] = { id: 1, count: 5, damage: 0 };
   assert.deepEqual(applyHurtMessage(c, xp, { hurt: true }), ['game.player.hurt']);
@@ -95,7 +95,8 @@ test('client: healthHurt gives the hurt and death sounds; a death without keepIn
   assert.ok(c.inventory.main[0]);
   assert.deepEqual(applyHurtMessage(c, xp, { hurt: true, die: true, keep: false }), ['game.player.hurt', 'game.player.die']);
   assert.equal(c.inventory.main[0], null);
-  assert.equal(xp.total, 0);
+  assert.equal(xp.total, 100, 'b106 console106: the dead EntityPlayerSP keeps its experience until the respawn builds a new player');
+  assert.equal(c.xpLostAtDeath, true);
 });
 
 test('death drops the inventory as world items and sends the die message (keepInventory false)', () => {
