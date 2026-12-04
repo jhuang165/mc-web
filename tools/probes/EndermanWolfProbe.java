@@ -78,7 +78,8 @@ public class EndermanWolfProbe {
   static boolean B96; // batch 96 (mobrec96, b96mr): the b95mr harness with chickens (h, y chick), the held stack in row element 13, holdd/agea/egg ops
   static boolean B95; // batch 95 (mobrec95, b95mr): the b94mr harness with longer pigman and giant fights, sheep and squid
   static boolean B94; // batch 94 (mobrec94, b94mr): the b93mr harness with the wither's later behaviours (invul op, blast list with the skulls in flight)
-  static boolean B106 = System.getenv("EW_B106") != null; // batch 106 (mobrec106): row element 14 holds the arrows (zc) that updated this tick
+  static boolean B107 = System.getenv("EW_B107") != null; // batch 107 (mobrec107): riders are not updated at their own list place; the "ride" op mounts one mob on another
+  static boolean B106 = System.getenv("EW_B106") != null || System.getenv("EW_B107") != null; // batch 106 (mobrec106): row element 14 holds the arrows (zc) that updated this tick
   static boolean B93; // batch 93 (mobrec93, b93mr): the b92mr harness with squid (s), bat (b), wither skeleton (k) and wither (w) types
   static boolean B92; // batch 92 (mobrec92, b92mr): the b91mr harness whose loop also ticks the entities a split slime or magma cube spawns (World.updateEntities walks a list that grows), row element 12 holds their rows
   static java.util.ArrayList<Object> kidList = new java.util.ArrayList<>(); // b92: the split children in spawn order (World.spawned order)
@@ -189,6 +190,13 @@ public class EndermanWolfProbe {
         case 's': ents[i] = new ws(w); break; // batch 93: EntitySquid
         case 'b': ents[i] = new we(w); break; // batch 93: EntityBat (hanging at its constructor)
         case 'x': { yl sk = new yl(w); sk.c(0, new add(ade.f)); ents[i] = sk; break; } // batch 106 (mobrec106): a bow skeleton (EntitySkeleton type 0; setCurrentItemOrArmor(0, bow) builds its ranged combat task through bZ)
+        // batch 107 (mobrec107): bow skeletons with enchanted bows: 1 Power III, 2 Punch II, 7 Flame I, 9 Power II + Punch I + Flame I, 8 a wither skeleton (type 1) holding a bow (bZ checks the held item only)
+        case '1': case '2': case '7': case '8': case '9': {
+          yl sk = new yl(w); char kc = types.charAt(i); add bow = new add(ade.f);
+          if (kc == '1') bow.a(aft.v, 3); if (kc == '2') bow.a(aft.w, 2); if (kc == '7') bow.a(aft.x, 1);
+          if (kc == '9') { bow.a(aft.v, 2); bow.a(aft.w, 1); bow.a(aft.x, 1); }
+          if (kc == '8') { sk.a(1); sk.a(yj.e).a(4.0D); }
+          sk.c(0, bow); ents[i] = sk; break; }
         case 'k': { yl sk = new yl(w); sk.a(1); sk.c(0, new add(ade.q)); sk.a(yj.e).a(4.0D); ents[i] = sk; break; }
         case 'w': { xc wt = new xc(w); wt.bZ(); ents[i] = wt; break; } // batch 93: a wither just spawned (EntityWither.func_82206_m: Invul 220, a third of its health) // batch 93: a wither skeleton (EntitySkeleton.setSkeletonType(1))
         case 'i': case 'j': case 'l': case 'u': case 'v': { // batch 91: slimes of size 2 (i) and 1 (j), magma cubes of size 2 (l), 4 (u) and 1 (v); the real jump timer
@@ -304,6 +312,7 @@ public class EndermanWolfProbe {
           case "effect": ((sv) ents[Integer.parseInt(p[2])]).c(new rw(Integer.parseInt(p[3]), Integer.parseInt(p[4]), p.length > 5 ? Integer.parseInt(p[5]) : 0)); break; // addPotionEffect(id, ticks, amplifier 0; batch 89: an optional amplifier)
           case "realhp": player.a(yj.a).a(20.0); player.g(Float.parseFloat(p[2])); realHp = true; break; // batch 89: the player's max health back to 20, its health set, and no 1000 reset after each tick
           case "food": { zr fs = player.bQ(); MobMoveProbe.set(fs, "a", Integer.parseInt(p[2])); MobMoveProbe.set(fs, "b", Float.parseFloat(p[3])); if (p.length > 4) MobMoveProbe.set(fs, "c", Float.parseFloat(p[4])); break; } // batch 89: FoodStats foodLevel, saturation [, exhaustion]
+          case "ride": { sa rider = (sa) ents[Integer.parseInt(p[3])], mount = (sa) ents[Integer.parseInt(p[2])]; rider.a(mount); break; } // batch 107: "t ride mount rider": Entity.mountEntity (a spider jockey)
           case "mount": player.a((sa) ents[Integer.parseInt(p[2])]); break; // batch 47: the player mounts a horse (EntityPlayerMP.mountEntity; the network handler's position packet goes nowhere)
           case "age": ((wi) ents[Integer.parseInt(p[2])]).c(Integer.parseInt(p[3])); break; // batch 47: EntityAgeable.setGrowingAge (a foal a few ticks from growing up)
           case "temper": ((wi) ents[Integer.parseInt(p[2])]).u(Integer.parseInt(p[3])); break;
@@ -356,6 +365,7 @@ public class EndermanWolfProbe {
       for (int i = 0; i < n; i++) {
         sa e = (sa) ents[i];
         if (e.K) continue;
+        if (B107 && e.m != null && !e.m.K && e.m.l == e) continue; // batch 107: World.updateEntities skips a rider that lives and still sits on its mount (the mount's update ticks it through VillageFightProbe.update)
         e.aa++;
         VillageFightProbe.update(e);
         if (B94 && e.K) VillagerProbe.World.entities.remove(e); // batch 94: World.updateEntities takes a dead entity out of the chunk lists right after its update (the earlier probes kept the corpse in the list)
@@ -534,6 +544,6 @@ public class EndermanWolfProbe {
     if (B88) B47 = B46 = true; // b88mr: the b47 serverplayer harness (a ticked EntityPlayerMP, so its potion effects run)
     BCW = B46 || B87W || (args.length > 0 && args[0].equals("b45cw"));
     B44 = B45 || BCW || (args.length > 0 && args[0].equals("b44"));
-    if (B97 && System.getenv("EW_B106") != null) EndermanWolfScenarios.run106(); else if (B97 && System.getenv("EW_B105") != null) EndermanWolfScenarios.run105(); else if (B97 && System.getenv("EW_B104") != null) EndermanWolfScenarios.run104(); else if (B97 && System.getenv("EW_B103") != null) EndermanWolfScenarios.run103(); else if (B97 && System.getenv("EW_B100") != null) EndermanWolfScenarios.run100(); else if (B97) EndermanWolfScenarios.run97(); else if (B96) EndermanWolfScenarios.run96(); else if (B95) EndermanWolfScenarios.run95(); else if (B94) EndermanWolfScenarios.run94(); else if (B93) EndermanWolfScenarios.run93(); else if (B92) EndermanWolfScenarios.run92(); else if (B91) EndermanWolfScenarios.run91(); else if (B90) EndermanWolfScenarios.run90(); else if (B89) EndermanWolfScenarios.run89(); else if (B88) EndermanWolfScenarios.run88(); else if (B87W) EndermanWolfScenarios.run87(); else if (args.length > 0 && args[0].equals("b51sf")) EndermanWolfScenarios.run51(); else if (args.length > 0 && args[0].equals("b50lb")) EndermanWolfScenarios.run50(); else if (args.length > 0 && args[0].equals("b49po")) EndermanWolfScenarios.run49(); else if (B48) EndermanWolfScenarios.run48(); else if (B47H) EndermanWolfScenarios.run47h(); else if (B45) EndermanWolfScenarios.run45(); else if (args.length > 0 && args[0].equals("b46mp")) EndermanWolfScenarios.run46(); else if (B47) EndermanWolfScenarios.run47(); else if (B46) EndermanWolfScenarios.run46(); else if (BCW) EndermanWolfScenarios.runCW(); else if (B44) EndermanWolfScenarios.run44(); else if (args.length > 0 && args[0].equals("b43")) EndermanWolfScenarios.run43(); else EndermanWolfScenarios.run();
+    if (B97 && System.getenv("EW_B107") != null) EndermanWolfScenarios.run107(); else if (B97 && System.getenv("EW_B106") != null) EndermanWolfScenarios.run106(); else if (B97 && System.getenv("EW_B105") != null) EndermanWolfScenarios.run105(); else if (B97 && System.getenv("EW_B104") != null) EndermanWolfScenarios.run104(); else if (B97 && System.getenv("EW_B103") != null) EndermanWolfScenarios.run103(); else if (B97 && System.getenv("EW_B100") != null) EndermanWolfScenarios.run100(); else if (B97) EndermanWolfScenarios.run97(); else if (B96) EndermanWolfScenarios.run96(); else if (B95) EndermanWolfScenarios.run95(); else if (B94) EndermanWolfScenarios.run94(); else if (B93) EndermanWolfScenarios.run93(); else if (B92) EndermanWolfScenarios.run92(); else if (B91) EndermanWolfScenarios.run91(); else if (B90) EndermanWolfScenarios.run90(); else if (B89) EndermanWolfScenarios.run89(); else if (B88) EndermanWolfScenarios.run88(); else if (B87W) EndermanWolfScenarios.run87(); else if (args.length > 0 && args[0].equals("b51sf")) EndermanWolfScenarios.run51(); else if (args.length > 0 && args[0].equals("b50lb")) EndermanWolfScenarios.run50(); else if (args.length > 0 && args[0].equals("b49po")) EndermanWolfScenarios.run49(); else if (B48) EndermanWolfScenarios.run48(); else if (B47H) EndermanWolfScenarios.run47h(); else if (B45) EndermanWolfScenarios.run45(); else if (args.length > 0 && args[0].equals("b46mp")) EndermanWolfScenarios.run46(); else if (B47) EndermanWolfScenarios.run47(); else if (B46) EndermanWolfScenarios.run46(); else if (BCW) EndermanWolfScenarios.runCW(); else if (B44) EndermanWolfScenarios.run44(); else if (args.length > 0 && args[0].equals("b43")) EndermanWolfScenarios.run43(); else EndermanWolfScenarios.run();
   }
 }

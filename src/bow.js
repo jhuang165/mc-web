@@ -21,6 +21,7 @@ import { GaussianRandom, intercept, rayTraceBlocks, saveOwnerBody, loadOwnerBody
 import { aimPart } from "./dragon-parts.js";
 import { addStuckArrow } from "./stuck-arrows.js";
 import { bowEffects } from "./mob-equipment.js";
+import { WITHER_SKELETON_STATS } from "./wither-skeleton.js"; // b107 mobrec107: its 2.34 box gives the arrow its origin (EntityLivingBase.getEyeHeight = height * 0.85)
 import { arrowPunch } from "./player-knockback.js";
 import { getLootingModifier } from "./enchantments.js"; // b88 blast88
 import { applyBowEnchantments, bowEnchantments, setMobFire } from "./armor-enchantments.js";
@@ -206,7 +207,7 @@ export class Arrows {
   // the gaussian for the damage, then the pitch float.
   skeletonShoot(mob, target, scale, difficulty = 2) {
     const rand = this.rng(), mr = this.mobRand(mob),
-      h = mobArrow(rand, { x: mob.x, y: mob.y, z: mob.z, eyeHeight: f(f(1.8) * f(0.85)) }, target, f(1.6), 14 - difficulty * 4);
+      h = mobArrow(rand, { x: mob.x, y: mob.y, z: mob.z, eyeHeight: f(f(mob.type === "wither_skeleton" ? WITHER_SKELETON_STATS.height : 1.8) * f(0.85)) }, target, f(1.6), 14 - difficulty * 4);
     if (!h) return null;
     const arrow = this.make(h, rand, { shooter: mob, pickup: 0 });
     arrow.damage = skeletonDamage(mr, scale, difficulty);

@@ -543,6 +543,43 @@ public class EndermanWolfScenarios {
     sc93("b97mr-skel106-easy-10613", 10613, 260, "x", open, false, none, "0 difficulty 1");
     sc93("b97mr-skel106-two-10614", 10614, 260, "xx", new double[][] {{76.5, 64.5}, {72.5, 58.5}, {64.5, 64.5}}, false, none);
   }
+  // Batch 107 (mobrec107, EW_B107=1 with b97mr): bow skeletons with Power, Punch and Flame bows (1, 2, 7, 9) and a wither skeleton holding a bow (8) against a survival player on open ground.
+  static void run107() throws Exception {
+    if ("2".equals(System.getenv("EW_B107"))) { run107j(); return; }
+    int[][] none = new int[0][0];
+    double[][] open = {{76.5, 64.5}, {64.5, 64.5}}, near = {{70.5, 64.5}, {64.5, 64.5}};
+    sc93("b97mr-bow107-power-10701", 10701, 260, "1", open, false, none);
+    sc93("b97mr-bow107-power-near-10702", 10702, 260, "1", near, false, none);
+    sc93("b97mr-bow107-punch-10703", 10703, 260, "2", open, false, none);
+    sc93("b97mr-bow107-punch-near-10704", 10704, 260, "2", near, false, none);
+    sc93("b97mr-bow107-flame-10705", 10705, 330, "7", open, false, none);
+    sc93("b97mr-bow107-flame-near-10706", 10706, 330, "7", near, false, none);
+    sc93("b97mr-bow107-all-10707", 10707, 330, "9", open, false, none);
+    sc93("b97mr-bow107-all-hard-10708", 10708, 330, "9", near, false, none, "0 difficulty 3");
+    sc93("b97mr-bow107-power-easy-10709", 10709, 260, "1", near, false, none, "0 difficulty 1");
+    sc93("b97mr-bow107-wither-10710", 10710, 330, "8", open, false, none);
+    sc93("b97mr-bow107-wither-near-10711", 10711, 330, "8", near, false, none);
+    sc93("b97mr-bow107-wither-melee-10712", 10712, 260, "8", new double[][] {{66.5, 64.5}, {64.5, 64.5}}, false, none, "30 melee 0", "31 melee 0", "60 melee 0");
+    sc93("b97mr-bow107-two-10713", 10713, 330, "17", new double[][] {{76.5, 64.5}, {72.5, 58.5}, {64.5, 64.5}}, false, none);
+  }
+  // Batch 107 (mobrec107, EW_B107=2 with b97mr): spider jockeys. A spider (B) carries a bow skeleton (x) or a wither skeleton (k) (the "ride" op at tick 0, Entity.mountEntity); the rider is not updated at its own
+  // list place. The dark (brightness 0) makes the spider hostile; the player is a survival target on open ground.
+  static void run107j() throws Exception {
+    int[][] none = new int[0][0];
+    double[][] open = {{80.5, 64.5}, {80.5, 64.5}, {64.5, 64.5}}, near = {{70.5, 64.5}, {70.5, 64.5}, {64.5, 64.5}};
+    sc88("b97mr-jock107-open-10721", 10721, 300, "Bx", open, 0, "0 ride 0 1");
+    sc88("b97mr-jock107-near-10722", 10722, 260, "Bx", near, 0, "0 ride 0 1");
+    sc88("b97mr-jock107-kill-spider-10723", 10723, 260, "Bx", near, 0, "0 ride 0 1", "60 health 0 0.5", "61 melee 0");
+    sc88("b97mr-jock107-kill-rider-10724", 10724, 260, "Bx", near, 0, "0 ride 0 1", "60 health 1 0.5", "61 melee 1");
+    sc88("b97mr-jock107-lit-10725", 10725, 260, "Bx", open, 15, "0 ride 0 1");
+    sc88("b97mr-jock107-lit-hit-10726", 10726, 260, "Bx", near, 15, "0 ride 0 1", "40 melee 0");
+    sc88("b97mr-jock107-day-10727", 10727, 200, "Bx", open, 15, "0 ride 0 1", "0 day on");
+    sc93("b97mr-jock107-wall-10728", 10728, 260, "Bx", open, false, new int[][] {{72, 64, 55, 72, 67, 75, 1, 0}}, "0 ride 0 1");
+    sc88("b97mr-jock107-wither-10729", 10729, 260, "Bk", near, 0, "0 ride 0 1");
+    sc88("b97mr-jock107-two-10730", 10730, 300, "BxBx", new double[][] {{80.5, 64.5}, {80.5, 64.5}, {84.5, 60.5}, {84.5, 60.5}, {64.5, 64.5}}, 0, "0 ride 0 1", "0 ride 2 3");
+    sc88("b97mr-jock107-creative-10731", 10731, 300, "Bx", near, 0, "0 ride 0 1", "60 creative 2 on", "150 creative 2 off");
+    sc88("b97mr-jock107-hard-10732", 10732, 260, "Bx", near, 0, "0 ride 0 1", "0 difficulty 3");
+  }
   // Batch 104 (mobrec104, EW_B104=1 with b97mr): a ghast (d) against a survival player: it flies, charges and shoots at 64 blocks with line of sight; the player walks out of range, switches to creative or dies.
   static void run104() throws Exception {
     int[][] none = new int[0][0];

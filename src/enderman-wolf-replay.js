@@ -28,6 +28,8 @@ import { RedstoneWorld, pistonTile } from "./redstone.js";
 import { installPistons } from "./piston-live.js";
 import { entityWalkers } from "./entity-simulation.js";
 import { getBiome } from "./java-biomes.js"; // b105 mobrec105
+import { BOW } from "./mob-equipment.js";
+import { mountEntity } from "./mob-riding.js";
 import { Arrows, arrowTargets } from "./bow.js"; // b106 mobrec106: the skeleton's arrows
 import { mobTargets } from "./projectiles.js";
 import { javaTemperature } from "./java-world.js";
@@ -55,6 +57,8 @@ export const reference95 = { ...ref93("b95mr"), records: [...ref93("b95mr").reco
 export const reference96 = { ...ref93("b96mr"), records: [...ref93("b96mr").records, ...ref93("b96mr-pig").records, ...ref93("b96mr-chicken").records, ...ref93("b96mr-sheep").records] }; // b96 mobrec96: cows and mooshrooms, pigs, chickens, sheep shearing with a shears stack
 export const reference97 = { ...ref93("b97mr"), records: [...ref93("b97mr").records, ...ref93("b97mr-shears").records] }; // b97 mobrec97: bats, a count-0 shears stack
 export const reference100 = { ...ref93("b100mr-witch1"), records: ["b100mr-witch1", "b100mr-witch2", "b100mr-witch3", "b100mr-witch4", "b100mr-bat"].flatMap((n) => ref93(n).records) }; // b100 mobrec100: witch potion skip conditions and combos, a bat in water (five files, each under 1.1 MB)
+export const reference107j = ref93("b107mr-jockey"); // b107 mobrec107: spider jockeys (a skeleton or wither skeleton riding a spider)
+export const reference107 = ref93("b107mr-bow"); // b107 mobrec107: skeletons with Power, Punch and Flame bows, and a wither skeleton holding a bow
 export const reference106 = ref93("b106mr-skeleton"); // b106 mobrec106: a bow skeleton against a survival player, its arrows in row element 14
 export const reference105 = ref93("b105mr-snowgolem"); // b105 mobrec105: the snow golem in other biomes, rain, water and above y 64
 export const reference92 = JSON.parse(readFileSync(new URL("../public/research/enderman-wolf-b92mr-reference.json", import.meta.url))); // b92 mobrec92
@@ -74,7 +78,7 @@ const TYPE_OF = { E: "enderman", W: "wolf", A: "wolf", T: "wolf", S: "wolf", O: 
   C: "cow", M: "mooshroom", P: "pig", R: "horse", L: "ocelot", U: "ocelot", G: "iron_golem", B: "spider", I: "slime", f: "silverfish", g: "giant", z: "pigman", a: "blaze", N: "snow_golem", K: "witch", X: "creeper", c: "cow", p: "pig", m: "mooshroom", e: "sheep", h: "chicken", y: "chicken", // b95: a lamb; b96: chicken and chick
   J: "cave_spider", // b88 mobrec88
   d: "ghast", // b104 mobrec104
-  x: "skeleton", // b106 mobrec106
+  x: "skeleton", 1: "skeleton", 2: "skeleton", 7: "skeleton", 9: "skeleton", 8: "wither_skeleton", // b106 mobrec106; b107 mobrec107: the enchanted bows (1 Power III, 2 Punch II, 7 Flame I, 9 all three) and the wither skeleton with a bow (8)
   s: "squid", b: "bat", k: "wither_skeleton", w: "wither", // b93 mobrec93
   i: "slime", j: "slime", l: "magma_cube", u: "magma_cube", v: "magma_cube", // b91 mobrec91: slime 2 and 1, magma cube 2 and 4 (jump delay fixed to 20 in the probe)
   Q: "horse", q: "horse", D: "horse", F: "horse", Y: "horse", V: "horse", 3: "horse", 4: "horse", 5: "horse", 6: "horse" }; // b44: the other EntityAITasks mobs (lower case: a baby)
@@ -159,6 +163,10 @@ function run(r, opts) {
     const lr = new LogRandom(BigInt(r.seed * 10 + i)); logs.push(lr); setEntityRandom(e, lr);
     if (ch === "s") squidStateOf(e, new JavaRandom(BigInt(r.seed * 10 + i))); // b93: the constructor's rotationVelocity roll is the first draw of the seeded stream (SquidBatProbe does the same)
     if (ch === "z" && e.type === "pigman") { e.held = null; e.equipment = [null, null, null, null, null]; e.angerLevel = 0; } // b93: the probe's `new yh` is bare (no golden sword: the native hit is 5, not 9)
+    if ("12789".includes(ch)) { // b107 mobrec107: the probe's bows (EntitySkeleton.setCurrentItemOrArmor(0, bow) runs bZ; type 8 is setSkeletonType(1) first, so its fire-immune wither skeleton shoots)
+      const ench = { 1: [[48, 3]], 2: [[49, 2]], 7: [[50, 1]], 9: [[48, 2], [49, 1], [50, 1]], 8: [] }[ch];
+      e.equipment = [{ id: BOW, count: 1, damage: 0, enchantments: ench.map(([id, lvl]) => ({ id, lvl })) }, null, null, null, null];
+    }
     if (ch === "w") { e.invul = 220; e.health = startHealth(); } // b93: EntityWither.func_82206_m (BlockSkull spawn): Invul 220 and a third of the health
     if (ch === "V") ew.onSpawnWithEgg(e, spawnOpts); // the herd's GroupData passes on to the next V
     init.push(lr.log.slice()); lr.log.length = 0;
@@ -207,7 +215,7 @@ function run(r, opts) {
     }
   }
   // b106 mobrec106: a skeleton's arrows (bow.js, ticked after every mob as zc.h does), each arrow's Entity.rand seeded from the record (row element 5[1] "arrow" seeds), compared in row element 14.
-  const x106 = r.name.startsWith("b97mr-skel106"), arrowSeeds = [], shot = [];
+  const x106 = /^b97mr-(skel106|bow107|jock107)/.test(r.name), arrowSeeds = [], shot = [];
   const arrows = x106 ? new Arrows(() => 0.5) : null;
   if (x106) {
     arrows.events = ew.events; // the shot's random.bow and the hit's random.bowhit join the mob events in tick order
@@ -218,7 +226,7 @@ function run(r, opts) {
       if (a) shot.push(a);
       return a;
     };
-    ew.lateEntity = { lateHook: () => arrows.tick(ew.world, { targets: arrowTargets(mobTargets(ew.entities.filter((m) => !m.removedHealth), { x: player.x, y: 0, z: player.z }, 0.6, 1.8), false), mobs: ew, survival, player }) };
+    ew.lateEntity = { lateHook: () => { if (!decDone) { decrement(); decDone = true; } /* b107: the arrows were spawned after the player joined the list, so the player's countdown (EntityPlayerMP.onUpdate) runs before their hits */ arrows.tick(ew.world, { targets: arrowTargets(mobTargets(ew.entities.filter((m) => !m.removedHealth), { x: player.x, y: 0, z: player.z }, 0.6, 1.8), false), mobs: ew, survival, player }); } };
   }
   let arrowsReported = 0;
   // b89 mobrec89: the blaze's small fireballs (fireballs.js, ticked in the mob walk), each one's Entity.rand seeded from the record (row element 5[1] "fireball" seeds).
@@ -313,6 +321,7 @@ function run(r, opts) {
       else if (op === "agea") { const e = ents[Number(p[2])], was = e.growingAge; e.growingAge = Number(p[3]); if (e.type === "horse") growSize(e, was, ew.world); } // b96: EntityAgeable.setGrowingAge
       else if (op === "egg") ents[Number(p[2])].eggTimer = Number(p[3]); // b96: EntityChicken.timeUntilNextEgg
       else if (op === "age") { const e = ents[Number(p[2])], was = e.growingAge; e.growingAge = Number(p[3]); growSize(e, was, ew.world); } // b47h: EntityAgeable.setGrowingAge resizes the box at once
+      else if (op === "ride") mountEntity(ents[Number(p[3])], ents[Number(p[2])], (m) => ew.size(m)[1]); // b107: Entity.mountEntity (a spider jockey: "t ride mount rider")
       else if (op === "mount") { const at = { x: player.x, y: player.y, z: player.z }; ew.horseSeats.mount(ents[Number(p[2])], Object.assign(player, { player: true })); Object.assign(player, at); } // b47h: EntityPlayerMP.mountEntity(horse) (the probe seats the rider only after the horse's update, wi.ac(), so the player stays put for this tick)
       else if (op === "temper") ents[Number(p[2])].horse.temper = Number(p[3]);
       else if (op === "health" && Number(p[2]) === n) { survival.health = Number(p[3]); player.alive = survival.health > 0; } // b90: a player at 0 health (the EntityPlayerMP in its death sequence: isEntityAlive false)
@@ -554,7 +563,7 @@ export function firstDivergence(r, got) {
       if (!deepSame(want[9][0], have[9][0])) return [t, "snowballs", want[9][0], have[9][0]];
       if (!deepSame(want[9][1], have[9][1])) return [t, "player effects", want[9][1], have[9][1]];
     }
-    if (r.name.startsWith("b97mr-skel106") && !deepSame(want[14], have[14])) return [t, "arrows", want[14], have[14]]; // b106 mobrec106
+    if (/^b97mr-(skel106|bow107|jock107)/.test(r.name) && !deepSame(want[14], have[14])) return [t, "arrows", want[14], have[14]]; // b106 mobrec106
     if (/^b9[67]mr/.test(r.name) && !deepSame(emptyStack(want[13]), emptyStack(have[13]))) return [t, "held stack", want[13], have[13]]; // b96 mobrec96: the player's held stack after the tick
     if (/^b9[01234567]mr/.test(r.name) && !deepSame(want[11], have[11])) return [t, "world random draws", want[11], have[11]]; // b90 mobrec90: the aux event's pitch is the client's draw, the server world random is not touched by a shot
     if (/^b(89|9[01234567])mr/.test(r.name)) { // b89 mobrec89: the mobs' effects, the player's health and food stats, the fireballs in flight (row element 10)
