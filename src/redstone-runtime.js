@@ -74,14 +74,14 @@ export function createRedstoneRuntime({ world, scene = null, game = {} }) {
   // tripwire-reference.json (tripwireEntities, collisionCallers).
   const entitiesIn = (box, mode) => {
     if (mode === "minecart" || mode === "inventory") return cartsIn(box, mode);
-    const tripwire = mode === "tripwire" || mode === "collider", collider = mode === "collider";
+    const touch = mode === "touch", tripwire = mode === "tripwire" || mode === "collider" || touch, collider = mode === "collider" || touch; // b107 path107: "touch" = the entities that call Entity.func_145775_I, bats included (a bat's collision still runs the plate's own list)
     if (tripwire) mode = "all";
     const out = [], p = game.player?.();
     if (p && (p.alive !== false || p.listed) && inside(pushBox(p.position, p.width ?? 0.6, p.height ?? 1.8), box)) out.push(p);
     const mobs = game.mobs?.();
     for (const e of mobs?.entities ?? []) {
       // b103 spcopy103 (Executed, tools/probes/PlateCorpse103Probe.java): a dying mob (health 0, deathTime < 20, isDead false) is still in its chunk list and counts; no health test
-      if (!ENTITY_TYPES[e.type] || (tripwire && e.type === "bat")) continue;
+      if (!ENTITY_TYPES[e.type] || (tripwire && !touch && e.type === "bat")) continue;
       if (e.type === "ender_crystal") { if (mode === "all" && !collider && inside(crystalBox(e.x, e.y, e.z), box)) out.push(e); continue; } // b88 boatray88: amu.e lists Entity (everything) or EntityLivingBase (mobs); the crystal never moves, so never collides
       if (inside(pushBox(e, ...mobs.size(e)), box)) out.push(e);
     }

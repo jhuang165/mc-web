@@ -332,7 +332,12 @@ export class LiveRedstone extends RedstoneWorld {
       } else if (o === TRIPWIRE) {
         // Only an entity that calls Entity.func_145775_I touches the string (a stuck arrow or a thrown snowball does not).
         if ((this.getBlockMetadata(p.x, p.y, p.z) & 1) === 0 && this.getEntities("collider", [p.x, p.y, p.z, p.x + 1, p.y + 1, p.z + 1]).length) this.collide(p.x, p.y, p.z);
-      } else if (this.getBlockMetadata(p.x, p.y, p.z) === 0) this.collide(p.x, p.y, p.z);
+      } else if (this.getBlockMetadata(p.x, p.y, p.z) === 0) {
+        // b107 path107 (Bytecode-read, ajd): an idle plate has no onBlockAdded or random sensing, only Entity.func_145775_I's call with the cells the
+        // colliding entity's box (shrunk 0.001) overlaps. A stuck arrow or an ender crystal in the sensing box never calls it, so alone it cannot press the plate.
+        const c = 0.001;
+        if (!this.hooks.entitiesIn || this.getEntities("touch", [p.x + c, p.y + c, p.z + c, p.x + 1 - c, p.y + 1 - c, p.z + 1 - c]).length) this.collide(p.x, p.y, p.z);
+      }
     }
   }
   refreshSensor(x, y, z) {

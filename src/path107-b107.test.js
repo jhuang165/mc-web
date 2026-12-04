@@ -56,3 +56,61 @@ test("a villager walks a path through a wooden door of every facing, hinge, side
   }
   assert.ok(swung > 80);
 });
+
+// ---- pressure plates under walking and resting entities ----
+const { World } = await import("./world.js");
+const { createRedstoneRuntime } = await import("./redstone-runtime.js");
+const O = [30, 30, 30];
+
+function plateWorld(plateId) {
+  const world = new World("path107-plate", "meadow");
+  for (let x = -1; x <= 3; x++) for (let y = -1; y <= 3; y++) for (let z = -1; z <= 3; z++) world.put(O[0] + x, O[1] + y, O[2] + z, 0, 0, false);
+  const arrows = { list: [] }, mobs = { entities: [], size: () => [0.6, 1.8] }, items = [];
+  const rt = createRedstoneRuntime({ world, game: { player: () => null, mobs: () => mobs, items: () => items, arrows: () => arrows.list, orbs: () => [], primed: () => [] } });
+  rt.redstone.setBlock(O[0], O[1] - 1, O[2], 1, 0, 3);
+  rt.redstone.setBlock(O[0], O[1], O[2], plateId, 0, 3);
+  const meta = () => rt.redstone.getBlockMetadata(O[0], O[1], O[2]);
+  return { rt, arrows, mobs, items, meta, run: (n) => { for (let i = 0; i < n; i++) rt.tick(); } };
+}
+const at = { x: O[0] + 0.5, y: O[1], z: O[2] + 0.5 };
+
+test("a zombie or pig on a stone or wooden plate presses it, an item only the wooden one, and it releases after they leave", () => {
+  for (const [plate, zombie, item] of [[70, true, false], [72, true, true]]) {
+    const g = plateWorld(plate);
+    g.run(5);
+    assert.equal(g.meta(), 0);
+    g.mobs.entities.push({ type: "zombie", health: 20, ...at });
+    g.run(2);
+    assert.equal(g.meta() > 0, zombie, `plate ${plate} zombie`);
+    g.mobs.entities.length = 0;
+    g.run(30);
+    assert.equal(g.meta(), 0, `plate ${plate} released`);
+    g.items.push({ ...at });
+    g.run(2);
+    assert.equal(g.meta() > 0, item, `plate ${plate} item`);
+  }
+});
+
+test("a stuck arrow or an ender crystal never presses an idle plate (no Entity.func_145775_I call), a flying arrow and a bat on a weighted plate do", () => {
+  const stuck = plateWorld(72);
+  stuck.arrows.list.push({ ...at, y: O[1], dead: false, inGround: true });
+  stuck.run(30);
+  assert.equal(stuck.meta(), 0, "a stuck arrow does not press an idle wooden plate");
+  const crystal = plateWorld(72);
+  crystal.mobs.entities.push({ type: "ender_crystal", health: 5, ...at });
+  crystal.run(30);
+  assert.equal(crystal.meta(), 0, "an ender crystal does not");
+  const flying = plateWorld(72);
+  flying.arrows.list.push({ ...at, dead: false, inGround: false });
+  flying.run(2);
+  assert.equal(flying.meta(), 1, "a flying arrow does");
+  flying.arrows.list[0].inGround = true;
+  flying.run(60);
+  assert.equal(flying.meta(), 1, "and a pressed plate stays pressed while the arrow sits in it (updateTick counts every entity)");
+  const bat = plateWorld(147), batStone = plateWorld(70);
+  for (const g of [bat, batStone]) g.mobs.entities.push({ type: "bat", health: 6, ...at });
+  bat.run(2);
+  batStone.run(2);
+  assert.equal(bat.meta(), 1, "the weighted plate counts the bat");
+  assert.equal(batStone.meta(), 0, "a stone plate ignores it");
+});
