@@ -1,0 +1,233 @@
+{
+ "target": "Minecraft Java 1.7.10 (minecraft-1.7.10.jar)",
+ "probe": "tools/probes/Credit107Probe.java",
+ "method": "Real zombie (yq) and EntityPlayerMP double (mw) victims on the PlayerDamageProbe world double. ticksExisted (sa.aa) is raised by 1 before each sv.C, as World.updateEntityWithOptionalForce does; the burn is a real sa.C fire damage (sa.e = 20) inside the victim's own update; onDeath is replaced by a recorder of sv.aX() (and of the death-message key) on entry, which is the first thing sv.a(ro) does. The hit comes from a real EntityPlayerMP double (mob victims) or a real zombie (player victim) at tick 5, after (`after`) or before (`before`) the victim's update of that tick. `diedAt` is the victim's ticksExisted at death; k = diedAt - 5. The `respawn` rows: Alex hits the zombie at tick 5, his health is set to 0 at tick 6 (the player is dead, isEntityAlive false) and, when `respawned`, a NEW EntityPlayerMP object of the same profile exists from tick 8; the zombie then burns to death. `credit` is aX() naming a player; it is always the OLD dead object, never the new one.",
+ "timing": [
+  {
+   "hit": "after",
+   "k": 96,
+   "diedAt": 101,
+   "credit": true
+  },
+  {
+   "hit": "after",
+   "k": 97,
+   "diedAt": 102,
+   "credit": true
+  },
+  {
+   "hit": "after",
+   "k": 98,
+   "diedAt": 103,
+   "credit": true
+  },
+  {
+   "hit": "after",
+   "k": 99,
+   "diedAt": 104,
+   "credit": true
+  },
+  {
+   "hit": "after",
+   "k": 100,
+   "diedAt": 105,
+   "credit": true
+  },
+  {
+   "hit": "after",
+   "k": 101,
+   "diedAt": 106,
+   "credit": true
+  },
+  {
+   "hit": "after",
+   "k": 102,
+   "diedAt": 107,
+   "credit": false
+  },
+  {
+   "hit": "after",
+   "k": 103,
+   "diedAt": 108,
+   "credit": false
+  },
+  {
+   "hit": "after",
+   "k": 104,
+   "diedAt": 109,
+   "credit": false
+  },
+  {
+   "hit": "before",
+   "k": 96,
+   "diedAt": 101,
+   "credit": true
+  },
+  {
+   "hit": "before",
+   "k": 97,
+   "diedAt": 102,
+   "credit": true
+  },
+  {
+   "hit": "before",
+   "k": 98,
+   "diedAt": 103,
+   "credit": true
+  },
+  {
+   "hit": "before",
+   "k": 99,
+   "diedAt": 104,
+   "credit": true
+  },
+  {
+   "hit": "before",
+   "k": 100,
+   "diedAt": 105,
+   "credit": true
+  },
+  {
+   "hit": "before",
+   "k": 101,
+   "diedAt": 106,
+   "credit": false
+  },
+  {
+   "hit": "before",
+   "k": 102,
+   "diedAt": 107,
+   "credit": false
+  },
+  {
+   "hit": "before",
+   "k": 103,
+   "diedAt": 108,
+   "credit": false
+  },
+  {
+   "hit": "before",
+   "k": 104,
+   "diedAt": 109,
+   "credit": false
+  }
+ ],
+ "respawn": [
+  {
+   "k": 99,
+   "respawned": false,
+   "oldPlayerHealthZero": true,
+   "oldPlayerIsEntityAlive": false,
+   "creditedIsNewPlayerObject": false,
+   "diedAt": 104,
+   "credit": true
+  },
+  {
+   "k": 99,
+   "respawned": true,
+   "oldPlayerHealthZero": true,
+   "oldPlayerIsEntityAlive": false,
+   "creditedIsNewPlayerObject": false,
+   "diedAt": 104,
+   "credit": true
+  },
+  {
+   "k": 100,
+   "respawned": false,
+   "oldPlayerHealthZero": true,
+   "oldPlayerIsEntityAlive": false,
+   "creditedIsNewPlayerObject": false,
+   "diedAt": 105,
+   "credit": true
+  },
+  {
+   "k": 100,
+   "respawned": true,
+   "oldPlayerHealthZero": true,
+   "oldPlayerIsEntityAlive": false,
+   "creditedIsNewPlayerObject": false,
+   "diedAt": 105,
+   "credit": true
+  },
+  {
+   "k": 101,
+   "respawned": false,
+   "oldPlayerHealthZero": true,
+   "oldPlayerIsEntityAlive": false,
+   "creditedIsNewPlayerObject": false,
+   "diedAt": 106,
+   "credit": true
+  },
+  {
+   "k": 101,
+   "respawned": true,
+   "oldPlayerHealthZero": true,
+   "oldPlayerIsEntityAlive": false,
+   "creditedIsNewPlayerObject": false,
+   "diedAt": 106,
+   "credit": true
+  },
+  {
+   "k": 102,
+   "respawned": false,
+   "oldPlayerHealthZero": true,
+   "oldPlayerIsEntityAlive": false,
+   "creditedIsNewPlayerObject": false,
+   "diedAt": 107,
+   "credit": false
+  },
+  {
+   "k": 102,
+   "respawned": true,
+   "oldPlayerHealthZero": true,
+   "oldPlayerIsEntityAlive": false,
+   "creditedIsNewPlayerObject": false,
+   "diedAt": 107,
+   "credit": false
+  }
+ ],
+ "playerVictim": [
+  {
+   "k": 97,
+   "diedAt": 102,
+   "key": "death.attack.onFire.player",
+   "fighter": "zombie"
+  },
+  {
+   "k": 98,
+   "diedAt": 103,
+   "key": "death.attack.onFire.player",
+   "fighter": "zombie"
+  },
+  {
+   "k": 99,
+   "diedAt": 104,
+   "key": "death.attack.onFire.player",
+   "fighter": "zombie"
+  },
+  {
+   "k": 100,
+   "diedAt": 105,
+   "key": "death.attack.onFire.player",
+   "fighter": "zombie"
+  },
+  {
+   "k": 101,
+   "diedAt": 106,
+   "key": "death.attack.onFire.player",
+   "fighter": "zombie"
+  },
+  {
+   "k": 102,
+   "diedAt": 107,
+   "key": "death.attack.onFire",
+   "fighter": "null"
+  },
+  {
+   "k": 103,
+   "diedAt": 108,
+   "key": "death.attack.onFire",
+   "fighter": "null"
+  }
+ ]
+}

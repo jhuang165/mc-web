@@ -136,7 +136,11 @@ export class CombatTracker {
   }
   /** EntityLivingBase.func_94060_bK (sv.aX, bytecode-read): the tracker's fighter, else attackingPlayer (aR, cleared only when recentlyHit has run out), else the revenge target.
    *  b89 credit89: the attackingPlayer step was missing, so a player's hit followed by a mob's (revenge the mob) and a fatal fall or fire named the mob. */
-  fighter() { return this.killer() ?? this.attackingPlayer ?? this.revenge?.entity ?? null; }
+  fighter() { return this.frozen ? this.frozen.fighter : this.killer() ?? this.attackingPlayer ?? this.revenge?.entity ?? null; }
+  /** b107 credit107 (executed, Credit107Probe): EntityPlayerMP.onDeath reads aX() and rn.b() inside the killing attackEntityFrom or update, BEFORE sv.C's end-of-update clearing of attackingPlayer and the revenge target.
+   *  The port builds the message after the whole tick, so Survival.damage freezes the fighter the moment health reaches 0 and a living player thaws it (Survival.tick). */
+  freeze() { this.frozen = { fighter: this.killer() ?? this.attackingPlayer ?? this.revenge?.entity ?? null }; }
+  thaw() { this.frozen = null; }
   /** CombatTracker.i: the entry that explains a long fall, or null. */
   fallEntry() {
     let best = null, bestFall = 0;
