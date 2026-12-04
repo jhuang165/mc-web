@@ -105,6 +105,8 @@ export function buildNetherSystems(sim, n, source, saved = {}) {
   n.fluids.load(saved.fluidTicks);
   installFluidHooks(n.fluids, sim, n.dim ?? NETHER, () => n.items); // b75 mpbuckets75
   n.fire = new Fire(w, { weather: () => n.weather, stillLava: (x, y, z) => !n.fluids.pending.has(n.fluids.key(x, y, z, LAVA)) });
+  // BlockFire.updateTick and EntityLightningBolt read World.difficultySetting (ahb.r), the same value in every dimension (setDifficultyForAllWorlds): follow the simulation's, as ServerLightning does for the Overworld fire (b108 fire108).
+  Object.defineProperty(n.fire.L, 'difficulty', { get: () => sim.difficulty, set() {}, configurable: true });
   n.fire.watch(); n.fire.sharedRandomTicks = true; n.fire.load(saved.fireTicks);
   n.trees = new Trees(w, { random: n.weather.random, apply: noop, drop, light: (x, y, z) => n.light.level(x, y, z, 0) }).watch();
   n.plants = new Plants(w, { drop, broken: noop, apply: noop }).watch();

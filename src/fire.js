@@ -61,6 +61,14 @@ export function neighborsEncourage(L, x, y, z) {
   for (const [dx, dy, dz] of SIDES) best = Math.max(best, encouragement(L.get(x + dx, y + dy, z + dz)));
   return best;
 }
+// World.isBlockHighHumidity (ahb.z(x, y, z)): getBiomeGenForCoords(x, z).isHighHumidity (ahu.f), the biome's
+// rainfall float above 0.85f (Executed: tools/probes/Fire108Probe.java over every BiomeGenBase slot; the humid slots are
+// 6, 14, 15, 21, 22, 134 and 149). A world with no biome map (the finite presets) has no humid column.
+const HUMID = Math.fround(0.85);
+export const isBlockHighHumidity = (world, x, z) => {
+  const b = world.biomeAt?.(x, z);
+  return !!b && Math.fround(b.rainfall) > HUMID;
+};
 // Random.nextInt(5) / 4 in Java ints: 1 once in five.
 const quarter = (r) => (r.nextInt(5) / 4) | 0;
 
@@ -318,7 +326,9 @@ class TickQueue {
 // lava cell is BlockStaticLiquid (no fluid tick pending), the only kind that ticks randomly.
 export const MAX_TICKS = 1000;
 // Blocks of this build whose Block.setTickRandomly is true (grass, leaves, farmland, wheat,
-// tall grass and flowers (BlockBush), lava, fire); they decide which sections are drawn for.
+// tall grass and flowers (BlockBush), lava, fire); they decide which sections are drawn for. Only the standalone loop (`sharedRandomTicks` unset,
+// the tests) uses this set: every running world (main.js, simulation.js, server-nether.js, away-world.js) sets `sharedRandomTicks` and draws
+// from Weather.tickChunk over world.js `ticksRandomly`, which includes fire (BlockFire's constructor calls setTickRandomly(true), Bytecode-read).
 const END_BEDROCK = 11; // internal id of Blocks.bedrock (original 7)
 const RANDOM_TICKS = new Uint8Array(256);
 for (const b of [1, 5, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 43, 44, LAVA, FIRE]) RANDOM_TICKS[b] = 1;
@@ -354,9 +364,8 @@ export class Fire {
       get endWorld() { return world.isEnd === true; },
       raining: () => self.weather().isRaining(),
       strike: (x, y, z) => canLightningStrikeAt(self.weather(), world, x, y, z),
-      // isBlockHighHumidity (BiomeGenBase rainfall > 0.85): the plains, hills and island
-      // presets of this build are all drier than that.
-      humid: () => false,
+      // World.isBlockHighHumidity (ahb.z) -> BiomeGenBase.isHighHumidity (ahu.f), read per column.
+      humid: (x, y, z) => isBlockHighHumidity(world, x, z),
       get rand() {
         return self.weather().random;
       },

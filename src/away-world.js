@@ -151,6 +151,8 @@ function runAwayTicks(plan, { now = () => performance.now(), budgetMs = WALL_BUD
   };
   const weather = new Weather().restore(plan.weather);
   const fire = new Fire(world, { weather: () => weather, stillLava: (x, y, z) => !fluids.pending.has(fluids.key(x, y, z, 11)) });
+  // World.difficultySetting (ahb.r) in BlockFire.updateTick: the plan's difficulty, then a /difficulty the run executed (away-commands.js state), else Normal (b108 fire108).
+  Object.defineProperty(fire.L, "difficulty", { get: () => cmds?.state.difficulty ?? (Number.isInteger(plan.difficulty) ? plan.difficulty : 2), set() {}, configurable: true });
   fire.watch(); fire.sharedRandomTicks = true;
   const falling = new FallingBlocks(world, { drop: (stack, x, y, z) => spill(stack, x, y, z), rain: (x, y, z) => canLightningStrikeAt(weather, world, x, y, z) /* b84 rain84: no sound here */ }, plan.falling ?? []);
   falling.watch();
