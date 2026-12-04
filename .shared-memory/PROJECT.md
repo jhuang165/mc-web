@@ -177,6 +177,22 @@ Batch 101 (2026-11-27, ten tracks in `../wt101-<name>` on `batch101-<track>101`,
 - Verification: one full `npm test` on the merged tree: 11071/11071. Build and bridge tests ok. No browser checks.
 - Open: "Still open from batch 101" in `public/research/remaining-gaps.md`.
 
+Batch 107 (2026-12-03, ten tracks in `../wt107-<name>` on `batch107-<track>107`, cut from a0dd7ff27, merged --no-ff on `batch107-lead`; track agents ran on Sonnet; shared rules `../artifacts/b107-lead/track-rules.md`; lead note `b107-lead-track.md`; no browser checks or full test runs in tracks):
+- 0.136.0, by track (details in the `*-b107-track.md` notes and "Done in batch 107" in `public/research/remaining-gaps.md`):
+  - path107: `Path107Probe` door walks (64) and rail, fire and trapdoor walks (56) match with no change; an idle pressure plate senses only an entity that collides with blocks (`touch` mode), so a stuck arrow or an ender crystal no longer presses it.
+  - support107 (new, replaced abilities): `DoublePlantProbe` (270 records); the server's double plant support rule, water washing a double plant in single player and on the server (fluid writes reach the neighbour rule), and an explosion cascade without double rolls.
+  - console107: a respawner's spawns count on the tick of their chunk's S26; carts, boats, paintings, frames and knots in the respawn rows, and the `hset` records in `/netstat`.
+  - mpobjects107: the gear S04 check only for mobs the loop updates; a rider on a boat or cart takes its mount's place.
+  - credit107: `Credit107Probe` timing (18 rows matched); the player's attackingPlayer and revenge clearing at the end of its update, with the fighter kept from the lethal hit ("whilst fighting" at hit + 101).
+  - mpperf107: `moveHooks` and `moveSteps` without closure contexts, ladder tests, loot guard, section list and chunk key behind `MC_MPPERF107=on|off|verify`; hashes unchanged; heap growth about 4.8% lower.
+  - spcopy107: 31 executed HurtByTarget records; the away run keeps a living placer in another dimension as the revenge target at his traced position; the Teleporter probe left open.
+  - tiles107: `Tiles107Probe` hopper carts with the tile world (32 scenarios) and 1698 cart window clicks; a hopper pulls a brewing stand's whole slot stack.
+  - entnbt107: raw stack Damage kept on import and save (`itemFromOriginalRaw`, `Entnbt107DamageProbe`); hanging Tile keys read one by one and the frame item at Count 1 (`Entnbt107HangProbe`).
+  - mobrec107: the wither skeleton's arrow from its 2.34 box; 13 enchanted bow and 12 spider jockey records replay with no divergence; the fire Random settled as native.
+- Lead: no merge conflicts. Post-merge fix in `server-support-loss.js`: support107 had added a rule that removed a double plant half set without its partner (as onBlockAdded), but neither `ako` nor `ajr` declares onBlockAdded (javap), and the rule removed the lower half of a double plant grown by the server's bone meal before its upper half was set (`bonemeal2-b66.test.js`); the line is removed.
+- Verification: one full `npm test` on the merged tree: 11529/11530, the one failure being the support107 rule above; after the fix 80 related files pass 682/682. Build and bridge tests ok. No browser checks.
+- Open: "Still open from batch 107" in `public/research/remaining-gaps.md`.
+
 Batch 106 (2026-12-03, ten tracks in `../wt106-<name>` on `batch106-<track>106`, cut from b5ab318b7, merged --no-ff on `batch106-lead`; track agents ran on Sonnet; shared rules `../artifacts/b106-lead/track-rules.md`; lead note `b106-lead-track.md`; no browser checks or full test runs in tracks):
 - 0.135.0, by track (details in the `*-b106-track.md` notes and "Done in batch 106" in `public/research/remaining-gaps.md`):
   - path106: `PathProbe106` swept the native `ayg` cell test over every block id and metadata (`path106-reference.json`); `defaultClassify` answers from it (pressure plates, signs, portals, fire, redstone parts, carpet, vines and others passable), rails take the rail branch, the iron door has no wooden door flags.
