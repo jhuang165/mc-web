@@ -464,5 +464,17 @@ export class ServerVehicles {
     this.carts.reap(); this.boats.reap();
   }
 
+  // b107 console107 (bytecode-read my.b(mw), mn.a(mw, apx)): the rows a respawned player's new entry is sent for each cart and boat whose entry holds `pos` in range and whose chunk is in `cols`
+  // (a Set of local "x,z" keys): S0E, whole-watcher S1C, S12 (the entries send velocity), as a join row; with the paintings, frames and knots (`hset`). For /netstat only, nothing is stored.
+  respawnRows(pos, cols = null) {
+    const set = [];
+    for (const v of this.all) {
+      const en = this.cartTrack?.entries.get(v);
+      if (v.dead || !en || !en.entry.inRange(pos) || (cols && !cols.has(`${Math.floor(v.x / 16)},${Math.floor(v.z / 16)}`))) continue;
+      const row = {}; setVehicleInfo(row, { kinds: [], join: true, data: v.boat ? 0 : v.type | 0, velocity: true, watch: joinWatcher(v.boat, v.type, v.command?.command ?? '', v.command?.watch24 ?? '') }); set.push(row);
+    }
+    return { set, hset: this.hanging.respawnRows(pos, cols) };
+  }
+
   save() { return { carts: this.carts.toJSON(), boats: this.boats.toJSON(), hanging: this.hanging.save() }; }
 }

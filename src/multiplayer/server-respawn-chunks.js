@@ -16,6 +16,7 @@ export function startRespawnStream(simulation, p) {
 export function stepRespawnStream(stream) {
   if (!stream) return null;
   const taken = stream.watch.take();
+  stream.took = taken.map((c) => stream.views.local(stream.world, c)); // b107 console107: the local chunks of this step (the tracker tries their entities)
   if (!taken.length) return [];
   return taken.map((c) => encodeColumn(stream.world.chunks.get(stream.views.local(stream.world, c).join(','))));
 }

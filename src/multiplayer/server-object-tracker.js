@@ -105,9 +105,9 @@ export class ObjectTracker {
 
   // b106 console106: the `itrack` rows a respawned player's new EntityPlayerMP is sent for every item and orb in range of `pos` (my.b(mw): S0E + S1C + S12 / S11), from each entry's dryStart. For
   // /netstat only: nothing is queued; the range test ignores the chunk gate (the columns follow in later ticks).
-  respawnRows(pid, dim, pos) {
+  respawnRows(pid, dim, pos, cols = null) { // b107 console107: `cols` as in ServerMobs.respawnPackets
     const rows = [], s = this.state(dim);
-    for (const o of s.objs.values()) { const en = o.entries.get(pid); if (en && en.inRange(pos)) rows.push({ i: o.e.id, k: o.kind, p: en.dryStart() }); }
+    for (const o of s.objs.values()) { const en = o.entries.get(pid); if (en && en.inRange(pos) && (!cols || cols.has(`${Math.floor(o.e.x / 16)},${Math.floor(o.e.z / 16)}`))) rows.push({ i: o.e.id, k: o.kind, p: en.dryStart() }); }
     return rows;
   }
 
