@@ -4,7 +4,7 @@
 // inventory JavaRandom) and are rerolled on every change of the item slot.
 import { hasItemTags } from './item-tags.js';
 import { EnchantingTable } from './enchantments.js';
-import { Container, Slot, StackArray, copyStack, makeStack } from './inventory.js';
+import { Container, Slot, StackArray, copyStack, makeStack, validRawDamage } from './inventory.js';
 import { liveStackToNative, nativeStackToLive } from './anvil-container.js';
 import { ENCHANT_SLOT, ENCHANT_PLAYER_SLOTS, liveBookshelfWorld, liveBookshelfPower } from './enchanting-table.js';
 
@@ -60,7 +60,7 @@ export class EnchantingContainer extends Container {
   // InventoryBasic.markDirty -> ContainerEnchantment.onCraftMatrixChanged.
   markDirty() {
     const native = liveStackToNative(this.item);
-    this.table.item = native ? { ...native, count: 1 } : null;
+    this.table.item = native; // b109 entnbt109: the real count (a stack of 0 or below stays so, executed); the slot limit already cut anything above 1
     this.table.onCraftMatrixChanged();
   }
   /** Programmatic InventoryBasic.setInventorySlotContents: a stack of any size is cut to one. */
@@ -81,7 +81,7 @@ export class EnchantingContainer extends Container {
     if (!this.table.enchantItem(player, slot)) return false;
     if (paid > 0) {
       this.payExperienceLevels(paid);
-      this.inputs.stacks[0] = nativeStackToLive({ ...this.table.item, count: 1 });
+      this.inputs.stacks[0] = nativeStackToLive(this.table.item);
       this.onUse({ stack: copyStack(this.item), cost: paid, slot, creative: player.creative });
     }
     return true;
@@ -95,7 +95,7 @@ export class EnchantingContainer extends Container {
         this.slots[0].put(copyStack(stack));
         stack.count = 0;
       } else if (stack.count >= 1) {
-        this.slots[0].put(makeStack(stack.id, 1, stack.damage));
+        this.slots[0].put(makeStack(stack.id, 1, stack.damage, undefined, validRawDamage(stack.rawDamage) ? { rawDamage: stack.rawDamage } : undefined)); // new ItemStack(item, 1, getItemDamage()) (bytecode-read aag.b): b109 keeps a raw Damage
         stack.count -= 1;
       }
       return true;
