@@ -7,6 +7,7 @@ import { STONE_BRICKS, DOUBLE_STONE_SLAB, STONE_SLAB, END_PORTAL_FRAME, CAULDRON
 import { REDSTONE_WIRE, LEVER, STONE_PRESSURE_PLATE, WOODEN_PRESSURE_PLATE, STONE_BUTTON, REPEATER, TRIPWIRE_HOOK, TRIPWIRE, ITEM_LEVER, ITEM_STONE_PLATE, ITEM_WOODEN_PLATE, ITEM_STONE_BUTTON, ITEM_TRIPWIRE_HOOK, ITEM_REPEATER, ITEM_REDSTONE, ITEM_STRING, REDSTONE_ITEM_IDS, REDSTONE_ITEM_NAMES, redstoneDrops } from './redstone-blocks.js';
 import * as RS2 from './redstone-blocks-2.js';
 import { quartzOreXp } from './nether-blocks.js';
+import { planksDropDamage } from './raw-damage.js';
 import { tallGrassShearStack, doublePlantDamage } from './plant-damage.js'; // b83 plants83
 import { installShapedItems, installShapedMaterials, installShapedRecipes, shapedCraftingResult, shapedDrops, isShaped } from './shaped-blocks.js';
 import { POTION_ITEM_ROWS } from './potion-items.js';
@@ -205,6 +206,7 @@ export function populationDrops(id,meta,{random=Math.random,shears=false}={}){
   if(id===64||id===65)return[{id:360,count:4+Math.floor(random()*2)}];
   if(id===66)return[{id:367,count:1}];
   if(id===67)return[{id:67,count:1}];
+  if(id===7)return[{id:7,count:1,...planksDropDamage(meta)}]; // b108 entnbt108: BlockWood.damageDropped is the whole metadata (executed); past the 6 woods it is rawDamage on oak planks
   if(id===70)return[{id:70,count:1,damage:meta&3}];
   if(id===72)return shears?[{id:72,count:1}]:[];
   if(id===73)return[{id:351,count:(meta>>2)>=2?3:1,damage:3}];

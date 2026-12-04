@@ -159,7 +159,7 @@ export function blockTile(id,face,lit=false,meta=0,snowy=false){
  if(id===ENCHANTING_TABLE)return tile(face===2?'enchanting_table_top':face===3?'enchanting_table_bottom':'enchanting_table_side');
  if(id===173)return tile(meta===1?'obsidian':meta===2?'beacon':'glass'); // RenderBlocks.renderBlockBeacon: meta selects the box part (0 glass shell, 1 obsidian base, 2 beacon core)
  if(id===ANVIL)return tile(face===2?'anvil_top_damaged_'+(((meta&15)>>2)%3):'anvil_base');
- if(id===7)return tile('planks_'+(TREE_TEXTURES[meta&7]??'oak'));
+ if(id===7)return tile('planks_'+(TREE_TEXTURES[meta&15]??'oak')); // b108 entnbt108: BlockWood.getIcon past its 6 woods is oak (a meta 9 is not spruce; executed)
  if(isNetherBlock(id)&&!STAIRS[id]){ // nether-blocks.js: netherrack, soul sand, End stone, nether brick, its fence, quartz ore and block
   if(id===157)return tile(quartzTexture(meta,face));
   return tile(id===156?'quartz_ore':id===151?'soul_sand':id===152?'end_stone':id===150?'netherrack':'nether_brick');
