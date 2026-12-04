@@ -61,7 +61,7 @@ public class VillageFightProbe {
   static boolean b36up(String name) { return name.startsWith("b36-") || b37up(name); }
   static boolean b37up(String name) { return name.startsWith("b37-") || name.startsWith("b85-") || name.startsWith("b86-") || b38up(name); }
   static boolean b98up(String name) { return name.startsWith("b98-") || name.startsWith("b99-") || name.startsWith("b100-"); } // batch 99: b99-* records (mobrec99) use the b98 layout; their villager rows also end with [rotationYaw, renderYawOffset, rotationYawHead, rotationPitch]
-  static boolean b38up(String name) { return name.startsWith("b38-") || name.startsWith("b39-") || name.startsWith("b41-") || name.startsWith("b86-") || name.startsWith("b87-") || name.startsWith("b90-") || b98up(name); } // batch 98: b98-* (mobrec98: villagers); batch 87: b87-; batch 90: b90-* too (mobrec87: pigmen, baby and villager zombie kills); batch 86: b86-* too (the pigman fight); batch 39: b39-* records use the b38 legacy-row layout
+  static boolean b38up(String name) { return name.startsWith("b38-") || name.startsWith("b39-") || name.startsWith("b41-") || name.startsWith("b86-") || name.startsWith("b87-") || name.startsWith("b90-") || name.startsWith("b107-") || b98up(name); } // batch 98: b98-* (mobrec98: villagers); batch 87: b87-; batch 90: b90-* too (mobrec87: pigmen, baby and villager zombie kills); batch 86: b86-* too (the pigman fight); batch 39: b39-* records use the b38 legacy-row layout
   // batch 98: [growingAge, isMating (br), isPlaying (bs), has customer (bt), timeUntilReset (bv), needsInitilization (bw), riches (bx), offers, uses of each offer, max uses of each offer, Regeneration duration left, randomTickDivider (bq)]
   static String villagerState(yv v) throws Exception {
     StringBuilder b = new StringBuilder("[").append(v.d()).append(",").append(MobMoveProbe.field(yv.class, "br").getBoolean(v) ? 1 : 0).append(",").append(MobMoveProbe.field(yv.class, "bs").getBoolean(v) ? 1 : 0)
@@ -201,8 +201,8 @@ public class VillageFightProbe {
     at(player, pos[n][0], pos[n].length > 2 ? pos[n][2] : 0, pos[n][1]); // yOffset 0 as EntityPlayerMP: rebuild the box that the loop above made with EntityPlayer's 1.62 (batch 29: the stale box made a zombie's AttackOnCollide see a target that had moved)
     VillageLiveProbe.W.players.put("probe", player);
     VillagerProbe.World.closePlayers = new ArrayList<yz>(java.util.Arrays.asList(player));
-    { Field hf = ahb.class.getDeclaredField("h"); hf.setAccessible(true); List pl = (List) hf.get(w); pl.clear(); if (name.startsWith("b39-") || name.startsWith("b41-")) pl.add(player); } // batch 39: World.playerEntities for the real getClosestVulnerablePlayer
-    VillagerProbe.World.realPlayers = name.startsWith("b39-") || name.startsWith("b41-");
+    { Field hf = ahb.class.getDeclaredField("h"); hf.setAccessible(true); List pl = (List) hf.get(w); pl.clear(); if (name.startsWith("b39-") || name.startsWith("b41-") || name.startsWith("b107-")) pl.add(player); } // batch 39: World.playerEntities for the real getClosestVulnerablePlayer
+    VillagerProbe.World.realPlayers = name.startsWith("b39-") || name.startsWith("b41-") || name.startsWith("b107-");
     player.bE.a = false; player.bE.d = false; // capabilities.disableDamage / isCreativeMode (the `creative` script op sets them)
     SeedMath.reset(seed * 7 + 5);
     double[][] vel = new double[ents.length][2];
@@ -256,6 +256,9 @@ public class VillageFightProbe {
           case "invisible": player.d(p[3].equals("on")); break; // batch 41: Entity.setInvisible (flag 5 of the data watcher)
           case "sneak": player.b(p[3].equals("on")); break; // Entity.setSneaking (flag 1)
           case "adventure": ServerPlayerProbe.gameType((ServerPlayerProbe.PM) player, p[3].equals("on") ? ahk.d : ahk.b); break; // batch 39: "t creative 7 on|off" the probe player's PlayerCapabilities.disableDamage and isCreativeMode (the player has the index types.length)
+          // batch 107 (spcopy107): "t dim off|on" takes the probe player out of (back into) World.playerEntities and sets his dimension to -1 (0): a placer who is in another WorldServer. "t dead k" EntityLivingBase.setHealth(0): a dead EntityPlayerMP that has not respawned yet (isEntityAlive false).
+          case "dim": { Field hf = ahb.class.getDeclaredField("h"); hf.setAccessible(true); List pl = (List) hf.get(w); pl.remove(player); VillagerProbe.World.entities.remove(player); VillagerProbe.World.closePlayers = new ArrayList<yz>(); if (p[2].equals("on")) { pl.add(player); VillagerProbe.World.entities.add(player); VillagerProbe.World.closePlayers.add(player); } player.ap = p[2].equals("on") ? 0 : -1; break; }
+          case "dead": ((sv) ents[Integer.parseInt(p[2])]).g(0f); break;
           case "zvillager": ((yq) ents[Integer.parseInt(p[2])]).j(true); break;
           // batch 98 (mobrec98): villager-only ops. day on|off (World.isDaytime), babyv k (EntityAgeable.setGrowingAge(-24000)), agev k n, trade k (EntityVillager.setCustomer(the probe player) then getRecipes: offers on first
           // access), untrade k (setCustomer(null)), buy k (useRecipe on the last offer: the trade that arms the restock timer), door x z meta (a wooden door placed mid-run).
@@ -1136,6 +1139,25 @@ public class VillageFightProbe {
       blocks = list.toArray(new int[0][]);
       scenario("b99-birth-d" + doors + "v" + vil + "-" + sd, sd, ticks, vil == 3 ? "VVV" : "VV", vil == 3 ? trio : pair, new String[] {"0 day on"});
     }
+    blocks = new int[][] {};
+    // Batch 107 spcopy107 (names b107-*, the b39 layout: plain probe player in World.playerEntities, night, Normal): the revenge target of a zombie hit by a player who stands in the same world at several
+    // distances, who is in another dimension (`dim off`: not in World.playerEntities, dimension -1; his coordinates are those of the Nether and still enter every distance and path check), or who is dead
+    // (`dead 1`), the placer of primed TNT as far as EntityLivingBase.attackEntityFrom is concerned (the damage source's entity is the player). One zombie at (52.5, 52.5), the player the entity after it.
+    difficulty = 2;
+    double[][] spc = {{52.5, 52.5}, {0, 0}};
+    for (double d : new double[] {8, 20, 35, 39, 41, 45, 60}) {
+      double[][] pp = {{52.5, 52.5}, {52.5 + d, 52.5}};
+      scenario("b107-same-" + (int) d, 1070 + (int) d, 160, "Z", pp, new String[] {"5 hit 0 1 1.0 player"});
+      scenario("b107-otherdim-" + (int) d, 1170 + (int) d, 160, "Z", pp, new String[] {"0 dim off", "5 hit 0 1 1.0 player"});
+      scenario("b107-dead-same-" + (int) d, 1270 + (int) d, 160, "Z", pp, new String[] {"0 dead 1", "5 hit 0 1 1.0 player"});
+      scenario("b107-dead-otherdim-" + (int) d, 1370 + (int) d, 160, "Z", pp, new String[] {"0 dim off", "0 dead 1", "5 hit 0 1 1.0 player"});
+    }
+    // the placer moves after the hit: out of range (the target is dropped?), then back; the zombie walks toward his coordinates in between
+    double[][] pw = {{52.5, 52.5}, {72.5, 52.5}};
+    scenario("b107-otherdim-walk-away", 1470, 260, "Z", pw, new String[] {"0 dim off", "5 hit 0 1 1.0 player", "20 move 1 112.5 52.5", "120 move 1 62.5 52.5"});
+    scenario("b107-otherdim-walk-side", 1471, 260, "Z", pw, new String[] {"0 dim off", "5 hit 0 1 1.0 player", "20 move 1 72.5 92.5", "60 move 1 32.5 52.5"});
+    // the placer is in the world only from tick 40 (comes back through a portal) while the zombie still has the revenge target (100 ticks)
+    scenario("b107-otherdim-return", 1472, 260, "Z", pw, new String[] {"0 dim off", "5 hit 0 1 1.0 player", "40 dim on"});
     blocks = new int[][] {};
   }
 }

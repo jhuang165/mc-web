@@ -21,6 +21,6 @@ export function sourceEntity(ew, victim, source) {
 export function revengeBrain(ai, e) {
   if (!e.revenge) return null;
   const by = revengeBy.get(e);
-  if (by === "player") return ai.player;
+  if (by === "player") return ai.revengePlayer?.() ?? ai.player; // b107 spcopy107: the away run's placer in another dimension
   return by && by.health > 0 && ai.entities().includes(by) ? ai.brain(by) : null;
 }
