@@ -8,7 +8,7 @@ import java.lang.reflect.*;
 import java.util.*;
 
 public class Tiles107Probe {
-  public static void main(String[] args) throws Exception { if (args[0].equals("hcart")) hcart(); else throw new IllegalArgumentException(args[0]); }
+  public static void main(String[] args) throws Exception { if (args[0].equals("hcart")) hcart(); else if (args[0].equals("cartwin")) { aji.p(); adb.l(); PlantProbe.unsafe = MobMoveProbe.unsafe(); PlayerDamageProbe.init(); ArmorEnchantmentProbe.U = PlayerDamageProbe.u; cartwin(PlayerDamageProbe.u); } else throw new IllegalArgumentException(args[0]); }
   static class L extends RedstoneProbe.W {
     public void a(sa e, String name, float volume, float pitch) {}
     public boolean d(sa e) { return true; }
@@ -60,6 +60,64 @@ public class Tiles107Probe {
     Object i = w.o(x, y, z);
     Tiles104Probe.raw((rb) i, slot, count == 0 ? null : new add(adb.d(item), count == -999 ? 0 : count, damage)); // b104: the NBT load path keeps a count above the limit, setInventorySlotContents would cut it
   }
+  static void cartwin(sun.misc.Unsafe u) throws Exception {
+    BufferedReader in = new BufferedReader(new InputStreamReader(System.in));
+    String name = null, line;
+    ZeroStacksProbe.P player = null; yx inv = null; zs container = null;
+    List<String> results = new ArrayList<>();
+    while ((line = in.readLine()) != null) {
+      line = line.trim();
+      if (line.isEmpty() || line.startsWith("#")) continue;
+      String[] p = line.split("\\s+");
+      switch (p[0]) {
+        case "case" -> {
+          name = p[1];
+          player = (ZeroStacksProbe.P) u.allocateInstance(ZeroStacksProbe.P.class);
+          MobMoveProbe.field(sa.class, "o").set(player, PlayerDamageProbe.w);
+          MobMoveProbe.field(sa.class, "Z").set(player, new Random(0));
+          player.bE = new yw();
+          MobMoveProbe.field(yz.class, "i").set(player, new com.mojang.authlib.GameProfile(java.util.UUID.nameUUIDFromBytes("p".getBytes()), "Player"));
+          inv = new yx(player);
+          player.bm = inv;
+          container = new aap(inv, true, player);
+          player.bn = container; player.bo = container;
+          results.clear(); ZeroStacksProbe.drops.clear(); ZeroStacksProbe.broken.clear();
+        }
+        case "furnace" -> { container = new aaj(inv, new apg()); player.bo = container; }
+        case "chest" -> { container = new aad(inv, new NegStacks3Probe.Chest()); player.bo = container; }
+        case "dispenser" -> { container = new aaz(inv, new apb()); player.bo = container; }
+        case "cartchest" -> { xl cart = new xm(Tiles106Probe.cartWorld(), 0.5, 0.5, 0.5); container = new aad(inv, (rb) cart); player.bo = container; }
+        case "carthopper" -> { xl cart = new xr(Tiles106Probe.cartWorld(), 0.5, 0.5, 0.5); container = new aal(inv, (rb) cart); player.bo = container; }
+        case "bench" -> { container = new aaf(inv, PlayerDamageProbe.w, 0, 0, 0); player.bo = container; }
+        case "hopper" -> { container = new aal(inv, new api()); player.bo = container; }
+        case "brewing" -> { container = new zz(inv, new aov()); player.bo = container; }
+        case "creative" -> player.bE.d = true;
+        case "inv" -> inv.a[Integer.parseInt(p[1])] = NegStacks3Probe.stack(p, 2);
+        case "wear" -> inv.b[Integer.parseInt(p[1])] = NegStacks3Probe.stack(p, 2);
+        case "put" -> { aay sl = container.a(Integer.parseInt(p[1])); add st = NegStacks3Probe.stack(p, 2); if (sl.f instanceof yx || st == null || st.b <= 64) sl.c(st); else { java.lang.reflect.Field fi = aay.class.getDeclaredField("a"); fi.setAccessible(true); Tiles104Probe.raw((rb) sl.f, fi.getInt(sl), st); } }
+        case "cursor" -> inv.b(NegStacks3Probe.stack(p, 1));
+        case "select" -> inv.c = Integer.parseInt(p[1]);
+        case "click" -> {
+          String r; try { r = NegStacks3Probe.json(container.a(Integer.parseInt(p[1]), Integer.parseInt(p[2]), Integer.parseInt(p[3]), player)); } catch (Throwable t) { r = "\"error " + t.getClass().getSimpleName() + "\""; }
+          results.add(r);
+        }
+        case "close" -> container.b(player);
+        case "add" -> { add st = NegStacks3Probe.stack(p, 1); boolean ok = inv.a(st); results.add("[" + ok + "," + st.b + "]"); }
+        case "dropone" -> { player.a(false); }
+        case "dropall" -> { player.a(true); }
+        case "end" -> {
+          List<String> main = new ArrayList<>(), armor = new ArrayList<>(), sl = new ArrayList<>();
+          for (add s : inv.a) main.add(NegStacks3Probe.json(s));
+          for (add s : inv.b) armor.add(NegStacks3Probe.json(s));
+          for (Object slot : container.c) sl.add(NegStacks3Probe.json(((aay) slot).d()));
+          System.out.println("{\"case\":\"" + name + "\",\"inventory\":" + NegStacks3Probe.list(main) + ",\"cursor\":" + NegStacks3Probe.json(inv.o()) + ",\"armor\":" + NegStacks3Probe.list(armor)
+            + ",\"current\":" + inv.c + ",\"slots\":" + NegStacks3Probe.list(sl) + ",\"results\":" + NegStacks3Probe.list(results) + ",\"drops\":" + NegStacks3Probe.list(ZeroStacksProbe.drops) + ",\"broken\":" + NegStacks3Probe.list(ZeroStacksProbe.broken) + "}");
+        }
+        default -> throw new IllegalArgumentException(line);
+      }
+    }
+  }
+
   static void hcart() throws Exception {
     Field uf = sun.misc.Unsafe.class.getDeclaredField("theUnsafe"); uf.setAccessible(true); RedstoneProbe.unsafe = (sun.misc.Unsafe) uf.get(null);
     aji.p(); adb.l();

@@ -9,6 +9,7 @@ import os from "node:os";
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { hcartScenarios } from "./tiles107-hcart.mjs";
+import { cartWindowScript } from "./tiles107-scripts.mjs";
 const exec = promisify(execFile),
   root = path.dirname(fileURLToPath(import.meta.url)),
   exists = (p) => access(p).then(() => true, () => false);
@@ -51,10 +52,13 @@ const rows = (text) => text.split("\n").filter((l) => l.startsWith("{")).map((l)
 const sparse = (list) => list.flatMap((v, i) => (v === null ? [] : [[i, v]]));
 const hcartInput = hcartScenarios.map((s) => `scenario ${s.name} ${s.ticks}\n${s.lines.join("\n")}`).join("\n") + "\n";
 const hcart = rows(await run(["hcart"], hcartInput)).map((c) => [c.name, c.frames]);
-const counts = { hcart: hcart.length };
+const win = cartWindowScript();
+const cartwin = rows(await run(["cartwin"], win.script + "\n")).map((c) => [c.case, sparse(c.inventory), c.cursor, sparse(c.slots.map((v) => v)), c.results, c.drops]);
+assert.equal(cartwin.length, win.count);
+const counts = { hcart: hcart.length, cartwin: cartwin.length };
 await writeFile(path.join(root, "../public/research/tiles107-reference.json"), JSON.stringify({
   target: "Minecraft Java 1.7.10", clientSha1: CLIENT_SHA1,
-  method: "Unchanged classes (tools/probes/Tiles107Probe.java). hcart: the Hopper104Probe tile world (real chests, furnaces, hoppers, dispensers, brewing stands in the RedstoneProbe World fixture) with EntityMinecartHopper (xr) / EntityMinecartChest (xm) on a rail, carts ticked before the tile entities; [scenario, frames [per tick the changed cells: container slots, hopper cooldown, cart state alive|cd|en|slots|cell]].",
-  counts, hcart,
+  method: "Unchanged classes (tools/probes/Tiles107Probe.java). hcart: the Hopper104Probe tile world (real chests, furnaces, hoppers, dispensers, brewing stands in the RedstoneProbe World fixture) with EntityMinecartHopper (xr) / EntityMinecartChest (xm) on a rail, carts ticked before the tile entities; [scenario, frames [per tick the changed cells: container slots, hopper cooldown, cart state alive|cd|en|slots|cell]]. cartwin: [case, inventory, cursor, window slots (sparse), results, drops] for clicks in the EntityMinecartChest (aad) / EntityMinecartHopper (aal) windows with raw counts 65/127/0/-3.",
+  counts, hcart, cartwin,
 }) + "\n");
 console.log(JSON.stringify(counts));

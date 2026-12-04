@@ -16,6 +16,7 @@ import {makeStack,copyStack,ChestContainer,LargeChestInventory} from '../src/inv
 import {newChest,chestInventory} from '../src/chest.js';
 import {DispenserContainer,newDispenser} from '../src/dispenser-container.js';
 import {HopperContainer,newHopperTile} from '../src/hopper.js';
+import {Minecarts} from '../src/minecarts.js';
 import {BrewingContainer} from '../src/brewing-container.js';
 import {brewingView,newBrewingTile} from '../src/brewing.js';
 import {YELLOW_FLOWER,RED_FLOWER,DYE,SNOW_LAYER,ICE,SAPLING,WEB,LADDER,CACTUS,TNT,FENCE,RAIL,ANVIL,ENCHANTING_TABLE} from '../src/world.js';
@@ -65,6 +66,7 @@ export function replay(script){
    case 'dispenser':container=Object.assign(new DispenserContainer(inv,newDispenser()),{drops});break;
    case 'hopper':container=Object.assign(new HopperContainer(inv,newHopperTile()),{drops});break;
    case 'brewing':container=Object.assign(new BrewingContainer(inv,brewingView(newBrewingTile())),{drops});break;
+   case 'cartchest':case 'carthopper':{const carts=new Minecarts(),cart=carts.spawnCart(a[0]==='carthopper'?5:1,{x:0.5,y:0.5,z:0.5,items:[]},{seed:1000});container=Object.assign(carts.container(cart,inv),{drops});break;} // b107 tiles107: the cart window (EntityMinecartChest / EntityMinecartHopper over ContainerChest / ContainerHopper)
    case 'inv':inv.main[+a[1]]=stack(a,2);break;
    case 'fill':for(let i=0;i<36;i++)inv.main[i]??=stack(a,1);break;
    case 'burn':results.push(burnTime(stack(a,1)));break;

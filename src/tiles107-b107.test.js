@@ -6,12 +6,14 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { hcartScenarios } from "../tools/tiles107-hcart.mjs";
 import { replayHopperScenario } from "./hopper-replay.js";
+import { cartWindowScript } from "../tools/tiles107-scripts.mjs";
+import { replay } from "../tools/inventory-replay.mjs";
 import { populationBlockMapperReady } from "./population-world.js";
 
 await populationBlockMapperReady;
 const ref = JSON.parse(await readFile(new URL("../public/research/tiles107-reference.json", import.meta.url)));
 
-test("native: record counts", () => assert.deepEqual(ref.counts, { hcart: 32 }));
+test("native: record counts", () => assert.deepEqual(ref.counts, { hcart: 32, cartwin: 1698 }));
 
 test("hopper carts and hopper blocks over carts replay the native tile + cart world (32 scenarios, per-tick slots, cooldowns, enabled flag)", () => {
   assert.equal(hcartScenarios.length, ref.hcart.length);
@@ -38,4 +40,17 @@ test("the native records exercise what they are named for", () => {
   assert.match(states("above-brewing", "carta")[0][1], /^alive\|cd4\|en1\|373:64:0,/);
   // a closed chest and an empty cell give the cart nothing
   assert.equal(states("above-air-no-pull", "carta").length, 1);
+});
+
+test("chest cart and hopper cart windows (left/right, shift, number keys, pickup-all, drag, close) keep raw 65/127/0/-3 counts like the native Container classes (1698 cases)", () => {
+  const sparse = (list) => list.flatMap((v, i) => (v === null ? [] : [[i, v]]));
+  const got = replay(cartWindowScript().script);
+  assert.equal(got.length, ref.cartwin.length);
+  const bad = [];
+  got.forEach((g, i) => {
+    const [name, inv, cursor, slots, results, drops] = ref.cartwin[i];
+    const mine = [g.case, sparse(g.inventory), g.cursor, sparse(g.slots), g.results, g.drops];
+    if (JSON.stringify(mine) !== JSON.stringify([name, inv, cursor, slots, results, drops])) bad.push(name);
+  });
+  assert.equal(bad.length, 0, `${bad.length} cases differ, first: ${bad.slice(0, 5).join(", ")}`);
 });
