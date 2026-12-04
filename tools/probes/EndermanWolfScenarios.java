@@ -556,6 +556,51 @@ public class EndermanWolfScenarios {
     sc93("b97mr-skelsun108-two-10904", 10904, 300, "nx", two, false, none, "0 day on");
     sc93("b97mr-skelsun108-break-10905", 10905, 400, "o", open, false, none, "0 day on");
   }
+  // Batch 109 (mobrec109, EW_B109=1 with b97mr): a Flame arrow on a mob standing in water (the fire and its extinguish), Thorns on a mob that hits another mob (t, 0: skeletons in Thorns armour; the zombie or
+  // spider is made to hit the skeleton with the hit op, so its revenge task sends it in), arrows against baby mobs (c calf, p piglet, e lamb, y chick, m mooshroom calf, F foal) and against a horse's rider.
+  static void run109() throws Exception {
+    int[][] none = new int[0][0];
+    double[][] line = {{78.5, 64.5}, {72.5, 64.5}, {64.5, 64.5}};
+    int[][] shallow = {{70, 0, 60, 74, 0, 68, 9, 0}}, deep = {{68, 0, 60, 76, 2, 68, 9, 0}};
+    sc93("b97mr-flamewater109-shallow-cow-10901", 10901, 260, "7C", line, true, shallow);
+    sc93("b97mr-flamewater109-shallow-zombie-10902", 10902, 300, "7Z", line, true, shallow);
+    sc93("b97mr-flamewater109-deep-cow-10903", 10903, 200, "7C", line, true, deep);
+    sc93("b97mr-flamewater109-deep-zombie-10904", 10904, 260, "7Z", line, true, deep);
+    sc93("b97mr-flamewater109-fireop-cow-10905", 10905, 140, "2C", line, true, shallow, "20 fire 1 5");
+    sc93("b97mr-flamewater109-fireop-dry-10906", 10906, 140, "2C", line, false, none, "20 fire 1 5");
+    sc93("b97mr-flamewater109-shallow-two-10907", 10907, 300, "77C", new double[][] {{78.5, 64.5}, {76.5, 62.5}, {72.5, 64.5}, {64.5, 64.5}}, true, shallow);
+    double[][] far = {{110.5, 64.5}, {108.5, 64.5}, {64.5, 64.5}};
+    // A zombie targeted by a skeleton's hit never attacks it (its attack task is class-bound to players and villagers); a zombie pigman, giant, spider and cave spider do (EntityMob.attackEntity / the spider's task).
+    sc93("b97mr-thorns109-zombie-t-10921", 10921, 300, "tZ", far, false, none, "5 hit 1 0 1");
+    sc93("b97mr-thorns109-pigman-t-10922", 10922, 300, "tz", far, false, none, "5 hit 1 0 1");
+    sc93("b97mr-thorns109-pigman-t-10923", 10923, 300, "tz", far, false, none, "5 hit 1 0 1");
+    sc93("b97mr-thorns109-pigman-t-hard-10924", 10924, 300, "tz", far, false, none, "0 difficulty 3", "5 hit 1 0 1");
+    sc93("b97mr-thorns109-pigman-0-10925", 10925, 300, "0z", far, false, none, "5 hit 1 0 1");
+    sc93("b97mr-thorns109-pigman-0-10926", 10926, 300, "0z", far, false, none, "5 hit 1 0 1");
+    sc93("b97mr-thorns109-giant-t-10927", 10927, 300, "tg", far, false, none, "5 hit 1 0 1");
+    sc93("b97mr-thorns109-giant-0-10928", 10928, 300, "0g", far, false, none, "5 hit 1 0 1");
+    sc88("b97mr-thorns109-spider-t-10929", 10929, 300, "tB", far, 0, "5 hit 1 0 1");
+    sc88("b97mr-thorns109-spider-t-10934", 10934, 300, "tB", far, 0, "5 hit 1 0 1");
+    sc88("b97mr-thorns109-spider-0-10930", 10930, 300, "0B", far, 0, "5 hit 1 0 1");
+    sc88("b97mr-thorns109-cave-t-10931", 10931, 300, "tJ", far, 0, "5 hit 1 0 1");
+    sc93("b97mr-thorns109-pigman-low-10932", 10932, 300, "tz", far, false, none, "0 health 1 4", "5 hit 1 0 0.5");
+    sc88("b97mr-thorns109-spider-0-low-10933", 10933, 300, "0B", far, 0, "0 health 1 3", "5 hit 1 0 0.5");
+    // The arrow leaves at about y 1.5 and stays there (a baby's box tops out below 1): a baby on the ground is passed over; one on a block (y 1) or a slab (y 0.5) is in its way. stone = block 1, slab = 44.
+    String[] bt = {"xc", "7p", "xe", "xy", "xF", "xc", "7p", "xe", "7m", "xy", "xF", "xc", "xc", "7p", "xC", "xC"};
+    double[] bxs = {67.0, 68.5, 67.5, 66.5, 70.5, 70.5, 68.5, 67.5, 69.5, 66.5, 70.5, 70.5, 70.5, 68.5, 70.5, 70.5}, bys = {0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 0.5, 1, 0.5, 1, 0.5}, bzs = {64.5, 64.5, 64.5, 64.5, 64.5, 64.5, 64.5, 64.5, 64.5, 64.5, 64.5, 64.5, 65.2, 65.2, 65.2, 64.5};
+    for (int k = 0; k < bt.length; k++) {
+      int[][] base = bys[k] == 1 ? new int[][] {{(int) bxs[k], 0, (int) Math.floor(bzs[k]), (int) bxs[k], 0, (int) Math.floor(bzs[k]), 1, 0}} : bys[k] == 0.5 ? new int[][] {{(int) bxs[k], 0, (int) Math.floor(bzs[k]), (int) bxs[k], 0, (int) Math.floor(bzs[k]), 44, 0}} : none;
+      sc93("b97mr-baby109-" + bt[k].substring(1) + (bys[k] == 1 ? "-block-" : bys[k] == 0.5 ? "-slab-" : "-ground-") + (10941 + k), 10941 + k, 200, bt[k], new double[][] {{78.5, 64.5}, {bxs[k], bzs[k], bys[k]}, {64.5, 64.5}}, false, base);
+    }
+    sc93("b97mr-rider109-zombie-10961", 10961, 240, "xRZ", new double[][] {{78.5, 64.5}, {72.5, 64.5}, {72.5, 64.5}, {64.5, 64.5}}, false, none, "0 ride 1 2");
+    sc93("b97mr-rider109-zombie-flame-10962", 10962, 280, "7RZ", new double[][] {{78.5, 64.5}, {72.5, 64.5}, {72.5, 64.5}, {64.5, 64.5}}, false, none, "0 ride 1 2");
+    sc93("b97mr-rider109-pigman-10963", 10963, 240, "xRz", new double[][] {{78.5, 64.5}, {72.5, 64.5}, {72.5, 64.5}, {64.5, 64.5}}, false, none, "0 ride 1 2");
+    sc93("b97mr-rider109-skeleton-10964", 10964, 240, "xRx", new double[][] {{78.5, 64.5}, {72.5, 64.5}, {72.5, 64.5}, {64.5, 64.5}}, false, none, "0 ride 1 2");
+    sc93("b97mr-rider109-near-10965", 10965, 240, "xRZ", new double[][] {{70.5, 64.5}, {67.5, 64.5}, {67.5, 64.5}, {64.5, 64.5}}, false, none, "0 ride 1 2");
+    sc93("b97mr-rider109-donkey-10966", 10966, 240, "xDZ", new double[][] {{78.5, 64.5}, {72.5, 64.5}, {72.5, 64.5}, {64.5, 64.5}}, false, none, "0 ride 1 2");
+    sc93("b97mr-rider109-player-10967", 10967, 200, "xR", new double[][] {{78.5, 64.5}, {64.5, 64.5}, {64.5, 64.5}}, false, none, "0 mount 1");
+    sc93("b97mr-rider109-player-flame-10968", 10968, 260, "7R", new double[][] {{78.5, 64.5}, {64.5, 64.5}, {64.5, 64.5}}, false, none, "0 mount 1");
+  }
   static void run108() throws Exception {
     int[][] none = new int[0][0];
     double[][] line = {{78.5, 64.5}, {72.5, 64.5}, {64.5, 64.5}};

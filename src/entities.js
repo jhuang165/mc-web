@@ -155,7 +155,7 @@ export const entityRandom = (e) => {
 // The client copy's particle draws (feeding hearts); the server stream stays untouched.
 const FX_RANDOM = new JavaRandom(Math.floor(Math.random() * 2 ** 48));
 export const setEntityRandom = (e, rand) => RANDOMS.set(e, rand);
-const TRANSIENT = [...ENDERMAN_TRANSIENT, "inWeb", "onGround", "collidedH", "inWater", "fallDistance", "moveForward", "moveMotion", "aiMoveSpeed", "jumping", "jumpTicks", "lastDamage", "inLava", "anchorBox", "fire", "idle", "revenge", "recentlyHit", "attackingPlayer"];
+const TRANSIENT = [...ENDERMAN_TRANSIENT, "inWeb", "onGround", "collidedH", "inWater", "fallDistance", "moveForward", "moveMotion", "preMoveX", "preMoveY", "preMoveZ", "aiMoveSpeed", "jumping", "jumpTicks", "lastDamage", "inLava", "anchorBox", "fire", "idle", "revenge", "recentlyHit", "attackingPlayer"];
 const INTERPOLATED = [...TRANSIENT, "eggTimer", "wingRotation", "destPos", "oFlapSpeed", "oFlap", "wingRotDelta", "px", "py", "pz", "rotationYaw", "prevRotationYaw", "renderYawOffset", "prevRenderYawOffset", "rotationYawHead", "prevRotationYawHead", "rotationPitch", "prevRotationPitch", "limbSwing", "limbSwingAmount", "prevLimbSwingAmount", "bodyTicks", "bodyHeadYaw", "gait"];
 // Entity.rotationYaw is Java degrees (0 faces +z, increasing toward -x); e.yaw
 // is the radian bearing used by the movement code, which turns toward +x.
@@ -621,6 +621,9 @@ export function resizeBox(e, w0, h0, w1, h1, world = null) {
       bb[2] += dz; bb[5] += dz;
     } else { bb[0] += dx; bb[3] += dx; bb[2] += dz; bb[5] += dz; }
     e.x = (bb[0] + bb[3]) / 2; e.z = (bb[2] + bb[5]) / 2; e.onGround = false;
+    // b109 mobrec109: that nudge is a real Entity.moveEntity (sa.d, bytecode-read), which adds the move's length * 0.6 to distanceWalkedModified: a growing foal's step counter runs ahead
+    // (executed b97mr-baby109-F-block-10951: mob.horse.soft one tick earlier than the position alone gives). The step sound a crossing inside the nudge would play comes with the next move's test.
+    if (e.type === "horse") e.stepDistance = f((e.stepDistance || 0) + f(Math.sqrt(dx * dx + dz * dz) * 0.6)); // horse only: the b96 cow calf record (b96mr-cow-calf-grow-9913) shows no such step sound, left open for other species
   }
   boxes.set(e, [bb, w1, h1]);
 }
@@ -864,6 +867,7 @@ export function moveEntityWithHeading(world, e, w, h, forward, hooks, motion) { 
   if (e.inWater) {
     const y0 = e.y;
     moveFlying(e, e.moveStrafing || 0, forward, f(LEGACY_MOVE.has(e.type) ? 0.02 : 0.04));
+    e.preMoveX = e.vx; e.preMoveY = e.vy; e.preMoveZ = e.vz; // b109: Entity.moveEntity (sa.d, bytecode-read) calls updateFallState (offset 1458) before it zeroes a blocked axis (1470-1495): the splash reads this motion
     landed = moveEntity(world, e, w, h, e.vx, e.vy, e.vz, e.type === "enderman" ? 1 : e.stepHeight ?? STEP_HEIGHT, hooks);
     e.moveMotion = motionOf(motion, e.vx, e.vy, e.vz); // Entity.moveEntity reads the motion before the water drag below for its swim sound volume
     e.vx *= 0.800000011920929;
@@ -874,6 +878,7 @@ export function moveEntityWithHeading(world, e, w, h, forward, hooks, motion) { 
   } else if (e.inLava) {
     const y0 = e.y;
     moveFlying(e, e.moveStrafing || 0, forward, f(0.02));
+    e.preMoveX = e.vx; e.preMoveY = e.vy; e.preMoveZ = e.vz; // b109: Entity.moveEntity (sa.d, bytecode-read) calls updateFallState (offset 1458) before it zeroes a blocked axis (1470-1495): the splash reads this motion
     landed = moveEntity(world, e, w, h, e.vx, e.vy, e.vz, e.type === "enderman" ? 1 : e.stepHeight ?? STEP_HEIGHT, hooks);
     e.moveMotion = motionOf(motion, e.vx, e.vy, e.vz);
     e.vx *= 0.5;
@@ -890,6 +895,7 @@ export function moveEntityWithHeading(world, e, w, h, forward, hooks, motion) { 
       ladderClamp(e, e.player && e.sneaking, ["vx", "vy", "vz"]);
       e.fallDistance = 0;
     }
+    e.preMoveX = e.vx; e.preMoveY = e.vy; e.preMoveZ = e.vz; // b109: Entity.moveEntity (sa.d, bytecode-read) calls updateFallState (offset 1458) before it zeroes a blocked axis (1470-1495): the splash reads this motion
     landed = moveEntity(world, e, w, h, e.vx, e.vy, e.vz, e.type === "enderman" ? 1 : e.stepHeight ?? STEP_HEIGHT, hooks);
     e.moveMotion = motionOf(motion, e.vx, e.vy, e.vz);
     if (e.collidedH && climbableOf(world, e)) e.vy = LADDER_CLIMB;
@@ -1000,7 +1006,7 @@ function mobThink(w, e, t) {
 }
 const MOB_THINK = () => { throw new Error("MOB_THINK is a walk() sentinel"); };
 const mobThinkOf = (w, e, t) => () => mobThink(w, e, t);
-const riddenThink = (w, e) => () => w.ridden(e);
+const riddenThink = (w, e, t) => () => w.ridden(e, t);
 const vehicleFallOf = (w, e) => (d) => w.fall(e, d);
 const mobEffects = (w, e, t, base) => tickMobEffects(e, t, () => maxHealthOf(e, base.health), entityRandom(e), w.fx, (m, n, name) => w.attackEntityFrom(m, n, { name }));
 
@@ -1549,8 +1555,11 @@ export class EntityWorld {
   // The AI of a rider's onLivingUpdate (Entity.updateRidden zeroes its motion, runs the whole onUpdate, then the mount's updateRiderPosition seats it): the tasks,
   // navigator and helpers run here and the caller's walk() then moves and pushes it from the place the seat left it at (b37 records: the rider's own move and
   // push are part of the tick, the seat overrides the result). A zombie on a chicken with a target hands its path to the chicken at speed 1.5 first (EntityZombie.onLivingUpdate, yq.e).
-  ridden(e) {
+  ridden(e, t) {
     const m = e.ridingEntity;
+    // b109 mobrec109: a rider is updated like any mob (EntityLiving.onLivingUpdate; riding changes only its position): a legacy EntityMob (pigman, spider ...) still runs
+    // EntityCreature.updateEntityActionState (td.bq: the nextInt(180) and nextInt(120) wander rolls, then the idle look rolls); executed b97mr-rider109-pigman-10963.
+    if (t && isLegacyCreature(e)) return mobThink(this, e, t);
     if (e.type === "zombie" && m?.type === "chicken" && this.ai.brain(e).attackTarget) this.ai.brain(m).navigator.setPath(this.ai.brain(e).navigator.getPath(), 1.5);
     this.ai.think(e);
   }
@@ -2785,7 +2794,7 @@ export class EntityWorld {
       // jump/move: tasks, navigator, move/look/jump helpers.
       if (e.type === "witch") this.witchUpdate(e, t);
       if (e.type === "horse" && entityRandom(e).nextInt(200) === 0) (e.horseAnim ??= newHorseAnim()).tail = 1; // EntityHorse.onLivingUpdate (wi.e): the tail roll (wi.cR starts bp) comes before EntityAnimal.onLivingUpdate (the AI); horseTick steps it
-      if (e.ridingEntity) this.walk(e, t, 0, riddenThink(this, e)); // mob-riding.js: a rider runs its whole update (AI, then its own move from the seat it was left at), then the seat takes it
+      if (e.ridingEntity) this.walk(e, t, 0, riddenThink(this, e, t)); // mob-riding.js: a rider runs its whole update (AI, then its own move from the seat it was left at), then the seat takes it
       else if (isSlimeLike(e)) this.slimeTick(e, t);
       else {
         if (e.type === "enderman") endermanTick(this, e, entityRandom(e));
@@ -3176,7 +3185,7 @@ export class EntityWorld {
     if (e.type === "bat" || e.inWater !== false || !inWater(this.world, e, t.width, t.height)) return; // EntityBat.updateFallState (we.a(DZ)) is an empty method (bytecode-read): its move never asks handleWaterMovement again, the splash waits for the next tick's own call
     e.inWater = true;
     e.fallDistance = 0;
-    this.splash(e, t, e.moveMotion ?? undefined); // sv.a(DZ) runs inside moveEntity: the motion is the move's, before the drag after it
+    this.splash(e, t, e.preMoveX === undefined ? e.moveMotion ?? undefined : [e.preMoveX, e.preMoveY, e.preMoveZ]); // sv.a(DZ) runs inside moveEntity before it zeroes a blocked axis (b109, bytecode-read): the motion is the move's own, before any drag
   }
   // moveEntity's step tail (mob-steps.js): every mob with canTriggerWalking plays its own step event.
   // b107 mpperf107: as moveHooks, the reference form's closures (rand, e, this) built a context on every call; the record path is closure-free here.

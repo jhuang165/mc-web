@@ -493,7 +493,7 @@ export class Arrows {
     if (s === "player") {
       const body = a.ownerBody, sv = (body ?? a.owner)?.survival ?? ctx.survival;
       mobs.arrowBane(ref, { armor: sv?.inventory?.armor ?? null, held: sv?.held ?? null }); // b94 credit94: the old body keeps the armour it still wore (keepInventory; otherwise dropAllItems emptied it)
-    } else if (s && typeof s === "object" && s !== ref && mobsHas(mobs, s)) mobs.arrowBane(ref, { mob: s });
+    } else if (s && typeof s === "object" && mobsHas(mobs, s)) mobs.arrowBane(ref, { mob: s }); // b109: zc.h 1091-1100 (bytecode-read) calls afv.b(shooter, victim) with no victim != shooter test, as the Thorns call above
   }
   // b92 credit92 (bytecode-read zc.h 1065-1088, afv.a(sv, sa)): a landed arrow on a living mob runs the Thorns of that mob's equipment on the shooter (a mob wears Thorns only from NBT or a
   // dispensed / picked-up piece), as the melee hit does. The player shooter takes the damage through `ctx.thornsOnShooter` (the server's record) or `ctx.survival` (single player);
@@ -506,7 +506,7 @@ export class Arrows {
       const survival = ctx.survival, p = a.ownerBody?.position ?? ctx.player; // b94 credit94: the dead old body takes no damage (sv.a: health <= 0) but the sound plays at it
       if (!survival && !a.ownerBody) return;
       mobs.thornsOfVictim(ref, { byPlayer: true, hurt: (n) => a.ownerBody ? false : survival.damage(n, "thorns", true, "thorns", ref), sound: () => this.events.push({ sound: "damage.thorns", volume: 0.5, pitch: 1, position: { x: p?.x ?? a.x, y: p?.y ?? a.y, z: p?.z ?? a.z } }) });
-    } else if (s && typeof s === "object" && s !== ref && mobsHas(mobs, s)) {
+    } else if (s && typeof s === "object" && mobsHas(mobs, s)) { // b109: EntityArrow.onUpdate (zc.h 1065-1088, bytecode-read) tests only c != null and instanceof sv: a mob's own arrow that lands on itself (a shooter's box counts after 5 ticks in the air) runs its Thorns on itself (executed b97mr-thorns109-pigman-t-10922)
       mobs.thornsOfVictim(ref, {
         hurt: (n) => mobs.attackEntityFrom(s, n, { from: { x: ref.x, z: ref.z }, attacker: ref, name: "thorns" }),
         sound: () => this.events.push({ sound: "damage.thorns", volume: 0.5, pitch: 1, position: { x: s.x, y: s.y, z: s.z } }),
