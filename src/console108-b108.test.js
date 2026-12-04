@@ -74,3 +74,26 @@ test("after a respawn only the keys the new tracker spawned are deleted with an 
   assert.equal(q.n, 1, "h9 was never spawned for this connection");
   assert.equal(hang.size, 0);
 });
+
+import { rowGate } from "./multiplayer/server-respawn-chunks.js";
+
+test("after a dimension change's view reset a TNT row and a thrown entity wait for the player's column (sees)", () => {
+  const w = new World("b108-dim");
+  for (let x = 0; x <= 200; x++) for (let z = 0; z <= 200; z++) w.put(x, 9, z, 1, 0, false);
+  w.spawn = () => ({ x: 10.5, y: 10, z: 64.5 });
+  const s = new DedicatedSimulation({}, { world: w, gameMode: "creative", mobs: true });
+  const p = s.addPlayer("a", "ax", key(1)); p.position.copy({ x: 10.5, y: 10, z: 64.5 });
+  s.chunkViews.columnsFor(p.id, s.world); // dimRespawn's snapshot: an empty view, the square streams later
+  const gate = rowGate(s, p.id), tracks = new ThrownTracks({ idOf: (e) => e.entityId, watches: (pid, cx, cz) => s.chunkViews.sees(pid, cx, cz), fresh: () => true /* the view's own 'thrown' fresh flag is spent by the simulation's tracker */ }), at = { x: 12.5, y: 10, z: 66.5 };
+  assert.ok(!s.chunkViews.sees(p.id, 0, 4) && gate && !gate(at.x, at.z), "no column held yet");
+  const players = new Map([[p.id, p]]), list = [{ e: { ...arrow(at.x, at.z), y: 10 }, kind: "arrow" }];
+  const spawned = (out) => (out.get(p.id) ?? []).some((r) => r.p.some((q) => q.type === "spawn"));
+  assert.ok(!spawned(tracks.update(list, players)), "the arrow is not spawned for a player without its column");
+  assert.deepEqual(ids({ type: "dispEnts", ents: [{ k: "t", i: 1, x: at.x, y: 10, z: at.z, fuse: 40 }] }, { objs: new Map(), gate }), [], "the TNT is not counted either");
+  let opened = -1;
+  for (let n = 1; n < 200 && opened < 0; n++) { s.tick(); if (s.chunkViews.sees(p.id, 0, 4)) opened = n; }
+  assert.ok(opened > 0, "the column streams in later");
+  const mem = new Map();
+  assert.deepEqual(ids({ type: "dispEnts", ents: [{ k: "t", i: 1, x: at.x, y: 10, z: at.z, fuse: 40 }] }, { objs: mem, gate: rowGate(s, p.id) }), [14, 28], "counted once the column is held");
+  assert.ok(spawned(tracks.update(list, players)), "the arrow spawns on the tick the column is held");
+});
