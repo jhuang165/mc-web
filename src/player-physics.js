@@ -1,4 +1,5 @@
 import { fast98, fail98 } from "./mpperf98-fast.js"; // b98 mpperf98
+import { fast109 } from "./mpperf109-fast.js"; // b109 mpperf109
 import { fast106, fail106, AXES106, BOX106, WATER106, PUSHED106, KEYS106, ENV106, fillBox106, fillWaterBox106 } from "./mpperf106-fast.js"; // b106 mpperf106
 import { PHYSICS, SIZE, slipperiness, fallingVelocity, collides } from './world.js';
 import { webMove } from './webs.js';
@@ -140,7 +141,8 @@ export function movePlayer(state, controls, toast = () => {}) {
   // Entity.moveEntity (entities.js, replayed against the original player class): y, x, z
   // against the block collision boxes, the 0.5 stepHeight retry and the sneak edge loop,
   // both shortening this tick's move (after the web slowdown), not the motion.
-  const [mx, my, mz] = webMove(motion, velocity, fast106.mode === "off" ? ['x', 'y', 'z'] : AXES106);
+  let mx, my, mz; // b109 mpperf109: indexed reads of the move (the pattern made an array iterator and result per call)
+  { const mv = webMove(motion, velocity, fast106.mode === "off" ? ['x', 'y', 'z'] : AXES106); if (fast109.mode === "off") [mx, my, mz] = mv; else { mx = mv[0]; my = mv[1]; mz = mv[2]; } }
   const body = {
     x: position.x, y: position.y, z: position.z, vx: velocity.x, vy: velocity.y, vz: velocity.z,
     onGround: grounded, sneaking: sneak, fallDistance: flying ? 0 : fallDistance, inWater, living: true,

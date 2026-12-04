@@ -18,6 +18,7 @@
 // placement. Static lava's random fire spread (ant.a(.., Random)) lives in
 // fire.js (lavaTick), driven by the random block ticks of the Fire runtime.
 
+import { fast109, fail109 } from "./mpperf109-fast.js"; // b109 mpperf109
 import { WATER, LAVA, REEDS, isLiquid } from "./world.js";
 import { JavaRandom } from "./lighting.js";
 import { toOriginal } from "./block-registry.js";
@@ -148,7 +149,10 @@ export function flowAngle(w, x, y, z, kind = WATER) {
 // Every water cell whose surface reaches the box adds its flow vector; the sum
 // is normalised and scaled by 0.014 when the entity is pushed by water.
 // Returns { wet, push: [x, y, z] } with push in blocks per tick.
-export function waterAcceleration(w, [x0, y0, z0, x1, y1, z1], pushed = true) {
+export function waterAcceleration(w, box, pushed = true) {
+  let x0, y0, z0, x1, y1, z1; // b109 mpperf109: indexed reads (the parameter pattern made an array iterator and result per call)
+  if (fast109.mode === "off") [x0, y0, z0, x1, y1, z1] = box;
+  else { x0 = box[0]; y0 = box[1]; z0 = box[2]; x1 = box[3]; y1 = box[4]; z1 = box[5]; if (fast109.mode === "verify") { const [a, b, c, d, e, g] = box; if (a !== x0 || b !== y0 || c !== z0 || d !== x1 || e !== y1 || g !== z1) fail109("water box"); } }
   const ax = Math.floor(x0), bx = Math.floor(x1 + 1), ay = Math.floor(y0), by = Math.floor(y1 + 1), az = Math.floor(z0), bz = Math.floor(z1 + 1);
   let wet = false, vx = 0, vy = 0, vz = 0;
   for (let x = ax; x < bx; x++)
@@ -176,7 +180,10 @@ export const entityWaterBox = ([x0, y0, z0, x1, y1, z1]) => [x0 + 0.001, y0 + 0.
 export const entityLavaBox = ([x0, y0, z0, x1, y1, z1]) => [x0 + 0.10000000149011612, y0 + 0.4000000059604645, z0 + 0.10000000149011612, x1 - 0.10000000149011612, y1 - 0.4000000059604645, z1 - 0.10000000149011612];
 // World.isMaterialInBB (ahb.a(azt, awt)): any cell of the box's block range, with
 // no check of the liquid's surface height (unlike handleMaterialAcceleration).
-export function liquidInBox(w, [x0, y0, z0, x1, y1, z1], kind = LAVA) {
+export function liquidInBox(w, box, kind = LAVA) {
+  let x0, y0, z0, x1, y1, z1; // b109 mpperf109: indexed reads, as waterAcceleration
+  if (fast109.mode === "off") [x0, y0, z0, x1, y1, z1] = box;
+  else { x0 = box[0]; y0 = box[1]; z0 = box[2]; x1 = box[3]; y1 = box[4]; z1 = box[5]; if (fast109.mode === "verify") { const [a, b, c, d, e, g] = box; if (a !== x0 || b !== y0 || c !== z0 || d !== x1 || e !== y1 || g !== z1) fail109("liquid box"); } }
   const ax = Math.floor(x0), bx = Math.floor(x1 + 1), ay = Math.floor(y0), by = Math.floor(y1 + 1), az = Math.floor(z0), bz = Math.floor(z1 + 1);
   for (let x = ax; x < bx; x++) for (let y = ay; y < by; y++) for (let z = az; z < bz; z++) if (w.get(x, y, z) === kind) return true;
   return false;
