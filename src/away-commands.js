@@ -128,7 +128,7 @@ export function awayCommands({ plan, world, rt, weather, tiles, entities, wanted
   let death = null;
   const noteDeath = (tick) => {
     if (death || shadowSv.health > 0 || shadowSv.creative) return;
-    const s = traceSamples[sampleAt], dim = s ? s[1] : null;
+    const s = traceNow(), dim = s ? s[1] : null;
     death = { tick, dimension: dim, x: s ? s[2] : spawn[0], y: s ? s[3] : spawn[1], z: s ? s[4] : spawn[2], cause: shadowSv.lastDamage || "magic",
       stacks: JSON.parse(JSON.stringify(new Survival(shadowSv.serialize(), modeName(shadowSv.mode === "creative" ? 1 : 0)).inventory.takeAll())), experience: shadowXp.serialize() };
   };
@@ -166,7 +166,16 @@ export function awayCommands({ plan, world, rt, weather, tiles, entities, wanted
   const shadowHost = createCommandHost({ ...env, survival: () => shadowSv, experience: () => shadowXp, giveDrop: (stack) => shadowSv.inventory.add(stack), setTime() {},
     setMode: (m) => { shadowSv.mode = m; shadowSv.inventory.creative = shadowSv.creative; }, setDifficulty() {} });
   // The player where he is: the last sample at or before the firing tick (samples are about a second apart); null when the run has no trace.
-  const shadowPosition = () => { const s = traceSamples[sampleAt]; return s ? { x: s[2], y: s[3], z: s[4] } : null; };
+  // b108 spcopy108: `plan.trace.path` is the per-tick position (flat [t, dimension, x, y, z] on every tick the player's dimension or position changed; dimension-live.js traceAway), the
+  // position the mob reads natively on each of its ticks (bytecode-read vu/uq: getDistanceSq to the target's live coordinates). The ~1 s samples stay for the vitals and snapshots and are the
+  // fallback when the path ends (capped) or is absent (older plans): the entry in force is the one with the larger tick, the path on a tie.
+  const tracePath = plan.trace?.path ?? [];
+  let pathAt = -5;
+  const traceNow = () => {
+    const s = traceSamples[sampleAt], p = pathAt >= 0 ? tracePath.slice(pathAt, pathAt + 5) : null;
+    return p && (!s || p[0] >= s[0]) ? p : s ?? null;
+  };
+  const shadowPosition = () => { const s = traceNow(); return s ? { x: s[2], y: s[3], z: s[4] } : null; };
   const shared = {
     playerElsewhere: true, skipped: null, awaySkip: () => skip("a selector filter that needs the scoreboard"),
     playerMode: modeNumber, playerLevel: () => shadowXp.level,
@@ -217,6 +226,7 @@ export function awayCommands({ plan, world, rt, weather, tiles, entities, wanted
   // (id, damage) count difference, gains added, losses removed (armor counts with the inventory, so equipping is neutral). Experience: points gained are added; a drop
   // in total (enchanting, death) takes the snapshot's experience. Game mode: the snapshot's when it changed. Health, hunger and effects are not carried.
   function syncShadow(t) {
+    while (pathAt + 5 < tracePath.length && tracePath[pathAt + 5] <= t) pathAt += 5;
     while (sampleAt + 1 < traceSamples.length && traceSamples[sampleAt + 1][0] <= t) {
       const next = traceSamples[++sampleAt], vit = next[5];
       if (vit && prevVit) { ageTo(next[0]); applyVitals(prevVit, vit, next[0] - (prevT ?? 0)); }
@@ -327,10 +337,14 @@ export function awayCommands({ plan, world, rt, weather, tiles, entities, wanted
     },
     // b105 spcopy105: the player as a TNT placer sees him at this tick: the traced position, his Creative flag and held item (null without a trace: no position to push from).
     shadowBody() { syncShadow(state.ran); const p = shadowPosition(); return p ? { corpseOf: "player", live: true, position: p, survival: { creative: !!shadowSv.creative, held: shadowSv.held ? { ...shadowSv.held } : null, health: shadowSv.health } } : null; },
+    // b108 spcopy108 (bytecode-read yg.n -> sa.a(ro, F), uq.e): a mob whose target is the placer in another dimension reaches his coordinates and hits him: EntityMob.attackEntityAsMob calls
+    // the target's attackEntityFrom with no world test, so the damage lands on the player in his own dimension. `fn(shadowSv)` runs the hit on the shadow at this tick (armor, hurt window and
+    // difficulty as for a command's damage); the health change joins the commands' net `cmd.health` (the return applies it) and a death is recorded as for a command's. `difficulty`: the run's.
+    shadowStrike(fn, difficulty) { syncShadow(state.ran); if (Number.isInteger(difficulty)) shadowSv.difficulty = difficulty; cmd.struck = true; return tracked(() => fn(shadowSv)); },
     cartRun: (cart) => { if (cart.command?.command) execute(cart.command, cartCommandPosition(cart), cart.id); else if (cart.command) cart.command.successCount = 0; },
     result() {
       syncShadow(Infinity);
-      const out = { inventoryDelta: inventoryDelta(), ...(queue.some((q) => q.eff) ? { playerDelta: playerDelta() } : {}), ...(queue.some((q) => q.xpd) ? { xpOps } : {}), commandBlocks: rt.commandBlocks.save(), ...(death ? { playerDeath: death } : {}), playerCommands: queue, commandStats: { ...stats, reasons: { ...stats.reasons } }, chat, timeShift: state.timeShift + state.gained };
+      const out = { inventoryDelta: inventoryDelta(), ...(queue.some((q) => q.eff) || cmd.struck ? { playerDelta: playerDelta() } : {}), ...(queue.some((q) => q.xpd) ? { xpOps } : {}), commandBlocks: rt.commandBlocks.save(), ...(death ? { playerDeath: death } : {}), playerCommands: queue, commandStats: { ...stats, reasons: { ...stats.reasons } }, chat, timeShift: state.timeShift + state.gained };
       if (JSON.stringify(weather.save()) !== initialWeather) out.weather = { ...weather.save(), rain: weather.rain, thunder: weather.thunder };
       if (JSON.stringify(active) !== initial) out.world = { gameRules: active.gameRules, worldSpawn: active.worldSpawn, ...(active.defaultGameMode !== undefined ? { defaultGameMode: active.defaultGameMode } : {}), ...(active.playerSpawn ? { playerSpawn: active.playerSpawn } : {}) };
       if (state.difficulty !== undefined) out.difficulty = state.difficulty;

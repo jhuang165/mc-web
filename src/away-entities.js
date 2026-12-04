@@ -47,7 +47,7 @@ const FROZEN_MOBS = new Set(["ender_dragon", "ender_crystal", "wither"]);
 const PLAYER_FAR = 1e9; // the stand-in position of the absent player (never read as a target: `absent` and not alive)
 const num = (v) => Number.isFinite(v);
 
-export function awayEntities(plan, { world, ticking, entityTicks = ticking, rt, fire, weather, tiles, readStack, maxStack, transfer = null, sound = () => {}, light = null, runCommand = null, cycling = () => true, shadowBody = null }) {
+export function awayEntities(plan, { world, ticking, entityTicks = ticking, rt, fire, weather, tiles, readStack, maxStack, transfer = null, sound = () => {}, light = null, runCommand = null, cycling = () => true, shadowBody = null, shadowStrike = null }) {
   const e = plan.entities;
   if (!e) return null;
   // Entities update only where every chunk within 32 blocks is loaded (entityTicks, away-world.js); tile entities and block writes use `ticking`.
@@ -128,7 +128,7 @@ export function awayEntities(plan, { world, ticking, entityTicks = ticking, rt, 
   const mobs = new EntityWorld(world, mobSplit.inside, random, ids);
   mobs.ai.player.absent = true;
   // b107 spcopy107: a mob hurt by the player's stashed TNT keeps him as the revenge target at his coordinates in the dimension he is in (the trace's, raw): see MobAI.revengePlayer.
-  mobs.ai.placerAt = () => { const b = shadowBody?.(); return b?.position ? { x: b.position.x, y: b.position.y, z: b.position.z, alive: !(b.survival?.health <= 0), creative: !!b.survival?.creative } : null; };
+  mobs.ai.placerAt = () => { const b = shadowBody?.(); return b?.position ? { x: b.position.x, y: b.position.y, z: b.position.z, alive: !(b.survival?.health <= 0), creative: !!b.survival?.creative, strike: shadowStrike ? (fn) => shadowStrike(fn, mobs.difficulty) : null } : null; };
   mobs.explodeInline = (ev) => explodeEvent(ev, (x, y, z, size, opts) => self.explode(x, y, z, size, opts)); // a creeper explodes inside its own update (entities.js)
   linkVehicleRiders(mobs.entities, boats.carts, minecarts.carts, (m) => mobs.size(m)[1]); // mobs saved riding a boat or cart (main.js does the same on load)
   if (Number.isInteger(plan.difficulty)) mobs.difficulty = plan.difficulty;

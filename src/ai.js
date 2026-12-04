@@ -1548,11 +1548,20 @@ export class MobAI {
   revengePlayer() {
     const p = this.player;
     if (!p.absent || !this.placerAt) return p;
-    const at = this.placerAt();
-    if (!at) return p;
-    const v = (this.placerView ??= new PlayerView());
-    v.x = at.x; v.y = at.y; v.z = at.z; v._alive = !!at.alive; v.creative = !!at.creative;
-    v.survival = this.survival;
+    if (!this.placerAt()) return p;
+    let v = this.placerView;
+    if (!v) {
+      // b108 spcopy108: a mob holds this object as its target, and natively reads the player's live fields on every one of its ticks (uq.e, vu.b: getDistanceSq to posX/posY/posZ), so the
+      // fields are read through at each world tick (placerAt answers the trace's per-tick path) and not copied once at the hit.
+      v = this.placerView = new PlayerView();
+      let last = null;
+      const now = () => (last = this.placerAt() ?? last);
+      for (const k of ["x", "y", "z"]) Object.defineProperty(v, k, { get: () => now()?.[k] ?? 0, set() {}, configurable: true });
+      Object.defineProperty(v, "_alive", { get: () => !!now()?.alive, set() {}, configurable: true });
+      Object.defineProperty(v, "creative", { get: () => !!now()?.creative, set() {}, configurable: true });
+      Object.defineProperty(v, "strike", { get: () => now()?.strike ?? null, set() {}, configurable: true });
+      v.survival = this.survival;
+    }
     return v;
   }
   playerHurtBy(record) {
@@ -1655,6 +1664,7 @@ export class MobAI {
     this.deps.eatGrass(e);
   }
   attackPlayer(m, target) {
+    if (target.strike) return target.strike((sv) => this.deps.attackPlayer(m.e, sv));
     this.deps.attackPlayer(m.e, target.survival);
   }
   // EntityMob.attackEntityAsMob against another creature (a zombie's villager).

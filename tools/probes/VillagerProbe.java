@@ -64,6 +64,7 @@ public class VillagerProbe {
     static boolean immediateMobs = false; // batch 37: a spider and its skeleton jockey join the entity list at once
     static boolean immediateChickens = false; // batch 36: a chicken a baby zombie spawns joins the entity list at once (as immediateZombies)
     public void a(sa entity, String sound, float volume, float pitch) { sounds.add(sound + "|" + volume + "|" + pitch); }
+    public boolean d(int x, int y, int z, aji block, int meta, int flags) { return true; } // batch 108 (spcopy108): World.setBlock (a creeper's Explosion.doExplosionB removes blocks): the double keeps its cells; no older record reached it (it would have thrown)
     // World.getClosestPlayerToEntity (a(sa, D)): only VillageFightProbe fills this (batch 29), so EntityLiving.despawnEntity sees its player; elsewhere null as before.
     static List<yz> closePlayers = null;
     public yz a(sa e, double d) {
