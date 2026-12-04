@@ -6,6 +6,7 @@
 // the cap scaled by the union's size / 256. Mob damage to players goes through `host.damagePlayer(player, amount, source)`; the player-state track replaces its no-op.
 // Batch 60: the server's own sounds (S29), status 2 / 3 / 18 (S19) for the clients' hurt and death sounds and hearts, experience orbs of a kill (server-items.js), knockback on the
 // hit player (`knock`), and one velocity / airBorne flag for every watcher (`track`). Not connected: other mob types, riding, leads, and the contents of a chest a creeper's blast breaks.
+import { ServerInhabited, serverLocalDifficulty } from './server-inhabited.js'; // b108 mobrec108
 import { serverCopyOf } from './server-copy-step.js'; // b82 mpplace82
 import { fast85 } from '../mpperf85-fast.js'; // b85 mpperf85
 import { fast86, fail86, seqOrder, seqScratch, seqDone, plainPacket, wireNum, parsedState, samePacket, stateDiffs86 } from '../mpperf86-fast.js'; // b86 mpperf86
@@ -132,6 +133,8 @@ export class ServerMobs {
     mobs.isThundering = () => host.weather.isThundering();
     mobs.wet = (e, height) => isWet(host.weather, world, e, height);
     mobs.worldRandom = host.weather.random;
+    this.inhabited = new ServerInhabited(); // b108 mobrec108: World.func_147462_b (local difficulty) for spawns, eggs and spawners; it read 0 here before
+    mobs.localDifficulty = (x, y, z) => serverLocalDifficulty(mobs.difficulty, host.time ?? 0, this.inhabited, world.height ?? 256, x, y, z);
     mobs.lightAt = (x, y, z) => host.light.level(x, y, z, host.darkness);
     mobs.skyLightAt = (x, y, z) => host.light.skyAt(x, y, z);
     mobs.thunderLightAt = (x, y, z) => host.light.level(x, y, z, 10);
@@ -421,7 +424,8 @@ export class ServerMobs {
   // One game tick. Nothing runs while nobody is in the world.
   tick() {
     const { mobs, views } = this;
-    if (!views.size) return;
+    if (!views.size) { this.inhabited.clear(this.host.ticks ?? 0); return; }
+    this.inhabited.tick(this.host.ticks ?? 0, [...views.values()].map(v => [Math.floor(v.player.position.x) >> 4, Math.floor(v.player.position.z) >> 4]), this.host.rules?.chunkRadius ?? 10);
     if (Number.isInteger(this.host.difficulty)) mobs.difficulty = this.host.difficulty; // b63 mpnether3: every WorldServer reads the one server difficulty (/difficulty), the Nether's host is a view of `sim`
     let first = null;
     for (const v of views.values()) {
