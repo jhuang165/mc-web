@@ -101,6 +101,9 @@ export function containerAt(host, x, y, z) {
     // TileEntityBrewingStand (ISidedInventory): the top reaches the ingredient, other sides the bottles; canExtractItem is always true.
     const b = host.brewing(), tile = (b[key] ??= newBrewingTile());
     return arrayAdapter(key, tile.items, {
+      // b107 tiles107 (Bytecode-read aov.a(int,int) and aov.a(int,add); Executed Tiles107Probe above-brewing): decrStackSize returns and clears the WHOLE slot stack
+      // whatever the count asked, and setInventorySlotContents does not cut to 64 (the other containers do).
+      whole: true, set: (i, s) => { tile.items[i] = s; },
       valid: (i, s) => brewingValid(i, s),
       sides: { slots: (side) => brewingSlots(side), canInsert: () => true, canExtract: () => true },
     });
@@ -151,8 +154,9 @@ export function insertStack(inv, stack, side, maxStack) {
 export function pullSlot(hopperInv, above, slot, side, maxStack) {
   const s = above.get(slot);
   if (!s || (above.sides && !above.sides.canExtract(slot, s, side))) return false;
-  const before = copyStack(s), one = copyStack({ ...s, count: Math.min(1, s.count) }); // decrStackSize(slot, 1) hands over a size-0 stack whole
-  s.count--; if (s.count <= 0) above.set(slot, null);
+  const before = copyStack(s), one = above.whole ? copyStack(s) : copyStack({ ...s, count: Math.min(1, s.count) }); // decrStackSize(slot, 1) hands over a size-0 stack whole; a brewing stand hands over every stack whole
+  if (above.whole) above.set(slot, null);
+  else { s.count--; if (s.count <= 0) above.set(slot, null); }
   const rest = insertStack(hopperInv, one, -1, maxStack);
   if (!rest || rest.count === 0) return true;
   above.set(slot, before);
