@@ -70,7 +70,7 @@ test("doExplosionB(false) drops, chained TNT, XP and the final world.rand state 
   const world = fixtureWorld();
   for (const r of records("explode")) {
     const rand = new JavaRandom(mix(r.seed));
-    const out = explodeBlocks(world, r.x, r.y, r.z, r.size, rand, { flaming: r.flaming, opaque: opaqueCube });
+    const out = explodeBlocks(world, r.x, r.y, r.z, r.size, rand, { flaming: r.flaming, opaque: opaqueCube, neighbours: false }); // b108 support108: CreeperProbe's setBlock notifies no neighbours (tools/probes/CreeperProbe.java d()), so its records have no support cascade
     const [name, volume, pitch] = r.sounds[0].split("|");
     assert.equal(r.sounds.length, 1);
     assert.equal(name + volume, "random.explode4.0");
@@ -88,7 +88,7 @@ test("removed block counts agree with the original setBlock calls", () => {
   const world = fixtureWorld();
   for (const r of records("explode")) {
     if (r.flaming) continue;
-    const out = explodeBlocks(world, r.x, r.y, r.z, r.size, new JavaRandom(mix(r.seed)));
+    const out = explodeBlocks(world, r.x, r.y, r.z, r.size, new JavaRandom(mix(r.seed)), { neighbours: false }); // b108 support108: same fixture world, no notifications
     assert.equal(out.broken.length, r.removed, "case " + r.id);
   }
 });

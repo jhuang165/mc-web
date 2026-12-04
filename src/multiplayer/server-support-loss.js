@@ -4,12 +4,12 @@
 //   sign (signShouldPop), stem / cake (popDrops: seeds or nothing), flower (flowerCanStay), crop and farmland (farmNeighbourChange), ladder (ladderSupported),
 //   snow layer (snowFalls: no drop) and carpet (carpetNeighbourChange). The block is removed with world.set, which notifies its own neighbours in turn, as in single player.
 // `drop(stacks, x, y, z)` is the dimension's block drop (ServerItems.stacksDrop, native spread); the dimension's own signs / skull tiles go through `dropTiles` on the cell change.
-import { LADDER, SNOW_LAYER, YELLOW_FLOWER, RED_FLOWER, DOUBLE_PLANT, isFlower } from '../world.js';
+import { LADDER, SNOW_LAYER, YELLOW_FLOWER, RED_FLOWER, DOUBLE_PLANT, TALL_GRASS, DEAD_BUSH, DEAD_SHRUB, FERN, LILY_PAD, BROWN_MUSHROOM, RED_MUSHROOM, isFlower } from '../world.js';
 import { isSign, signShouldPop, signDrops } from '../signs.js';
 import { isStemCake, popDrops } from '../stems-cake.js';
 import { flowerCanStay } from '../flowers.js';
 import { plantDropDamage } from '../plant-damage.js';
-import { farmNeighbourChange } from '../farming.js';
+import { farmNeighbourChange, cropDrops } from '../farming.js';
 import { ladderSupported } from '../ladders.js';
 import { snowFalls } from '../snow.js';
 import { carpetNeighbourChange } from '../colored-blocks.js';
@@ -37,6 +37,17 @@ export function watchFluidSupport(world, fluids, drop) {
   fluids.writers.push((x, y, z) => { for (const [dx, dy, dz] of [[0, 0, 0], ...SIX]) if (world.get(x + dx, y + dy, z + dz) === DOUBLE_PLANT) doublePlantLoss(world, drop, x + dx, y + dy, z + dz); });
 }
 
+// b108 support108: BlockBush.func_149855_e (BlockTallGrass, BlockDeadBush, BlockMushroom, BlockLilyPad all extend BlockBush; ajr, javap-checked): drop, then setBlockToAir, as PopulationBlocks does
+// for single player (population-blocks.js neighbours). The server had no rule for them, so tall grass, a dead bush, a mushroom or a lily pad stayed floating when its soil went (the
+// explosion cascade in explosion.js popped them in its own draws only).
+const BUSH_LIKE = new Set([TALL_GRASS, DEAD_BUSH, DEAD_SHRUB, FERN, LILY_PAD, BROWN_MUSHROOM, RED_MUSHROOM]);
+function bushLoss(world, drop, x, y, z, b) {
+  if (populationPlantCanStay(world, x, y, z, b)) return;
+  const meta = world.getMeta(x, y, z), stacks = b === TALL_GRASS ? cropDrops(TALL_GRASS) : populationDrops(b, meta) ?? [{ id: b, count: 1 }];
+  world.set(x, y, z, 0);
+  if (stacks?.length) drop(stacks, x, y, z);
+}
+
 export function watchSupportLoss(world, drop, farming = null) {
   const next = world.onChange;
   world.onChange = (x, y, z, old, now) => {
@@ -45,6 +56,7 @@ export function watchSupportLoss(world, drop, farming = null) {
     for (const [dx, dy, dz] of SIX) {
       const fx = x + dx, fy = y + dy, fz = z + dz, b = world.get(fx, fy, fz);
       if (b === DOUBLE_PLANT) { doublePlantLoss(world, drop, fx, fy, fz); continue; }
+      if (BUSH_LIKE.has(b)) { bushLoss(world, drop, fx, fy, fz, b); continue; } // b108 support108
       if (isSign(b) && signShouldPop(world, fx, fy, fz)) { world.set(fx, fy, fz, 0); drop(signDrops(), fx, fy, fz); continue; }
       if (isStemCake(b)) { const pop = popDrops(world, fx, fy, fz); if (pop) { world.set(fx, fy, fz, 0); drop(pop, fx, fy, fz); } continue; }
       if (!isFlower(b) || flowerCanStay(world, FLOWERS, fx, fy, fz)) continue;
