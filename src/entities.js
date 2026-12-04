@@ -73,7 +73,7 @@ import { keptCopy94 } from "./mpperf94-fast.js"; // b94 mpperf94
 import { fast103, fail103, lavaAround103 } from "./mpperf103-fast.js"; // b103 mpperf103
 import { fast104, fail104, pushAll104, setBox104 } from "./mpperf104-fast.js"; // b104 mpperf104
 import { fast106, fail106 } from "./mpperf106-fast.js"; // b106 mpperf106
-import { fast107, fail107 } from "./mpperf107-fast.js"; // b107 mpperf107
+import { fast107, fail107, ONE107 } from "./mpperf107-fast.js"; // b107 mpperf107
 import { fast105 } from "./mpperf105-fast.js"; // b105 mpperf105
 import { SQUID, BAT, squidCanSpawn, batCanSpawn, legacyBodyTurn, squidWet, squidLivingUpdate } from "./squid-bat.js";
 import { ENDER_CRYSTAL_TYPE, crystalUpdate, crystalAttack } from "./ender-crystal-mobs.js";
@@ -1432,7 +1432,16 @@ export class EntityWorld {
   // EntityLiving.onLivingUpdate (sw.e): the pickup loop runs per mob after EntityLivingBase.onLivingUpdate (AI, movement, push), so a picked-up bow changes
   // the combat task (setCurrentItemOrArmor -> setCombatTask, at once) for the mob's next tick, not the same one.
   lootPickup() { for (const e of this.entities) this.lootPickupOne(e); }
+  // b107 mpperf107: the arrow functions of the body make V8 build a context on every entry, though most mobs return at the guard (no loot lying about, or no canPickUpLoot):
+  // the guard runs here without one and the body is `lootPickupOneRef` (the whole b106 method, its guard repeated; off runs it alone).
   lootPickupOne(e) {
+    if (fast107.mode !== "off") {
+      const items = this.lootItems;
+      if (!items?.items?.length || !gameRule("mobGriefing") || !e.canPickUpLoot || !(e.health > 0)) return;
+    }
+    this.lootPickupOneRef(e);
+  }
+  lootPickupOneRef(e) {
     const items = this.lootItems;
     if (!items?.items?.length || !gameRule("mobGriefing")) return;
     // b78 loot78: sw.e (EntityLiving.onLivingUpdate) tests only canPickUpLoot, so every living mob that carries the flag (a spawn roll of zombie / pigman / skeleton, any type through the
@@ -2633,7 +2642,7 @@ export class EntityWorld {
     if (this.lateEntity) order.push(this.lateEntity); // replay hook: a stand-in for the arrows at the end of the list, so a zombie one of them hurts into a reinforcement joins after it and ticks in this pass
     // The step flushes the entry's death loot (flushLoot) even after a `continue`, before the length is read again: an item or orb appended in this entry's turn is walked in this pass.
     let prevEntity = null; // b54so: World.updateEntityWithOptionalForce's chunk/section check runs right after each entity's own update (and its rider's seat): done at the next turn's start
-    const sections = () => { if (prevEntity) { trackSections(this, [prevEntity]); stampWalked(prevEntity); markMoved(prevEntity); } prevEntity = null; }; // b73 (candidate-order.js): the same re-slice for the sweep order
+    const sections = () => { if (prevEntity) { if (fast107.mode === "off") trackSections(this, [prevEntity]); else { ONE107[0] = prevEntity; trackSections(this, ONE107); ONE107[0] = null; } /* b107 mpperf107: one reused list (trackSections only reads it) */ stampWalked(prevEntity); markMoved(prevEntity); } prevEntity = null; }; // b73 (candidate-order.js): the same re-slice for the sweep order
     beginPushGrid(); // b75: the push grid is built by the first push of this loop
     for (let oi = 0; oi < order.length; oi++, this.remarkCured(), this.flushLoot(), this.adoptSpawns(order)) {
       if (this.spawnsPending()) this.noteMobSpawns(!!this.slot && this.beforePlayer(this.slot)); // b56tm: a mob the entity before this one spawned

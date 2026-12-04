@@ -1,10 +1,11 @@
 // Batch 107 mpperf107: moveWith's per-call allocations (the moveHooks and moveSteps closure contexts, the isOnLadder literal); results unchanged in every mode.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { fast107 } from "./mpperf107-fast.js";
+import { fast107, chunkKey107, ONE107 } from "./mpperf107-fast.js";
 import { EntityWorld } from "./entities.js";
 import { isOnLadder, countsVertical } from "./ladders.js";
 import { LADDER } from "./world.js";
+import { ORIGINAL_ITEMS } from "./original-items.js";
 import { buildPlayersScene, drain, lcg } from "./mpperf77-scene.js";
 
 const modes = ["off", "on", "verify"];
@@ -62,6 +63,29 @@ test("a seeded 4-player scene ticks to the same packets and mob state in off, on
     } finally { Math.random = old; }
   });
   const ref = run("off");
+  for (const m of ["on", "verify"]) assert.equal(run(m), ref);
+});
+
+test("chunkKey107 gives the template's string for repeated, changed and negative chunks", () => {
+  for (const [cx, cz] of [[0, 0], [0, 0], [-3, 7], [-3, 7], [-3, 8], [12, -1], [-0, 0], [0, 0]]) assert.equal(chunkKey107(cx, cz), `${cx},${cz}`);
+  assert.equal(ONE107.length, 1);
+});
+
+test("lootPickupOne: a mob that cannot pick up returns at the guard, one that can runs the reference body (same events in every mode)", () => {
+  const run = (m) => withMode(m, () => {
+    const { host, p } = hostOf(), z = host.create("zombie", p.x + 2, p.y, p.z + 2);
+    z.canPickUpLoot = true;
+    const cow = host.create("cow", p.x + 3, p.y, p.z + 2);
+    const picked = [], events = [];
+    // a stand-in `this` with the one getter the method reads (the dedicated server's world defines lootItems read-only)
+    const self = Object.create(host, { lootItems: { value: null, writable: true }, events: { value: events }, itemPickedUp: { value: (e, item) => picked.push(`${e.type}:${item.stack.id}`) } });
+    self.lootItems = { items: [{ id: 1, stack: { id: ORIGINAL_ITEMS[267], count: 1 } }], box: () => [z.x - 1, z.y - 1, z.z - 1, z.x + 1, z.y + 2, z.z + 1] };
+    host.lootPickupOne.call(self, cow); host.lootPickupOne.call(self, z);
+    self.lootItems = { items: [] }; host.lootPickupOne.call(self, z);
+    return `${picked.join(",")}|${events.length}|${JSON.stringify(z.equipment)}`;
+  });
+  const ref = run("off");
+  assert.match(ref, /^zombie:\d+\|/); // the zombie did pick the sword up
   for (const m of ["on", "verify"]) assert.equal(run(m), ref);
 });
 
