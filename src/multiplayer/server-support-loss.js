@@ -41,7 +41,7 @@ export function watchSupportLoss(world, drop, farming = null) {
   const next = world.onChange;
   world.onChange = (x, y, z, old, now) => {
     next?.(x, y, z, old, now);
-    if (now === DOUBLE_PLANT) doublePlantLoss(world, drop, x, y, z); // onBlockAdded: a half set with no partner or soil is removed
+    // b107 lead: no onBlockAdded rule for the cell itself (javap: neither ako nor ajr declares b(ahb, int, int, int)), so the server's bone meal, which sets the lower half before the upper, keeps the pair.
     for (const [dx, dy, dz] of SIX) {
       const fx = x + dx, fy = y + dy, fz = z + dz, b = world.get(fx, fy, fz);
       if (b === DOUBLE_PLANT) { doublePlantLoss(world, drop, fx, fy, fz); continue; }
