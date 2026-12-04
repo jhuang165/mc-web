@@ -197,6 +197,8 @@ public class EndermanWolfProbe {
           if (kc == '9') { bow.a(aft.v, 2); bow.a(aft.w, 1); bow.a(aft.x, 1); }
           if (kc == '8') { sk.a(1); sk.a(yj.e).a(4.0D); }
           sk.c(0, bow); ents[i] = sk; break; }
+        // batch 108 (mobrec108): bow skeletons wearing a helmet in the sun: n a leather cap, o a leather cap at damage 50 of 55 (it breaks within a few sun rolls), r an iron helmet
+        case 'n': case 'o': case 'r': { yl sk = new yl(w); sk.c(0, new add(ade.f)); sk.c(4, new add(adb.d(types.charAt(i) == 'r' ? 306 : 298), 1, types.charAt(i) == 'o' ? 50 : 0)); ents[i] = sk; break; }
         case 'k': { yl sk = new yl(w); sk.a(1); sk.c(0, new add(ade.q)); sk.a(yj.e).a(4.0D); ents[i] = sk; break; }
         case 'w': { xc wt = new xc(w); wt.bZ(); ents[i] = wt; break; } // batch 93: a wither just spawned (EntityWither.func_82206_m: Invul 220, a third of its health) // batch 93: a wither skeleton (EntitySkeleton.setSkeletonType(1))
         case 'i': case 'j': case 'l': case 'u': case 'v': { // batch 91: slimes of size 2 (i) and 1 (j), magma cubes of size 2 (l), 4 (u) and 1 (v); the real jump timer

@@ -140,3 +140,34 @@ test("mobrec108 a burn kill after a mob's arrow gives no credit: the skeleton dr
   assert.equal(r.rows.at(-1)[0][1][3], 0);
   assert.deepEqual(spawned.map((x) => [x[0], x[1]]), [["item", 262]]);
 });
+
+// ---- bow skeletons with a helmet in the sun (EW_B108=1 EW_B108S=sun) ----
+import { reference108s as sunRef } from "./enderman-wolf-replay.js";
+
+test("mobrec108 sun: five executed records", () => assert.equal(sunRef.records.length, 5));
+for (const r of sunRef.records) {
+  test(`mobrec108: ${r.name} replays with no divergence`, () => assert.equal(JSON.stringify(firstDivergence(r, replayEndermanWolf(r))), "null", r.name));
+}
+const srec = (re) => sunRef.records.find((r) => re.test(r.name));
+const skelHealth = (r, i = 0) => r.rows.map((row) => row[0][i][3]);
+const rolls = (r) => r.rows.reduce((n, row) => n + row[0][0][7].filter((d) => d === "i2").length, 0);
+
+test("mobrec108 sun: a skeleton in a leather cap or an iron helmet does not burn, and every sun roll wears the helmet with nextInt(2) on its Random (Executed cap-10901, iron-10903)", () => {
+  for (const re of [/cap-10901/, /iron-10903/]) {
+    const r = srec(re);
+    assert.ok(skelHealth(r).every((h) => h === 20), r.name);
+    assert.ok(rolls(r) >= 10, `${r.name}: nextInt(2) draws ${rolls(r)}`);
+    assert.equal(r.rows.some((row) => JSON.stringify(row[1]).includes("random.break")), false);
+  }
+});
+test("mobrec108 sun: a worn cap breaks (random.break, 15 draws), the slot clears, and the skeleton burns from the next sun roll (Executed break-10902, break-10905)", () => {
+  for (const re of [/break-10902/, /break-10905/]) {
+    const r = srec(re), at = r.rows.findIndex((row) => JSON.stringify(row[1]).includes("random.break")), h = skelHealth(r);
+    assert.ok(at > 0, r.name);
+    assert.ok(h.slice(0, at + 1).every((v) => v === 20), "the breaking tick still protects");
+    assert.ok(h.at(-1) < 20, "burning afterwards");
+  }
+});
+test("mobrec108 sun: beside a helmeted skeleton a bare one still burns (Executed two-10904: 20 and 5 health)", () => {
+  assert.deepEqual(srec(/two-10904/).rows.at(-1)[0].map((e) => e[3]), [20, 5]);
+});
