@@ -42,3 +42,22 @@ export function oldViewUnloads(simulation, playerId) {
   for (let i = cx - r; i <= cx + r; i++) for (let j = cz - r; j <= cz + r; j++) if (w.exists(i, j)) out.push([i, j]);
   return out;
 }
+
+/**
+ * b108 console108 (bytecode-read mw.h, mn.a(mw, apx), my.b(mw)): the chunk test a new row of the `dispEnts` message passes while the respawn stream runs. The message is sent before this tick's
+ * `stepRespawnStream`, so a column counts as open when it is not queued beyond the five the coming S26 takes (gz.c). Returns null once the stream's queue is empty.
+ */
+export function respawnGate(stream) {
+  if (!stream || !stream.watch.queue.length) return null;
+  const wait = new Set(stream.watch.queue.slice(5).map((c) => stream.views.local(stream.world, c).join(',')));
+  return (x, z) => !wait.has(`${Math.floor(x / 16)},${Math.floor(z / 16)}`);
+}
+
+/**
+ * b108 console108 (bytecode-read my.b(mw): `o.contains` false, then mq.a(mw, ah, aj), PlayerManager.isPlayerWatchingChunk): the chunk test of a NEW `dispEnts` row (primed TNT, fireball, skull,
+ * golem ball) outside a respawn stream: the player must hold the entity's column. This covers a dimension change (columnsFor empties the view, the stream sends the columns later). Null without views.
+ */
+export const rowGate = (simulation, playerId) => {
+  const views = simulation.chunkViews;
+  return views?.sees && simulation.rules?.chunkView !== false ? (x, z) => views.sees(playerId, Math.floor(x / 16), Math.floor(z / 16)) : null;
+};
