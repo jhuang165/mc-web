@@ -89,7 +89,7 @@ export function createRedstoneRuntime({ world, scene = null, game = {} }) {
     for (const e of game.items?.() ?? []) if (inside([e.x - ITEM_HALF, e.y, e.z - ITEM_HALF, e.x + ITEM_HALF, e.y + ITEM_SIZE, e.z + ITEM_HALF], box)) out.push(e);
     if (tripwire && !collider)
       for (const e of game.thrown?.() ?? []) if (!e.dead && inside([e.x - ITEM_HALF, e.y, e.z - ITEM_HALF, e.x + ITEM_HALF, e.y + ITEM_SIZE, e.z + ITEM_HALF], box)) out.push(e);
-    for (const e of game.arrows?.() ?? []) if (!e.dead && !(collider && e.inGround) && inside([e.x - ARROW_HALF, e.y, e.z - ARROW_HALF, e.x + ARROW_HALF, e.y + ARROW_SIZE, e.z + ARROW_HALF], box)) out.push(e);
+    for (const e of game.arrows?.() ?? []) if (!e.dead && !(collider && e.inGround && e.groundAtStart !== false) && inside([e.x - ARROW_HALF, e.y, e.z - ARROW_HALF, e.x + ARROW_HALF, e.y + ARROW_SIZE, e.z + ARROW_HALF], box)) out.push(e);
     for (const e of game.orbs?.() ?? []) if (e.bb && inside(e.bb, box)) out.push(e);
     for (const e of game.primed?.() ?? []) if (inside([e.x - TNT_HALF, e.y, e.z - TNT_HALF, e.x + TNT_HALF, e.y + TNT_SIZE, e.z + TNT_HALF], box)) out.push(e);
     out.push(...cartsIn(box, "minecart"));
