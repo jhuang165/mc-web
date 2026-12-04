@@ -73,6 +73,7 @@ import { keptCopy94 } from "./mpperf94-fast.js"; // b94 mpperf94
 import { fast103, fail103, lavaAround103 } from "./mpperf103-fast.js"; // b103 mpperf103
 import { fast104, fail104, pushAll104, setBox104 } from "./mpperf104-fast.js"; // b104 mpperf104
 import { fast106, fail106 } from "./mpperf106-fast.js"; // b106 mpperf106
+import { fast107, fail107 } from "./mpperf107-fast.js"; // b107 mpperf107
 import { fast105 } from "./mpperf105-fast.js"; // b105 mpperf105
 import { SQUID, BAT, squidCanSpawn, batCanSpawn, legacyBodyTurn, squidWet, squidLivingUpdate } from "./squid-bat.js";
 import { ENDER_CRYSTAL_TYPE, crystalUpdate, crystalAttack } from "./ender-crystal-mobs.js";
@@ -3133,7 +3134,16 @@ export class EntityWorld {
     this.moveWith(e, t, e.moveForward);
   }
   // moveEntity's tail: cactus and fire (inFire) damage, webs, the fire counter and the rain fizz.
+  // b107 mpperf107: the closures of the reference form below make V8 build a context (self, e, t) on every entry, taken or not, so the per-mob record answers from this
+  // closure-free method and the reference body is `moveHooksRef` (off, or the b81 record off).
   moveHooks(e, t) {
+    const m = fast107.mode;
+    if (m === "off" || fast81.mode === "off") return this.moveHooksRef(e, t);
+    const r = moveRecord(this, e, makeMoveRecord); r.t = t; r.hooks.armor = e.equipment; // b81 mpperf81: one hooks object per mob (makeMoveRecord)
+    if (m === "verify" && this.moveHooksRef(e, t) !== r.hooks) fail107("moveHooks");
+    return r.hooks;
+  }
+  moveHooksRef(e, t) {
     if (fast81.mode !== "off") { const r = moveRecord(this, e, makeMoveRecord); r.t = t; r.hooks.armor = e.equipment; return r.hooks; } // b81 mpperf81: one hooks object per mob (makeMoveRecord)
     const self = this;
     return {
@@ -3158,7 +3168,15 @@ export class EntityWorld {
     this.splash(e, t, e.moveMotion ?? undefined); // sv.a(DZ) runs inside moveEntity: the motion is the move's, before the drag after it
   }
   // moveEntity's step tail (mob-steps.js): every mob with canTriggerWalking plays its own step event.
+  // b107 mpperf107: as moveHooks, the reference form's closures (rand, e, this) built a context on every call; the record path is closure-free here.
   moveSteps(e, from) {
+    if (fast107.mode === "off" || fast81.mode === "off") return this.moveStepsRef(e, from);
+    const rand = entityRandom(e), r = moveRecord(this, e, makeMoveRecord), o = r.steps;
+    r.rand = rand; o.hostile = isEntityMob(e.type);
+    const out = mobStepEvents(this.world, e, from, o);
+    if (out.length) this.events.push(...out);
+  }
+  moveStepsRef(e, from) {
     const rand = entityRandom(e);
     if (fast81.mode !== "off") { // b81 mpperf81: the options object and its closures kept per mob; the random is still fetched first (entityRandom creates it on first use)
       const r = moveRecord(this, e, makeMoveRecord), o = r.steps;
