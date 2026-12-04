@@ -2,6 +2,105 @@
 
 Verified against `src/`, the generated parity catalogues and the research docs on branch b11-catalogue. This list is not a parity claim: rows marked Partial elsewhere in the catalogues still need audits that are not listed here. Where a research doc contradicts the code (for example `slime.md` saying magma cubes are missing, `eye-of-ender.md` saying there is no End), the code and tests were treated as authoritative and the doc is stale.
 
+## Done in batch 109
+
+Batch 109 covered these areas (track agents ran on Sonnet):
+- **Fire.** `Fire109AwayTickProbe`: natively a world with no players runs no random block ticks. The real `WorldServer.func_147456_g` visits no chunk and makes no draw. So the away run's lack of random ticks is native and stays. A hardcore server is now Hard from load. A `/difficulty` run no longer lowers it for the rest of that tick (bytecode-read: `MinecraftServer` pins every hardcore world to Hard). The fire row in `public/research/parity.md` now gives the batch 108 and 109 evidence.
+- **Pathfinding and doors.** `Path109Probe` recorded 36 executed zombie walks past fences, nether fences, walls, closed and open gates, soul sand and ladders. Position, ground, collision and every navigator path replay with no change. An executed `EntityAIBreakDoor` probe ran 6 times, on Normal and Hard. The counter, the crack stages, world events 1010, 1012 and 2001, the loss of both halves and the single door item already matched. `zombie-door.js` now rounds the door offset and the facing product to float, as `uc` does.
+- **The dedicated server.** Some entities join during a respawn stream, in a column the stream has not reached yet: thrown entities, mobs, items and orbs. Each is now counted once, at its column's step. Before, it was counted at its join and again at the step. TNT was never counted twice. A hanging entity that joined in a reached column is no longer listed again at the step. `Console109Probe`: S0E, S0F, S10, S11, S0B and S0C write the entity id as a VarInt, so `/netstat` now counts the extra bytes from id 128.
+- **Inhabited time.** The server now saves each chunk's inhabited time with the world (Overworld, Nether and End) and reads it back on start, so local difficulty survives a restart. The time is now added by the PlayerManager / PlayerInstance port, no longer from a view-radius square. That covers the 8000-tick walk, the last watcher leaving, the view distance clamped to 3 to 20 and the 8-block shift. Local difficulty used to read 0 above y 127 in the Nether and in a 128-high window. The block-exists limit is now 0 to 255 in every dimension. A region import sets the world's inhabited time to the mean of its chunks.
+- **Server speed.** Behind `MC_MPPERF109=on|off|verify`:
+  - Fixed arrays are read by index instead of through iterator patterns. This covers the fluid boxes, `intercept`, the explosion list loops, the server's support side loops, `movePlayer` and the S27 encoder.
+  - The explosion ray's step products are computed once per ray.
+  - Hashes are unchanged. Travel heap is about 1.8% lower (three alternating pairs) and heap growth about 1.3% lower. No time gain is claimed.
+- **The single-player copy.** `MobHit109Probe` (900 records): a mob's hit on the shadow player now returns the armor wear, a zombie's fire and a Wither or Poison effect along with the health change. The live player takes them. Spiders, cave spiders and pigmen (legacy AI) now hit and follow a placer in another dimension (executed VillageFightProbe records). Seed 118 of spcopy107 was measured. A far placer and a dead placer give the same zombie x. The gap is a blast knockback difference, not a pursuit.
+- **Entity NBT.** `Entnbt109Probe` has 1012 anvil, 324 enchanting table and 120 brewing rows.
+  - The anvil now repairs, combines and renames a tool past its maximum with its raw Damage. Before, a sword at 5000 read as 1561.
+  - The enchanting table keeps a stack's real count. A count of 0 or below used to come back as 1.
+  - The table's shift-click copy keeps the raw Damage.
+  - A brewing ingredient shift-clicked while slot 3 is full now goes to the inventory. It used to go nowhere, for normal stacks too.
+  - Anvil counts were already native.
+- **Multiplayer objects.** `MpObjects109Probe`: boats and carts are updated at their place in the server's entity walk, and a mob rider is updated right after its mount. A cart that picks up a mob stops once, as it does natively. `ChunkHang109Probe` (17 painting and frame cases): the server's save and load already matched.
+- **Explosions.** `Support109Probe` (1278 records):
+  - Popped crops, tall grass, ferns, shrubs, cocoa pods and saplings now spawn the stacks the explosion drew, in the native order. They used to roll `Math.random`, and a sapling drew at the wrong time.
+  - Ferns and dead shrubs now draw their quantity roll.
+  - Vines, cocoa pods and flower pots are in the cascade and have server rules.
+  - In single player a hanging vine chain now falls block by block. The busy guard used to stop it at the first pop.
+  - Farmland records already matched.
+- **Mob records.** The probe recorded 45 executed runs: a Flame arrow on a mob standing in water, Thorns on a mob that a skeleton hits, and arrows against baby mobs and against a horse's rider. A zombie or skeleton on a boat or in a cart already burned in the sun, as natively (bytecode-read: the sun rule reads no mount). After eight fixes, 42 replay with no divergence:
+  - The splash volume reads the motion from before a blocked axis is zeroed.
+  - The swim pitch multiplies by the float 0.4.
+  - A shooter's own arrow that lands on itself runs its Thorns and Bane on itself.
+  - A foal's arrow box uses the horse growth scale.
+  - A foal's growth nudge counts toward its steps.
+  - A horse ridden by any entity plays the gallop steps.
+  - A riding mob adds no step distance.
+  - A riding legacy mob (a pigman) still runs its wander and look rolls.
+
+Found wrong in the batch 108 list:
+- "The away run has no random block ticks, so its fire only advances on scheduled ticks": natively a world with no players has no random ticks either.
+- "A thrown entity, TNT or mob ... counted by its own join and again at the step": TNT was counted once.
+- Batch 108 deferred only a mob rider's S04. The rider's update still ran at its own place, before a mount that was not in the walk.
+- `mobrec108-b108`'s first test used a view radius of 2 and a 5-chunk jump. Natively the radius is at least 3 and the square shifts after 8 blocks.
+- `spcopy108-b108`'s per-tick path test was unseeded and failed about 1 run in 3. It now seeds the away zombie.
+- "The unexplained `explosionBlocksWith` bytes": they are the ray walk's number objects in unoptimised code, not the output list.
+- "`updateAITasks` is the yaw store and inlined helpers": the yaw store is about 0.6 MB of its 2.6 MB.
+- The spcopy107 seed 118 walk is not a pursuit (above).
+- `corpse81-b81`'s live dragon test depended on the dragon's unseeded Entity.rand (about 1 run in 40 on 0.137.0). It now seeds it.
+
+Still open from batch 109:
+- **Multiplayer.**
+  - Movement checks: `MC_MOVECHECK105` stays off. The client sends no position, so the three checks need client-reported positions and client prediction before they can catch anything. Building that is the user's decision.
+  - The dedicated server:
+    - Respawn streams:
+      - A pre-respawn entity in range but in an unreached column counts its moves before the step.
+      - A hanging entity out of the respawn range that later comes into range is not counted as a spawn.
+      - Carts and boats that join during the stream are not deduped.
+      - Entity ids are per-kind counters, not one native counter.
+    - A player rider is still updated at its own place.
+    - Leash knots, mobs, items, carts and boats never unload with their chunks, and the Nether and End have no residency model.
+    - Inhabited time: the needs-saving rule of a native chunk save and the per-packet position are not modelled.
+    - The Nether and End vehicle walk is not tested on its own.
+    - The anvil and enchanting windows were not replayed.
+    - A hardcore save stores the pinned difficulty 3.
+  - Speed: these stay:
+    - `moveEntityBody` (Tagged stores);
+    - the `tickMobs` arrays;
+    - `updateAITasks` (about 2 MB unattributed);
+    - `plain`;
+    - about 5 MB of explosion ray number objects.
+  - Server commands: /publish stays off. End island tails past 128 blocks are cut on some seeds (left for the user's decision). WebSocket compression stays off.
+  - Not seen in a browser: window sync of cart stacks above 64, plus the batch 67 to 108 lists.
+- **Single player.**
+  - The copy:
+    - Knockback on the live player cannot be applied after the fact.
+    - The shadow's fire burns on in water.
+    - Silverfish and giants ignore the placer view.
+    - Real TNT through the away run is port-tested only.
+    - The Nether Teleporter's terrain read stays on the page thread; moving it needs a probe with a real chunk provider.
+  - Fire: no positive-control random-tick probe with a player was run.
+  - Kill credit: `KillCredit`'s revenge window stays at `<= 100`; no output depends on it.
+  - Pathfinding and plates:
+    - No record shows a different outcome from a plate scan inside each entity's step. Finding one needs a two-entity plate-and-door probe.
+    - Skeleton and spider walks past fences and the like were not run natively.
+    - The unregistered ids 165 to 169 are skipped, and inexactly stored blocks are compared by class only.
+  - Explosions:
+    - The cascade reads the unchanged sky light; no record can show a difference yet.
+    - Explosion drops of logs and planks have damage 0, where native is `meta & 3`.
+    - Single player does not replay the double plant piston cases.
+  - Inhabited time:
+    - Single player keeps one counter for the whole window.
+    - Dimension records and whole-save columns get none.
+    - The import mean is the port's choice.
+  - Entity NBT: the enchant shift-click is bytecode-read only.
+  - Mob records:
+    - Three executed records diverge: two skeleton shots at a player riding a horse (the skeleton's first-tick pitch; the replay's rider y differs after the seat), and a Thorns pigman's wander path at tick 177.
+    - A mob on a boat or in a cart has no executed record, because the probe ticks no vehicles.
+    - A cow calf's growth nudge plays no step sound, while a foal's does. This is not explained.
+  - Not seen in a browser: a raw-Damage tool in the anvil slots, plus the batch 100 to 108 lists.
+- **Rendering.** No native pixel capture.
+- **Effects.** The game uses the Java 8 effect order; which JRE 1.7.10 players ran is not settled.
+
 ## Done in batch 108
 
 Batch 108 covered these areas (track agents ran on Sonnet):
@@ -28,23 +127,7 @@ Found wrong in the batch 107 list:
 - `public/research/parity.md`'s fire row ("humidity ignored", "approximated random-tick set") is stale. Fire's random ticks come from the shared random tick set in every running world.
 - Two old tests depended on unseeded entity randoms (`new Random()` per entity natively). `spcopy107-b107`'s away zombie could wander west of x 11 (3 of 8 runs on 0.136.0), and `spider.test.js` could meet the 1 in 100 forget roll in light. Both now seed them.
 
-Still open from batch 108:
-- **Multiplayer.**
-  - Movement checks: `MC_MOVECHECK105` stays off. The client sends no position, so the three checks need client-reported positions and client prediction before they can catch anything. Building that is the user's decision.
-  - The dedicated server: a thrown entity, TNT or mob created in a chunk the respawn stream has not reached yet is counted by its own join and again at the step. Boats and carts are not in the server's entity walk, and a rider is updated at its own place (only its S04 uses the mount's). Leash knots, mobs, items, carts and boats never unload with their chunks, and the Nether and End have no residency model. The chunks' inhabited time is not saved across a restart and is flushed from a view-radius square, not the real PlayerInstance set. The hardcore Hard override is not checked for the server's fire.
-  - Speed: `moveEntityBody` (Tagged stores), `tickMobs`, `updateAITasks`, `plain` and the `explosionBlocksWith` bytes in travel are each above 1% of the heap.
-  - Server commands: /publish stays off. End island tails past 128 blocks are cut on some seeds (left for the user's decision). WebSocket compression stays off.
-  - Not seen in a browser: window sync of cart stacks above 64, plus the batch 67 to 107 lists.
-- **Single player.**
-  - The copy: knockback on the live player cannot be applied after the fact. Armor wear, a zombie's fire and wither or poison from a hit stay on the shadow. Spiders and pigmen (legacy AI) ignore the placer view. Real TNT through the away run is port-tested only. The away run has no random block ticks, so its fire only advances on scheduled ticks. With one of 20 `Math.random` seeds tried, the spcopy107 zombie walks west as far as the live pursuit with a dead or out-of-range placer while the untraced run does not; the same happens on 0.136.0, and it is not explained. The Nether Teleporter's terrain read stays on the page thread; moving it needs a probe with a real chunk provider.
-  - Kill credit: `KillCredit`'s revenge window stays at `<= 100`; no output depends on it.
-  - Pathfinding and plates: the plate scan runs after the whole entity walk, not inside each entity's own step, so its order against other entities' updates in the tick can differ. The zombie door crack stages and drop are bytecode-read only, and `zombie-door.js` does not float-round the entity position and facing product. Fences, gates, soul sand and ladders in path walks have no records. The unregistered ids 165 to 169 are skipped, and inexactly stored blocks are compared by class only.
-  - Explosions: popped crops and tall grass draw their extra drops from `Math.random`, not the explosion's World.rand. Vines, cocoa and flower pots are not in the cascade, it reads the unchanged sky light, and farmland-to-dirt is skipped. The server's sapling draws are the right count in the wrong order. Single player does not replay the double plant piston cases.
-  - Entity NBT: anvil repair and enchanting of a tool past its maximum are bytecode-read only.
-  - Mob records: a Flame arrow on a mob in water, Thorns on a mob victim, arrows against a baby mob or a horse rider, and a skeleton in the sun on a boat or in a cart have no records.
-  - Not seen in a browser: a raw-Damage wool 20 drawn yellow, the helmet break and the burning helmeted skeleton, jungle fire spread, the death screen Score, plus the batch 100 to 107 lists.
-- **Rendering.** No native pixel capture.
-- **Effects.** The game uses the Java 8 effect order; which JRE 1.7.10 players ran is not settled.
+Still open from batch 108: carried into "Still open from batch 109" above, less what batch 109 fixed or found wrong.
 
 ## Done in batch 107
 

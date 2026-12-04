@@ -177,6 +177,22 @@ Batch 101 (2026-11-27, ten tracks in `../wt101-<name>` on `batch101-<track>101`,
 - Verification: one full `npm test` on the merged tree: 11071/11071. Build and bridge tests ok. No browser checks.
 - Open: "Still open from batch 101" in `public/research/remaining-gaps.md`.
 
+Batch 109 (2026-12-03, ten tracks in `../wt109-<name>` on `batch109-<track>109`, cut from e43a60b4d, merged --no-ff on `batch109-lead`; track agents ran on Sonnet; shared rules `../artifacts/b109-lead/track-rules.md`; lead note `b109-lead-track.md`; no browser checks or full test runs in tracks):
+- 0.138.0, by track (details in the `*-b109-track.md` notes and "Done in batch 109" in `public/research/remaining-gaps.md`):
+  - fire109: `Fire109AwayTickProbe` shows a world with no players has no random ticks natively, so the away run is native. A hardcore server is Hard from load, and `/difficulty` keeps it Hard. The parity.md fire row is corrected.
+  - path109: `Path109Probe` recorded 36 zombie walks past fences, walls, gates, soul sand and ladders; all match with no change. The executed door break matched. `zombie-door.js` now float-rounds the offset and facing product.
+  - console109: an entity that joins in an unreached respawn column is counted once, at its step. A hanging entity is not listed again. `Console109Probe`: VarInt entity-id widths are in `/netstat`.
+  - inhabit109 (new, replaced credit): the server's chunk inhabited time is saved and loaded, and added by the PlayerManager / PlayerInstance port. Local difficulty now works above y 127 in the Nether and in short windows. The region import sets the mean.
+  - mpperf109: indexed reads of fixed arrays and per-ray step products, behind `MC_MPPERF109=on|off|verify`. Hashes are unchanged; travel heap is about 1.8% lower.
+  - spcopy109: `MobHit109Probe` (900 records): the shadow's armor wear, a zombie's fire and Wither or Poison return to the live player. Spiders, cave spiders and pigmen hit a placer in another dimension.
+  - entnbt109: `Entnbt109Probe`. The anvil keeps a tool's raw Damage past its maximum, the enchanting table keeps the real count, and the brewing shift-click with slot 3 full now moves the stack.
+  - mpobjects109: `MpObjects109Probe`. Boats and carts are in the server's entity walk at their place, and a mob rider is updated right after its mount. The painting and frame chunk save already matched.
+  - support109: `Support109Probe` (1278 records). Popped crops, grass, ferns, shrubs, cocoa and saplings spawn the explosion's own drawn stacks in native order. Vines, cocoa and pots are in the cascade and on the server.
+  - mobrec109: 45 executed records (Flame in water, Thorns, baby and horse-rider arrows). 42 match after eight fixes, among them splash motion, swim pitch, self-hit arrows, the foal box and steps, and the rider action state.
+- Lead: one merge conflict, in `explosion.js`'s return line (mpperf109 and support109; both kept). `spcopy108-b108`'s flaky away run is seeded (600e0ede5), and so is `corpse81-b81`'s live dragon test (c83537e26).
+- Verification: one full `npm test`: 11696 of 11698 pass, 1 skipped (mobrec109's three open records). The one failure is `corpse81-b81`'s live dragon test, which also fails about 1 run in 40 on 0.137.0 and passes alone 5 of 5. After it was seeded (c83537e26) it passed 40 of 40 runs, and the file passes 5 of 5. `npm run build` ok; bridge tests ok (5). Logs are in `../artifacts/b109-lead/`. No browser checks.
+- Open: "Still open from batch 109" in `public/research/remaining-gaps.md`.
+
 Batch 108 (2026-12-03, ten tracks in `../wt108-<name>` on `batch108-<track>108`, cut from 8a6f01f45, merged --no-ff on `batch108-lead`; track agents ran on Sonnet; shared rules `../artifacts/b108-lead/track-rules.md`; lead note `b108-lead-track.md`; no browser checks or full test runs in tracks):
 - 0.137.0, by track (details in the `*-b108-track.md` notes and "Done in batch 108" in `public/research/remaining-gaps.md`):
   - fire108 (new, replaced tiles): `isBlockHighHumidity` from the biome rainfall (`Fire108Probe`, 732 updateTick records); the Nether, End and away fire follow the difficulty.
