@@ -25,7 +25,7 @@ export function createLegacyEnv94(attack, weight) {
       return c && m.canSee(c) ? c : null;
     },
     isAlive: (x) => (x === p ? !!p.alive : x.alive !== false),
-    isCreative: (x) => x === p && !!s.creative,
+    isCreative: (x) => (x === p ? !!s.creative : !!(x.isPlayer && x.creative)), // b109 spcopy109: the away run's placer view (legacy-creature.js isCreativeTarget)
     eyeHeight: (x) => (x === st ? f(f(t.height) * f(0.85)) : x === p || x.isPlayer ? f(1.62) : x.eyeHeight),
     boxMidY: (x) => x.y,
     canSee: (me, target) => m.canSee(target),
