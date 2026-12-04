@@ -18,7 +18,7 @@ Scope: the chunk gate of a respawner's thrown-entity, falling-block, TNT and fir
 
 ## Verification
 - `node --test --test-concurrency=2 src/console108-b108.test.js`: 6 pass. With `net-packet-ids.js` reverted to 8a6f01f45, 4 of 6 fail (2, 4, 5, 6).
-- Regression A (49 files: console*, lanes86, mpthrown84, mppaintings, mpknots77, mpobjects*, mpvehicles*, sptrack87, tracker83): 317 pass, 0 fail (run before the `rowGate` commit). Regression B: see the final reply.
+- Regression A (49 files: console*, lanes86, mpthrown84, mppaintings, mpknots77, mpobjects*, mpvehicles*, sptrack87, tracker83): 317 pass, 0 fail (run before the `rowGate` commit). Regression B (40 files naming dispEnts, netObjs, respawnSpawnRows, mpstream, dimRespawn, ThrownTracks): 284 pass, 1 fail: `offline87-b87` "every message type server.js reads" matched my `m.type === 'vehicles'` in `countRespawnSpawns` (regex on server.js text); rewritten as `'hset' in m`, then offline87, console107 and console108 rerun: 18 pass, 0 fail.
 - `npm run build` not run (no new imports in browser modules; `net-packet-ids.js` and `thrown-tracks.js` gained none).
 
 ## Found wrong in the batch 107 list
