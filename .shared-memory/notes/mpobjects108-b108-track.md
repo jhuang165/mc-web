@@ -17,7 +17,7 @@ Branch `batch108-mpobjects108`. Target 1.7.10; no claim of full parity.
 
 ## Verification
 - `node --test --test-concurrency=2 src/mpobjects108-b108.test.js`: 3 pass. Reverting `server-mobs.js` fails tests 2 and 3; reverting `server-hanging.js` fails test 1.
-- Neighbours: see the final reply (110 files naming the edited modules, concurrency 2). No full suite, no build, no browser.
+- Neighbours: 110 test files naming server-mobs, server-hanging, hanging.js, beforeMob, SharedMobTracker, gearNow, spawnBoat or server-mob-entries: 1424 tests, 1424 pass, 0 fail. No full suite, no build, no browser.
 
 ## Follow-ups
 - Boats and carts are not in the dedicated server's entity walk (no native update order against mobs); a Nether/End residency model; unloading mobs, items, carts and knots; a probe of Chunk save/load of an item frame (id, counter). Browser-only: none.
