@@ -1341,7 +1341,7 @@ export class EntityWorld {
     // EntityMob.attackEntityFrom (yg.a), every legacy-action-state EntityMob (spider, pigman, silverfish, blaze, giant; fireballs-replay.js, fireballs-reference.json
     // "fb-hurt-mobs"): any living attacker that is not this mob, its rider or its mount becomes entityToAttack. A source without an entity (a rider/mount null
     // equals the null entity) changes nothing. The AI-task mobs (zombie, skeleton ...) keep entityToAttack unused in 1.7.10 (bytecode-read).
-    if (TARGETS_ATTACKER.has(e.type) && by && by !== e && by !== e.ridingEntity && by !== e.riddenBy) this.silverfishState(e).target = source.deadAttacker ? deadTargetAt(source) : by === "player" ? this.ai.player : this.ai.brain(by); // b91 credit91: a dead body is stored as it is (yg.a has no life test) and dropped by td.bq
+    if (TARGETS_ATTACKER.has(e.type) && by && by !== e && by !== e.ridingEntity && by !== e.riddenBy) this.silverfishState(e).target = source.deadAttacker ? deadTargetAt(source) : by === "player" ? this.ai.revengePlayer() : this.ai.brain(by); // b107 spcopy107: the away run's placer in another dimension; b91 credit91: a dead body is stored as it is (yg.a has no life test) and dropped by td.bq
     // A source whose entity is no creature (the shooterless fireball): the dead entity becomes entityToAttack and the next td.bq clears it (isEntityAlive false).
     else if (TARGETS_ATTACKER.has(e.type) && !by && source.entity) this.silverfishState(e).target = { alive: false, x: source.entity.x, y: source.entity.y, z: source.entity.z, height: 0, eyeHeight: 0 };
     return true;
@@ -1368,7 +1368,7 @@ export class EntityWorld {
   callReinforcement(e, by, dead = null) {
     const player = this.ai.player, brain = this.ai.brain(e);
     // yq.a: the attack target, else the revenge target (the legacy entityToAttack stands in), else the hit's living source entity.
-    const target = brain.attackTarget ?? brain.revengeTarget ?? dead ?? (by === "player" ? player : by ? this.ai.brain(by) : null);
+    const target = brain.attackTarget ?? brain.revengeTarget ?? dead ?? (by === "player" ? this.ai.revengePlayer() : by ? this.ai.brain(by) : null);
     if (!target || this.entities.length >= SPAWN_RUNAWAY_GUARD) return null;
     const t = ENTITY_TYPES.zombie, w = t.width / 2;
     const spot = zombieReinforcement(entityRandom(e), this.difficulty, e.reinforcement ?? 0, e.x, e.y, e.z, {

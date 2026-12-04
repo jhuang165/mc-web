@@ -200,7 +200,7 @@ export function applyExplosion(state, request, hooks = {}) {
   // its own turn, so a nested blast (an ender crystal, a TNT cart) lands between the rows before it and the rows after it, as natively.
   const b = blastOf(world, x, y, z, size, exploder, attacker), mobHits = [], tntProcessed = [];
   const rows = [
-    ...mobRows(placerBody ? { ...state, position: placerBody.position, survival: placerBody.survival } : state, { x, y, z, size, exploder, attacker, ...(placerBody ? { deadAttacker: true } : {}) }, mobHits), // b104: knockback origin and Looting of the dead body
+    ...mobRows(placerBody ? { ...state, position: placerBody.position, survival: placerBody.survival } : state, { x, y, z, size, exploder, attacker, ...(placerBody && !(placerBody.live && !(placerBody.survival?.health <= 0)) ? { deadAttacker: true } : {}) }, mobHits), // b104: knockback origin and Looting of the dead body
     ...nonLivingRows(state, b, { creative: attacker === "player" && !!(placerBody ? placerBody.survival?.creative : survival.creative), vehicleDrop: hooks.vehicleDrop }),
     ...tntRows(primed, b, tntProcessed),
   ];

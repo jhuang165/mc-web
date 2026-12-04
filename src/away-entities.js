@@ -127,6 +127,8 @@ export function awayEntities(plan, { world, ticking, entityTicks = ticking, rt, 
   mobSv.health = 0;
   const mobs = new EntityWorld(world, mobSplit.inside, random, ids);
   mobs.ai.player.absent = true;
+  // b107 spcopy107: a mob hurt by the player's stashed TNT keeps him as the revenge target at his coordinates in the dimension he is in (the trace's, raw): see MobAI.revengePlayer.
+  mobs.ai.placerAt = () => { const b = shadowBody?.(); return b?.position ? { x: b.position.x, y: b.position.y, z: b.position.z, alive: !(b.survival?.health <= 0), creative: !!b.survival?.creative } : null; };
   mobs.explodeInline = (ev) => explodeEvent(ev, (x, y, z, size, opts) => self.explode(x, y, z, size, opts)); // a creeper explodes inside its own update (entities.js)
   linkVehicleRiders(mobs.entities, boats.carts, minecarts.carts, (m) => mobs.size(m)[1]); // mobs saved riding a boat or cart (main.js does the same on load)
   if (Number.isInteger(plan.difficulty)) mobs.difficulty = plan.difficulty;

@@ -1538,6 +1538,22 @@ export class MobAI {
     // The world tick count, and what the owner's wolves read from the player: the last creature that hurt it
     // (EntityLivingBase.getAITarget, with its timer) and the last one it hit (getLastAttacker).
     this.clock = 0;
+    this.placerAt = null; // b107 spcopy107: see revengePlayer
+    this.placerView = null;
+  }
+  // b107 spcopy107 (bytecode-read vu.a(sv, Z), vu.b, vn.a / vn.c: they read the revenge target's isEntityAlive, its coordinates and the squared distance, never its world; executed
+  // spcopy107-revenge-reference.json): a mob hurt by a player who stands in ANOTHER dimension (primed TNT whose placer left; the away run) keeps him as the revenge target, and the
+  // attack target follows his coordinates in the mob's own world. `placerAt()` (the away run, away-entities.js) answers the placer's traced {x, y, z, alive, creative}, or null with no
+  // trace; the stand-in `player` stays absent (no playerEntities, no despawn, no pushes) and this view only serves the revenge and attacker readers.
+  revengePlayer() {
+    const p = this.player;
+    if (!p.absent || !this.placerAt) return p;
+    const at = this.placerAt();
+    if (!at) return p;
+    const v = (this.placerView ??= new PlayerView());
+    v.x = at.x; v.y = at.y; v.z = at.z; v._alive = !!at.alive; v.creative = !!at.creative;
+    v.survival = this.survival;
+    return v;
   }
   playerHurtBy(record) {
     Object.assign(this.player, { hurtBy: record, hurtByTime: this.clock });
