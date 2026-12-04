@@ -159,7 +159,7 @@ export class DedicatedSimulation {
     for (let i = 0; i < edits.length; i += 100000) this.world.restore(edits.slice(i, i + 100000));
     this.time = saved.time ?? 6000;
     // World state the operator commands change (src/servercommands-b59.js): game rules, difficulty, the mode a new player starts in.
-    this.gameRules = { ...(saved.gameRules ?? {}) }; if (Number.isInteger(saved.difficulty)) this.difficulty = saved.difficulty; this.newPlayerMode = saved.newPlayerMode ?? options.newPlayerMode ?? null; // a saved difficulty wins over the --difficulty option
+    this.gameRules = { ...(saved.gameRules ?? {}) }; if (Number.isInteger(saved.difficulty)) this.difficulty = saved.difficulty; hardcoreTick(this); /* b109 fire109: MinecraftServer.a(rd) pins a hardcore world to Hard at load, not only from the first tick */ this.newPlayerMode = saved.newPlayerMode ?? options.newPlayerMode ?? null; // a saved difficulty wins over the --difficulty option
     this.ticks = saved.ticks ?? 0;
     this.players = new Map();
     this.worldSpawn = null; if (Array.isArray(saved.worldSpawn) && saved.worldSpawn.length === 3) setWorldSpawn(this, saved.worldSpawn); // b68: a /setworldspawn saved with the world (the dimensions are not built yet: the Overworld is this.world)
