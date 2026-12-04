@@ -173,7 +173,8 @@ test("the server's vehicles: crystals block boats with their own box, carts pass
   // the boat check's own crystal row (boatcheck87) uses the same box
   assert.deepEqual(boatPlaceEntities({ mobs: { entities: [crystal], size: () => [2, 2] } })[0].bb, crystalBox(0.5, 70, 0.5));
   const src = readFileSync(new URL("./multiplayer/server-vehicles.js", import.meta.url), "utf8");
-  assert.match(src, /this\.carts\.tick\(world, \{ entities: \[\.\.\.blockers\.filter\(b => b\.ref\?\.type !== 'ender_crystal'\)/);
+  // b109 mpobjects109: the cart's update is tickCart (called from the entity walk or the fallback); this pin followed the text, the filter is what matters
+  assert.match(src, /this\.carts\.tickOne\(this\.host\.world, c, \[\.\.\.blockers\.filter\(b => b\.ref\?\.type !== 'ender_crystal'\)/);
   assert.match(src, /if \(b\.ref\.type === 'ender_crystal'\) continue;/);
 });
 

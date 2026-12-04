@@ -115,6 +115,11 @@ export class ServerVehicles {
       runCommand: cart => { this.cartCommands.push(cart); }, // b63: xn.a(x, y, z, powered) -> CommandBlockLogic.func_145755_a
     };
     registerBoatWorld(host.world, this.boats); setWorldEntityBoxes(worldBoatBoxes); // b67 boatstand: players and mobs stand on and bump into this world's boats (World.getCollidingBoundingBoxes)
+    // b109 mpobjects109 (Executed: tools/probes/MpObjects109Probe.java, public/research/mpobjects109-order-reference.json; bytecode-read ahb.h, ahb.a(sa, Z)): World.updateEntities walks ONE
+    // loadedEntityList, so a boat or cart updates where it stands among the mobs, and the rider of a mount is skipped at its own place and updated right after the mount. The world's mob
+    // walk (EntityWorld.tickMobs, `walks`) now holds the two vehicle kinds; ServerVehicles.tick keeps the pushes, drops, seats and the vehicles the walk did not reach.
+    this.walkedIn = new WeakMap(); this.pass = 0;
+    this.walkMap = this.walkers(); // set as `mobs.walks` by ServerMobs.tick while this world has a vehicle (a world without one walks as before)
     this.hanging = new ServerHanging(host, ids, saved?.hanging ?? null); // b68 mppaintings: this dimension's paintings and item frames (leash knots come from the mobs)
     this.pigs = new ServerRiding(host, this); // b62: saddled pigs (server-riding.js)
     this.horses = new ServerHorses(host, this); // b76 mphorse76: horses, donkeys, mules (server-horses.js)
@@ -184,6 +189,32 @@ export class ServerVehicles {
     if (!p.survival.creative) p.survival.take(held.id, 1);
     p.swing = 6;
     return true;
+  }
+
+  // b109 mpobjects109: the walk kinds of EntityWorld (`walks`): one vehicle's update where the list reaches it. `pushMob` only marks a mount whose rider the walk updates right after it
+  // (entities.js tickMobs); the mobs' pushes against the vehicles stay in afterRiders (the dedicated server's mobs push them after the walk, as before).
+  walkers() {
+    const kind = (system) => ({ list: () => system.carts, tick: (v) => this.walkTick(system, v), reap: () => system.reap(), pushMob: () => {} });
+    return new Map([['cart', kind(this.carts)], ['boat', kind(this.boats)]]);
+  }
+  // The boxes a vehicle is blocked by: every player (a rider excludes its own vehicle through `ref`) and every living mob.
+  blockers() {
+    return [...this.host.players.values()].map(p => ({ bb: this.playerBox(p), ref: p.mount?.rider ?? p })).concat(this.boxesOfMobs());
+  }
+  // The other list's live vehicles as boxes (a boat and a cart stop each other).
+  solid(system) { return system.carts.filter(c => !c.dead).map(c => ({ bb: c.bb, ref: c })); }
+  tickCart(c, blockers) {
+    this.carts.tickOne(this.host.world, c, [...blockers.filter(b => b.ref?.type !== 'ender_crystal') /* b88 boatray88: xl.h needs canBePushed, which a crystal is not */, ...this.solid(this.boats)], this.cartHost);
+  }
+  tickBoat(b, blockers) {
+    this.boats.tickOne(this.host.world, b, [...blockers, ...this.solid(this.carts)], this.boatHooks);
+  }
+  walkTick(system, v) {
+    if (v.dead) return;
+    this.walkedIn.set(v, this.pass);
+    const blockers = this.blockers();
+    if (system === this.carts) this.tickCart(v, blockers); else this.tickBoat(v, blockers);
+    this.sneakOffVehicles(v); // b90 horse90: the sneaking rider's updateRidden, right after its own mount's update
   }
 
   // b87 boatcheck87: ItemBoat's entity rows for player `p`: the other players of this dimension (a lying one's 0.2 box), mobs (dying ones until their 20th tick), crystals,
@@ -313,9 +344,10 @@ export class ServerVehicles {
     this.finishSneak(); // b90 horse90: a mount the mob tick did not update (a corpse) lets its sneaking rider off now
     this.riderInput();
     this.horses.stamp(); // b76 mphorse76: the tamer's name on a horse tamed by riding
-    const any = this.carts.carts.length || this.boats.carts.length || [...host.players.values()].some(p => p.mount);
-    if (!any) { this.track(); return; }
+    const any = this.carts.carts.length || this.boats.carts.length || this.carts.drops.length || this.boats.drops.length /* b109: the walk reaps a vehicle a hit broke, its drops wait for the drain below */ || [...host.players.values()].some(p => p.mount);
+    if (!any) { this.pass++; this.track(); return; }
     this.afterRiders();
+    this.pass++; // b109: the next walk marks its vehicles with the next number
   }
   // b90 horse90: EntityPlayer.updateRidden for a mob mount whose own update did not let the rider off (the mob tick's riderSneakOff clears the flag when it ran).
   finishSneak() {
@@ -329,10 +361,10 @@ export class ServerVehicles {
     }
   }
   // b90 horse90: the same for a cart or boat, right after its tick (structure-simulation.js riderSneakOff).
-  sneakOffVehicles() {
+  sneakOffVehicles(only = null) {
     for (const p of this.host.players.values()) {
       const m = p.mount, r = m?.rider;
-      if (!m || m.mob || !r?.sneakDismount) continue;
+      if (!m || m.mob || !r?.sneakDismount || (only && m.key !== keyOf(only))) continue;
       r.sneakDismount = false;
       if (r.sneakSeat) Object.assign(r, r.sneakSeat);
       r.sneakSeat = null;
@@ -366,10 +398,15 @@ export class ServerVehicles {
   }
   afterRiders() {
     const host = this.host, world = host.world;
-    // Blockers: every player (a rider excludes its own vehicle through `ref`) and every living mob.
-    const blockers = [...host.players.values()].map(p => ({ bb: this.playerBox(p), ref: p.mount?.rider ?? p })).concat(this.boxesOfMobs());
-    this.carts.tick(world, { entities: [...blockers.filter(b => b.ref?.type !== 'ender_crystal') /* b88 boatray88: xl.h needs canBePushed, which a crystal is not */, ...this.boats.carts.filter(b => !b.dead).map(b => ({ bb: b.bb, ref: b }))], host: this.cartHost });
-    this.boats.tick(world, { entities: [...blockers, ...this.carts.carts.filter(c => !c.dead).map(c => ({ bb: c.bb, ref: c }))], hooks: this.boatHooks });
+    // b109 mpobjects109: the vehicles the mob walk updated at their list place (walkTick) are done; the others (no player in the world, so no walk this tick, or one made during the pass) update here.
+    const left = (system) => system.carts.filter(c => !c.dead && this.walkedIn.get(c) !== this.pass);
+    const todoCarts = left(this.carts), todoBoats = left(this.boats);
+    if (todoCarts.length || todoBoats.length) {
+      const blockers = this.blockers(); // every player and every living mob, as before the walk existed
+      for (const c of todoCarts) this.tickCart(c, blockers);
+      for (const b of todoBoats) this.tickBoat(b, blockers);
+      this.carts.reap(); this.boats.reap();
+    }
     this.sneakOffVehicles(); // b90 horse90: the sneaking rider's updateRidden, after the cart's / boat's update
     // EntityLivingBase.collideWithNearbyEntities: players and mobs against the vehicles; the vehicle moves too (collide adds its side).
     for (const system of [this.carts, this.boats]) {

@@ -1,0 +1,235 @@
+{
+ "note": "b109 mpobjects109: onUpdate calls of the real World.updateEntities (ahb.h) on instrumented subclasses; tools/probes/MpObjects109Probe.java",
+ "cases": [
+  {
+   "case": "mpobjects109-order",
+   "name": "mixed-join-order",
+   "specs": [
+    "cow:A",
+    "boat:B",
+    "cart:C",
+    "cow:D",
+    "boat:E",
+    "cart:F"
+   ],
+   "ticks": [
+    [
+     "A",
+     "B",
+     "C",
+     "D",
+     "E",
+     "F"
+    ],
+    [
+     "A",
+     "B",
+     "C",
+     "D",
+     "E",
+     "F"
+    ]
+   ]
+  },
+  {
+   "case": "mpobjects109-order",
+   "name": "cart-before-boat",
+   "specs": [
+    "cart:C",
+    "boat:B",
+    "cart:D"
+   ],
+   "ticks": [
+    [
+     "C",
+     "B",
+     "D"
+    ],
+    [
+     "C",
+     "B",
+     "D"
+    ]
+   ]
+  },
+  {
+   "case": "mpobjects109-order",
+   "name": "late-joins",
+   "specs": [
+    "cow:A",
+    "boat:B",
+    "cart:C:join=1",
+    "cow:D:join=2",
+    "boat:E:join=2",
+    "cow:F:join=3"
+   ],
+   "ticks": [
+    [
+     "A",
+     "B"
+    ],
+    [
+     "A",
+     "B",
+     "C"
+    ],
+    [
+     "A",
+     "B",
+     "C",
+     "D",
+     "E"
+    ],
+    [
+     "A",
+     "B",
+     "C",
+     "D",
+     "E",
+     "F"
+    ]
+   ]
+  },
+  {
+   "case": "mpobjects109-order",
+   "name": "rider-before-boat",
+   "specs": [
+    "cow:R:rides=B",
+    "cow:X",
+    "boat:B"
+   ],
+   "ticks": [
+    [
+     "X",
+     "B",
+     "R"
+    ],
+    [
+     "X",
+     "B",
+     "R"
+    ]
+   ]
+  },
+  {
+   "case": "mpobjects109-order",
+   "name": "rider-after-boat",
+   "specs": [
+    "boat:B",
+    "cow:R:rides=B",
+    "cow:X"
+   ],
+   "ticks": [
+    [
+     "B",
+     "R",
+     "X"
+    ],
+    [
+     "B",
+     "R",
+     "X"
+    ]
+   ]
+  },
+  {
+   "case": "mpobjects109-order",
+   "name": "rider-before-cart",
+   "specs": [
+    "cow:R:rides=C",
+    "cow:X",
+    "cart:C",
+    "cow:Y"
+   ],
+   "ticks": [
+    [
+     "X",
+     "C",
+     "R",
+     "Y"
+    ],
+    [
+     "X",
+     "C",
+     "R",
+     "Y"
+    ]
+   ]
+  },
+  {
+   "case": "mpobjects109-order",
+   "name": "rider-two-boats",
+   "specs": [
+    "cow:R:rides=B",
+    "boat:B",
+    "boat:E",
+    "cow:S:rides=E",
+    "cow:X"
+   ],
+   "ticks": [
+    [
+     "B",
+     "R",
+     "E",
+     "S",
+     "X"
+    ],
+    [
+     "B",
+     "R",
+     "E",
+     "S",
+     "X"
+    ]
+   ]
+  },
+  {
+   "case": "mpobjects109-order",
+   "name": "player-rides-boat",
+   "specs": [
+    "player:P:rides=B",
+    "cow:X",
+    "boat:B",
+    "cow:Y"
+   ],
+   "ticks": [
+    [
+     "X",
+     "B",
+     "P.ab",
+     "Y"
+    ],
+    [
+     "X",
+     "B",
+     "P.ab",
+     "Y"
+    ]
+   ]
+  },
+  {
+   "case": "mpobjects109-order",
+   "name": "player-rides-cow",
+   "specs": [
+    "player:P:rides=M",
+    "cow:X",
+    "cow:M",
+    "cow:Y"
+   ],
+   "ticks": [
+    [
+     "X",
+     "M",
+     "P.ab",
+     "Y"
+    ],
+    [
+     "X",
+     "M",
+     "P.ab",
+     "Y"
+    ]
+   ]
+  }
+ ]
+}

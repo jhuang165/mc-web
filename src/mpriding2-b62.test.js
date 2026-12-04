@@ -158,7 +158,9 @@ test('a fast empty cart picks up a mob and carries it; a chest cart does not', (
   assert.ok(e.ridingEntity === cart, 'the pig sits in the cart');
   const x0 = cart.x; tick(s, 5);
   assert.ok(Math.abs(e.x - cart.x) < 1.5, 'it travels with the cart');
-  assert.ok(cart.x !== x0 || cart.vx !== 0);
+  // b109 mpobjects109: the cart updates where the entity walk reaches it and the pig it just took aboard (skipped at its own place, still at x 68.5) is updated after it, so the cart's first
+  // update with the rider stands against the pig's box and stops (executed order: MpObjects109Probe rider-before-cart; cart-cow-mount-ba for the box); it no longer coasts on at vx 0.127
+  assert.ok(cart.x > x0 - 0.2 && cart.x > 67.4);
   const f2 = pig(s, 78.5, 70.5); chest.vx = 0.22; tick(s, 12);
   assert.ok(!f2.ridingEntity, 'a chest cart never picks a mob up');
 });

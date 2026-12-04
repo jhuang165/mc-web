@@ -162,7 +162,7 @@ export class ServerMobs {
       this.target(e);
       const g = this.tracker.gearNow;
       if (!g) return;
-      const at = (x) => mobs.orderSeqs?.get(x), outside = (x) => { const m = x.ridingEntity; return m && !this.tracker.entries.has(m) && at(m) !== undefined ? at(m) : undefined; };
+      const at = (x) => mobs.orderSeqs?.get(x), outside = (x) => { const m = x.ridingEntity; return m && !this.tracker.entries.has(m) && !mobs.walkOf?.has(m) /* b109: a walked mount updates its rider right after it, so this turn IS the mount's place */ && at(m) !== undefined ? at(m) : undefined; };
       const mine = at(e);
       if (mine !== undefined) for (const [r, v] of g) if (v < 0 && r !== e) { const q = outside(r); if (q !== undefined && q < mine) g.set(r, mobs.statusSeq | 0); }
       if (g.has(e) && outside(e) === undefined) g.set(e, mobs.statusSeq | 0); // b106 mpobjects106: where in the status order this mob's update begins (its S04 goes out there)
@@ -452,9 +452,10 @@ export class ServerMobs {
     this.spawnStepped = false;
     this.use(first);
     this.loopFrom = this.mobs.statusSeq | 0; // b105: statuses with a later stamp were made by the entity loop
-    // b108 mpobjects108: a boat or cart has a place in loadedEntityList (appended when first seen, as World.spawnEntityInWorld does); the dedicated server updates it in the vehicle tick, not in
-    // this walk, so the place only orders a mob rider's S04 check (beforeMob below, tracker.placeOf) and the `looked` rule.
-    { const v = this.host.vehicles, lists = v ? [v.boats?.carts, v.carts?.carts] : []; if (lists.some(l => l?.length)) { mobs.orderStamp(); /* the mobs first seen get their places too */ for (const list of lists) for (const c of list ?? []) if (!mobs.orderSeqs.has(c)) { const at = mobs.orderStamp(); mobs.orderSeqs.set(c, at); } } }
+    // b108 mpobjects108: a boat or cart has a place in loadedEntityList (appended when first seen, as World.spawnEntityInWorld does); it orders the walk below, a mob rider's S04 check
+    // (beforeMob, tracker.placeOf) and the `looked` rule.
+    // b109 mpobjects109: with a vehicle in the world the walk updates it at that place (`walks`, ServerVehicles.walkers), as World.updateEntities does; without one the mobs walk alone.
+    { const v = this.host.vehicles, lists = v ? [v.boats?.carts, v.carts?.carts] : []; if (lists.some(l => l?.length)) { mobs.orderStamp(); /* the mobs first seen get their places too */ for (const list of lists) for (const c of list ?? []) if (!mobs.orderSeqs.has(c)) { const at = mobs.orderStamp(); mobs.orderSeqs.set(c, at); } if (v.walkMap) mobs.walks = v.walkMap; } else if (mobs.walks === v?.walkMap) mobs.walks = null; }
     this.tracker.beforePass(); // b88 track88: the equipment check of each update and the copies for a watcher whose slot comes first (server-mob-entries.js)
     const lead = first.player.position;
     // b104 mobrec104: EntityPlayerMP.onUpdate (the countdown) runs at each player's own place in loadedEntityList; the lead's is the walk's player turn, the others' are `extraTurns`.
