@@ -244,16 +244,17 @@ const sortedCounts = (map, name = 'id') => [...map].sort(([a], [b]) => String(a)
 // EntityHanging.readEntityFromNBT (1.7.10): Direction (0 south, 1 west, 2 north, 3 east) when present, else Dir mapped 0->2,
 // 1->1, 2->0, 3->3; TileX/Y/Z is the wall block. EntityPainting: Motive (an unknown name is Kebab, as hanging.js loads it).
 // EntityItemFrame: Item, ItemRotation and ItemDropChance (1 when absent). The record is hanging.js toJSON's shape.
-export function hangingFromNbt(tag, id, { shiftX = 0, shiftZ = 0, convertItem = (c) => itemStackFromNbt(c) } = {}) {
-  const tile = ['TileX', 'TileY', 'TileZ'].map((k) => get(tag, k, NBT.INT));
-  if (!tile.every(Number.isInteger)) return null;
+export function hangingFromNbt(tag, id, { shiftX = 0, shiftZ = 0, convertItem = (c, o) => itemStackFromNbt(c, o) } = {}) {
+  // b107 entnbt107 (executed, entnbt107-hanging-reference.json): each TileX/Y/Z is read on its own with getInteger, so a missing one or a string is 0 and the entity still loads and saves.
+  const tile = ['TileX', 'TileY', 'TileZ'].map((k) => get(tag, k, NBT.INT, 0));
   const dir = hasNumber(tag, 'Direction') ? get(tag, 'Direction', NBT.BYTE, 0) : [2, 1, 0, 3][get(tag, 'Dir', NBT.BYTE, 0)] ?? 0;
   const record = { kind: id === 'Painting' ? 'painting' : 'frame', dir, tx: tile[0] + shiftX, ty: tile[1], tz: tile[2] + shiftZ, ...invulnerableFields(tag), ...keptBaseImport(tag) }; // b88 entnbt88: Air, UUID, PortalCooldown, Dimension
   if (id === 'Painting') {
     const motive = get(tag, 'Motive', NBT.STRING, '');
     record.art = ARTS.some((a) => a[0] === motive) ? motive : ARTS[0][0];
   } else {
-    const item = get(tag, 'Item', NBT.COMPOUND), stack = item ? convertItem(item) : null;
+    // b107 entnbt107 (executed): setDisplayedItem copies the loaded stack at stackSize 1, so a saved Count of 0, -3, 64 or 127 all read and save as 1.
+    const item = get(tag, 'Item', NBT.COMPOUND), loaded = item ? convertItem(item, { allowEmpty: true }) : null, stack = loaded ? { ...loaded, count: 1 } : null;
     if (stack) { record.item = stack; record.rotation = (get(tag, 'ItemRotation', NBT.BYTE, 0) % 4) | 0; } // b94 entnbt94: Java's i % 4 (7 -> 3, -1 -> -1)
     else record.rotation = 0;
     if (hasNumber(tag, 'ItemDropChance')) { const c = get(tag, 'ItemDropChance', NBT.FLOAT, 1); if (c !== 1) record.dropChance = c; }
