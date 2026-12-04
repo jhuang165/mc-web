@@ -249,7 +249,7 @@ export class DedicatedSimulation {
       return result;
     };
     // The mobs (server-mobs.js): EntityWorld on this world, every connected player a target; `mobs: false` leaves them out (a test of something else).
-    this.mobs = new ServerMobs(this, saved.mobs, { naturalSpawning: options.mobs !== false, legacyOwner: options.legacyOwner ?? saved.legacyOwner ?? null }); // b63: legacyOwner names the single-player save's owner of untagged wolves
+    this.mobs = new ServerMobs(this, saved.mobs, { naturalSpawning: options.mobs !== false, legacyOwner: options.legacyOwner ?? saved.legacyOwner ?? null, inhabited: saved.inhabited }); // b109 inhabit109: InhabitedTime rows // b63: legacyOwner names the single-player save's owner of untagged wolves
     loadVillages(this.mobs, saved, this.world, MOB_LIMIT, options.legacyOwner ?? saved.legacyOwner ?? null); // b66 mpvillage: saved village collection, villagers of generated villages
     this.vehicles = new ServerVehicles(this, saved.vehicles); // b61 mpvehicles
     this.playerTracker = new ServerPlayerTracker(this, (pid, cx, cz) => this.chunkViews.sees(pid, cx, cz), pid => this.chunkViews.takeFresh(pid, 'players')); // b73 streamfix73: EntityPlayerMP tracking (range 512, frequency 2, clamped, needs the sent column)
@@ -807,7 +807,7 @@ export class DedicatedSimulation {
     return { version: 1, seed: this.world.seed, biome: this.world.biome, generationVersion: this.world.generationVersion,
       edits: [...this.world.edits], time: this.time, ticks: this.ticks, gameRules: this.gameRules, difficulty: this.difficulty, hardcore: this.hardcore, generateStructures: this.rules.generateStructures, newPlayerMode: this.newPlayerMode, ...(this.worldSpawn ? { worldSpawn: this.worldSpawn } : {}), weather: this.weather.save(), worldRandom: this.weather.saveSimulation(),
       farms: this.farming.serialize(), fluidTicks: this.fluids.save(), fireTicks: this.fire.save(), falling: this.falling.serialize(), fallingTicks: this.falling.save(),
-      redstone: this.redstone.save(), tiles: this.tiles.serialize(), ...this.serverItems.save(), mobs: this.mobs.save(), villages: saveVillages(this.mobs), projectiles: this.dispense.save(), vehicles: this.vehicles.save(), ...this.dimensions.saveField(), ...this.maps.saveField() /* b69 mpmaps */,
+      redstone: this.redstone.save(), tiles: this.tiles.serialize(), ...this.serverItems.save(), mobs: this.mobs.save(), inhabited: this.mobs.inhabited.save() /* b109 inhabit109 */, villages: saveVillages(this.mobs), projectiles: this.dispense.save(), vehicles: this.vehicles.save(), ...this.dimensions.saveField(), ...this.maps.saveField() /* b69 mpmaps */,
       admin: this.admin.save(), /* b68 mpadmin */ scoreboard: this.scoreboard.save(), tileEntities: { signs: this.tileEntities.signs.toJSON(), skulls: this.tileEntities.skulls.toJSON(), beacons: this.tileEntities.beacons.toJSON(), spawners: this.tileEntities.spawners.toJSON(), commandBlocks: this.tileEntities.commandBlocks.toJSON(this.world), ...potsField(this.world) /* b103 tiles103 */ }, players: [...this.savedPlayers] };
   }
 }

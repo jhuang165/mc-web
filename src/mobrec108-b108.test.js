@@ -57,19 +57,20 @@ import { ServerInhabited } from "./multiplayer/server-inhabited.js";
 import { localDifficulty } from "./difficulty.js";
 
 test("ServerInhabited follows PlayerInstance and updatePlayerInstances: flushed every 8000 ticks, and when the last watcher leaves", () => {
-  const h = new ServerInhabited();
-  h.tick(100, [[0, 0]], 2);
+  // b109 inhabit109: the view distance is clamped to 3..20 (mq.a(int)) and a square shifts after 8 blocks of movement, so the old radius-2 / jump-to-chunk-5 steps were not native.
+  const h = new ServerInhabited(), at = (cx, cz) => [{ id: 1, x: cx * 16 + 8, z: cz * 16 + 8 }];
+  h.tick(100, at(0, 0), 3);
   assert.equal(h.value(8, 8), 0);
-  h.tick(8000, [[0, 0]], 2);
+  h.tick(8000, at(0, 0), 3);
   assert.equal(h.value(8, 8), 0, "no pass yet: 7900 ticks since the watcher arrived are not flushed");
-  h.tick(8101, [[0, 0]], 2);
+  h.tick(8101, at(0, 0), 3);
   assert.equal(h.value(8, 8), 8001, "now - pass > 8000 adds now - arrival to every watched chunk");
-  assert.equal(h.value(16 * 3, 0), 0, "a chunk outside the 5 x 5 window");
-  h.tick(9000, [[5, 0]], 2); // the player moved: chunk 0 is no longer watched and is flushed, chunk 5 is new
+  assert.equal(h.value(16 * 4, 0), 0, "a chunk outside the 7 x 7 window");
+  h.tick(9000, at(9, 0), 3); // the player moved: chunk 0 is no longer watched and is flushed, chunk 9 is new
   assert.equal(h.value(8, 8), 8001 + 899);
-  assert.equal(h.value(5 * 16, 0), 0);
+  assert.equal(h.value(9 * 16, 0), 0);
   h.clear(9500);
-  assert.equal(h.value(5 * 16, 0), 500);
+  assert.equal(h.value(9 * 16, 0), 500);
 });
 
 test("a dedicated server's spawn rolls read the local difficulty: moon phase, inhabited time and the Hard cap", () => {

@@ -520,7 +520,7 @@ export async function importJavaRegionArea(regions, options = {}) {
   }
 
 
-  let inflated = 0;
+  let inflated = 0, inhabitedSum = 0, inhabitedChunks = 0; // b109 inhabit109: Chunk.InhabitedTime of the converted chunks
   for (let i = 0; i < area.width; i++) for (let j = 0; j < area.depth; j++) {
     const cx = area.chunkX + i, cz = area.chunkZ + j, address = regionAddress(cx, cz);
     const baseX = (destination.chunkX + i) * 16, baseZ = (destination.chunkZ + j) * 16;
@@ -558,6 +558,7 @@ export async function importJavaRegionArea(regions, options = {}) {
       continue;
     }
     report.chunks.converted++;
+    inhabitedChunks++; inhabitedSum += Math.max(0, Number(chunk.inhabitedTime)) || 0;
     if (dimension || level) {
       // Streamed population cells (streaming-population.js) are keyed by local chunk: the imported column is never re-populated.
       const lx = destination.chunkX + i, lz = destination.chunkZ + j;
@@ -867,6 +868,9 @@ export async function importJavaRegionArea(regions, options = {}) {
     ...Object.fromEntries(Object.entries(objectLists).filter(([, list]) => list.length)),
     ...(scoreboard ? { scoreboard } : {}),
   };
+  // b109 inhabit109: the browser keeps one InhabitedTime for its whole 8 x 8 window (difficulty.js InhabitedTime, main.js `inhabited`), every chunk of which the player watches at once; the imported
+  // chunks' values (AnvilChunkLoader's long InhabitedTime) become their mean, so the local difficulty of the save is not reset to 0 (Port choice; a per-chunk value is not modelled in single player).
+  if (!dimension && inhabitedChunks && inhabitedSum > 0) record.inhabited = Math.floor(inhabitedSum / inhabitedChunks);
   // The player converted with the area's item tallies, in the native frame (levelRecord shifts it).
   const playerFull = playerTag ? javaPlayerFromNbt(playerTag, { convertItem }) : null;
   if (level) record = levelRecord(record, { level, levelGen, javaPlayer: playerFull, world, generationVersion, mode, report, importedColumns, stats: options.stats, name: options.name, convertItem });
