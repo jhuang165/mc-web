@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { populationBlockMapperReady } from "./population-world.js";
 import { runAway, stateColumns, awayPlan } from "./away-world.js";
+import { JavaRandom } from "./java-random.js";
 
 await populationBlockMapperReady;
 const STONE = 3;
@@ -17,9 +18,13 @@ const floorChunks = (cols) => cols.map(([x, z]) => {
 const base = { seed: "away", biome: "javaStreamed", worldType: "flat", worldSpawn: [0, 64, 0], difficulty: 2 };
 const zombie = { id: "mob-1", type: "zombie", x: 10.5, y: 11, z: 5.5, vx: 0, vy: 0, vz: 0, yaw: 0, health: 20, onGround: true };
 const tnt = (extra = {}) => ({ x: 5.5, y: 11, z: 5.5, vx: 0, vy: 0, vz: 0, fuse: 20, placer: "player", ...extra });
-const run = (root, ticks, trace) => {
-  const cols = stateColumns(root);
-  return runAway({ ...awayPlan(root, cols, ticks), chunks: floorChunks(cols), records: [], ...(trace ? { trace } : {}) });
+// b108 lead: the zombie's Entity.rand is an unseeded Random (natively too; entities.js entityRandom seeds it from Math.random), so its wander or the blast could leave it west of
+// x 11 or dead on some runs (the batch 108 full run met x 9.59). Each run draws Math.random from one fixed seed, so every run gives the same outcome.
+const SEED = 107;
+const run = async (root, ticks, trace) => {
+  const cols = stateColumns(root), was = Math.random, rand = new JavaRandom(SEED);
+  Math.random = () => rand.nextDouble();
+  try { return await runAway({ ...awayPlan(root, cols, ticks), chunks: floorChunks(cols), records: [], ...(trace ? { trace } : {}) }); } finally { Math.random = was; }
 };
 const vit = (health) => [health, 20, 5, 0, []];
 const at = (x, z) => ({ samples: [[0, -1, x, 11, z, vit(20)]], states: [] });

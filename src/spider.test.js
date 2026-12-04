@@ -46,6 +46,7 @@ test('120 original ladder/climbing physics steps, floor and six-block wall', () 
 });
 test('spider aggression uses light, provocation and creative immunity; does not burn in sunlight', () => {
   const ew=new EntityWorld(flat,[],()=>.5),e=ew.create('spider',64,0,65),p={x:64,y:0,z:64};ew.entities.push(e);
+  setEntityRandom(e,random(47)); // b108 lead: EntitySpider forgets its target in light on its own rand.nextInt(100) == 0 (legacy-creature.js), an unseeded Random natively; seeded here so the test cannot flake (the batch 108 full run met it once)
   const s=new Survival({slots:[],time:6000});ew.lightAt=()=>15;
   const target=()=>!!ew.silverfishState(e).target; // EntityCreature.entityToAttack (legacy-creature.js)
   for(let i=0;i<25;i++)ew.tick(p,s);
