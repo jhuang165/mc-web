@@ -106,3 +106,37 @@ test("the server's tick feeds the watched chunks' inhabited time", () => {
   assert.equal(m.mobs.localDifficulty(64, 10, 64) > localDifficulty(2, s.time, 0, true), true, "inhabited time raised it");
   assert.equal(m.inhabited.value(64, 64), 8100);
 });
+
+// ---- a bow skeleton's arrow hits a mob in its path (executed per tick, tools/verify-endermanwolf.mjs EW_SET=b97mr EW_B108=1) ----
+import { reference108 as arrowRef, replayEndermanWolf, firstDivergence } from "./enderman-wolf-replay.js";
+
+test("mobrec108 arrows: twelve executed records", () => assert.equal(arrowRef.records.length, 12));
+for (const r of arrowRef.records) {
+  test(`mobrec108: ${r.name} replays with no divergence`, () => assert.equal(JSON.stringify(firstDivergence(r, replayEndermanWolf(r))), "null", r.name));
+}
+const arec = (re) => arrowRef.records.find((r) => re.test(r.name));
+const victimHealth = (r) => r.rows.map((row) => row[0][1][3]);
+const hitAt = (r) => { const h = victimHealth(r); return h.findIndex((v, t) => t > 0 && v < h[t - 1]); };
+const drops = (r) => { const h = victimHealth(r), out = []; h.forEach((v, t) => { if (t && v < h[t - 1]) out.push([t, +(h[t - 1] - v).toFixed(2)]); }); return out; };
+
+test("mobrec108 Flame: a burning arrow sets a mob alight for 5 seconds, 1 damage every 20 ticks (Executed flame-cow-10827, flame-zombie-10806); a pigman is fire immune (flame-pigman-10808)", () => {
+  assert.deepEqual(drops(arec(/flame-cow-10827/)), [[58, 3], [79, 1], [99, 1], [119, 1], [139, 1]]);
+  assert.deepEqual(drops(arec(/flame-zombie-10806/)).slice(1).map((d) => d[1]), [1, 1, 1, 1]);
+  assert.equal(drops(arec(/flame-pigman-10808/)).filter(([, d]) => d === 1).length, 0);
+});
+test("mobrec108 Punch: the arrow's knockback adds to the hit's own push, away from the shooter (Executed punch-cow-10801 against flame-cow-10827)", () => {
+  const first = (r) => r.rows[hitAt(r)][0][1][8][0];
+  assert.ok(first(arec(/punch-cow-10801/)) < -1.5, "Punch II: 0.4 + 2 * 0.6");
+  assert.ok(Math.abs(first(arec(/flame-cow-10827/)) + 0.4) < 0.01, "no Punch: the plain 0.4 push");
+});
+test("mobrec108 a mob hit by a mob's arrow takes the shooter as its revenge target, and a zombie, pigman or skeleton keeps its player target (Executed)", () => {
+  for (const re of [/punch-cow/, /punch-zombie/, /punch-pigman/, /punch-skeleton/]) {
+    const r = arec(re), v = r.rows[hitAt(r)][0][1];
+    assert.equal(v[5], 0, `${r.name}: revenge target is the skeleton (index 0)`);
+  }
+});
+test("mobrec108 a burn kill after a mob's arrow gives no credit: the skeleton drops its arrow but no orb and not the bow (Executed flame-skeleton-10810)", () => {
+  const r = arec(/flame-skeleton-10810/), spawned = r.rows.flatMap((row) => (row[5] ? row[5][1].filter((x) => x[0] !== "arrow") : []));
+  assert.equal(r.rows.at(-1)[0][1][3], 0);
+  assert.deepEqual(spawned.map((x) => [x[0], x[1]]), [["item", 262]]);
+});

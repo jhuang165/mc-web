@@ -544,6 +544,24 @@ public class EndermanWolfScenarios {
     sc93("b97mr-skel106-two-10614", 10614, 260, "xx", new double[][] {{76.5, 64.5}, {72.5, 58.5}, {64.5, 64.5}}, false, none);
   }
   // Batch 107 (mobrec107, EW_B107=1 with b97mr): bow skeletons with Power, Punch and Flame bows (1, 2, 7, 9) and a wither skeleton holding a bow (8) against a survival player on open ground.
+  // Batch 108 (mobrec108, EW_B108=1 with b97mr): a bow skeleton's arrow hits a mob that stands in its path (the cow C, a zombie Z, a pigman z, a second bow skeleton x, a spider B), with Punch (2),
+  // Flame (7) or all three (9) on the bow. The player stands behind the victim as the skeleton's target. Rows hold every mob, so the victim's health, motion and fire are compared.
+  static void run108() throws Exception {
+    int[][] none = new int[0][0];
+    double[][] line = {{78.5, 64.5}, {72.5, 64.5}, {64.5, 64.5}};
+    sc93("b97mr-arrmob108-punch-cow-10801", 10801, 140, "2C", line, false, none);
+    sc93("b97mr-arrmob108-flame-cow-10827", 10827, 260, "7C", line, false, none);
+    sc93("b97mr-arrmob108-all-cow-10871", 10871, 120, "9C", line, false, none);
+    sc93("b97mr-arrmob108-all-cow-10874", 10874, 260, "9C", line, false, none);
+    sc93("b97mr-arrmob108-punch-zombie-10805", 10805, 240, "2Z", line, false, none);
+    sc93("b97mr-arrmob108-flame-zombie-10806", 10806, 300, "7Z", line, false, none);
+    sc93("b97mr-arrmob108-punch-pigman-10807", 10807, 240, "2z", line, false, none);
+    sc93("b97mr-arrmob108-flame-pigman-10808", 10808, 300, "7z", line, false, none);
+    sc93("b97mr-arrmob108-punch-skeleton-10809", 10809, 300, "2x", line, false, none);
+    sc93("b97mr-arrmob108-flame-skeleton-10810", 10810, 300, "7x", line, false, none);
+    sc93("b97mr-arrmob108-punch-spider-10811", 10811, 140, "2B", line, false, none);
+    sc93("b97mr-arrmob108-hard-all-zombie-10813", 10813, 200, "9Z", line, false, none, "0 difficulty 3");
+  }
   static void run107() throws Exception {
     if ("2".equals(System.getenv("EW_B107"))) { run107j(); return; }
     int[][] none = new int[0][0];

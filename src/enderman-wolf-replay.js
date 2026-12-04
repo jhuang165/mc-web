@@ -57,6 +57,7 @@ export const reference95 = { ...ref93("b95mr"), records: [...ref93("b95mr").reco
 export const reference96 = { ...ref93("b96mr"), records: [...ref93("b96mr").records, ...ref93("b96mr-pig").records, ...ref93("b96mr-chicken").records, ...ref93("b96mr-sheep").records] }; // b96 mobrec96: cows and mooshrooms, pigs, chickens, sheep shearing with a shears stack
 export const reference97 = { ...ref93("b97mr"), records: [...ref93("b97mr").records, ...ref93("b97mr-shears").records] }; // b97 mobrec97: bats, a count-0 shears stack
 export const reference100 = { ...ref93("b100mr-witch1"), records: ["b100mr-witch1", "b100mr-witch2", "b100mr-witch3", "b100mr-witch4", "b100mr-bat"].flatMap((n) => ref93(n).records) }; // b100 mobrec100: witch potion skip conditions and combos, a bat in water (five files, each under 1.1 MB)
+export const reference108 = ref93("b108mr-arrow"); // b108 mobrec108: a bow skeleton's arrow (Punch, Flame) hits a mob in its path
 export const reference107j = ref93("b107mr-jockey"); // b107 mobrec107: spider jockeys (a skeleton or wither skeleton riding a spider)
 export const reference107 = ref93("b107mr-bow"); // b107 mobrec107: skeletons with Power, Punch and Flame bows, and a wither skeleton holding a bow
 export const reference106 = ref93("b106mr-skeleton"); // b106 mobrec106: a bow skeleton against a survival player, its arrows in row element 14
@@ -215,7 +216,7 @@ function run(r, opts) {
     }
   }
   // b106 mobrec106: a skeleton's arrows (bow.js, ticked after every mob as zc.h does), each arrow's Entity.rand seeded from the record (row element 5[1] "arrow" seeds), compared in row element 14.
-  const x106 = /^b97mr-(skel106|bow107|jock107)/.test(r.name), arrowSeeds = [], shot = [];
+  const x106 = /^b97mr-(skel106|bow107|jock107|arrmob108)/.test(r.name), arrowSeeds = [], shot = [];
   const arrows = x106 ? new Arrows(() => 0.5) : null;
   if (x106) {
     arrows.events = ew.events; // the shot's random.bow and the hit's random.bowhit join the mob events in tick order
@@ -563,7 +564,7 @@ export function firstDivergence(r, got) {
       if (!deepSame(want[9][0], have[9][0])) return [t, "snowballs", want[9][0], have[9][0]];
       if (!deepSame(want[9][1], have[9][1])) return [t, "player effects", want[9][1], have[9][1]];
     }
-    if (/^b97mr-(skel106|bow107|jock107)/.test(r.name) && !deepSame(want[14], have[14])) return [t, "arrows", want[14], have[14]]; // b106 mobrec106
+    if (/^b97mr-(skel106|bow107|jock107|arrmob108)/.test(r.name) && !deepSame(want[14], have[14])) return [t, "arrows", want[14], have[14]]; // b106 mobrec106
     if (/^b9[67]mr/.test(r.name) && !deepSame(emptyStack(want[13]), emptyStack(have[13]))) return [t, "held stack", want[13], have[13]]; // b96 mobrec96: the player's held stack after the tick
     if (/^b9[01234567]mr/.test(r.name) && !deepSame(want[11], have[11])) return [t, "world random draws", want[11], have[11]]; // b90 mobrec90: the aux event's pitch is the client's draw, the server world random is not touched by a shot
     if (/^b(89|9[01234567])mr/.test(r.name)) { // b89 mobrec89: the mobs' effects, the player's health and food stats, the fireballs in flight (row element 10)
