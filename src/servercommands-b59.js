@@ -53,7 +53,8 @@ export function worldHost(simulation) {
       else { x.rainTime = ticks; x.thunderTime = ticks; x.raining = true; x.thundering = true; }
     },
     // 1.7.10 sends no difficulty change to a connected client (the S41 packet is 1.8), so the value only reaches a player at join.
-    setDifficulty(d) { sim.difficulty = d; },
+    // b109 fire109: MinecraftServer.a(rd) (bytecode-read) sets ahb.r = HARD for a world whose WorldInfo is hardcore (ays.t) whatever the argument; sim.hardcore is that flag.
+    setDifficulty(d) { sim.difficulty = sim.hardcore ? 3 : d; },
     // MinecraftServer.setGameType without force-gamemode: only the mode a new player starts in.
     setDefaultGameMode(mode) { sim.newPlayerMode = mode; if (mode !== "adventure") sim.gameMode = mode; },
     maxPlayers: MAX_PLAYERS,
