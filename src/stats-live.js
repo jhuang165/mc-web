@@ -70,10 +70,13 @@ export class StatsLive {
     if (kind) addMountedMovementStat(stats, { dx, dy, dz, kind });
     else addMovementStat(stats, { dx, dy, dz, dive: eyeInWater, swim: inWater, ladder: onLadder, ground: grounded });
   }
-  // EntityPlayerMP.onDeath: deaths, and the killedBy stat of the most recent mob attacker (within the combat window of 300 ticks).
-  death() {
+  // EntityPlayerMP.onDeath (mw.a(ro), bytecode-read): deaths, then the killed-by stat of aX() (sv.func_94060_bK: the CombatTracker's fighter, else attackingPlayer, else the revenge target; sg.a(entity) has no
+  // egg for a player, so only a mob counts). b108 credit108 (Bytecode-read mw.a(ro) 104-155; the credit window is the Credit108Probe one: hit + 100 or 101 ticks): `fighter` is `survival.combat.fighter()` (null
+  // for none); the old "last mob attacker within 300 ticks" named a mob that aX() had long dropped. Called with no argument (a removed body's Thorns kill, `dieGone`) it keeps the recorded attacker.
+  death(fighter) {
     this.stats.increment(STAT.deaths);
-    if (this.attacker && this.ticks - this.attacker.tick <= 300) this.stats.killedBy(this.attacker.type);
+    if (fighter !== undefined) { if (fighter && !fighter.player && fighter.raw?.type) this.stats.killedBy(fighter.raw.type); }
+    else if (this.attacker && this.ticks - this.attacker.tick <= 300) this.stats.killedBy(this.attacker.type);
     this.attacker = null;
   }
   hurtBy(type) { this.attacker = { type, tick: this.ticks }; }

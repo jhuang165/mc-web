@@ -3052,7 +3052,7 @@ function die() {
   if (bedSleep.sleeping) bedWake(true, false, false);
   startDeathRide(vehicleState()); // b97 horse97 (Executed: Kill96Probe, Kill97Probe): onDeath does no dismount; the seat is let go the tick after deathTime 20 (tickDeathRide) or at the respawn
   playHurtSounds();
-  statsLive.death();
+  statsLive.death(multiplayer ? undefined : survival.combat.fighter()); // b108 credit108: the killed-by stat is aX() (code-read, main.js is not importable)
   // EntityPlayerMP.onDeath broadcasts the death message to chat at the moment of death.
   const message = survival.died && !serverDeathShown && deathComponent(survival.combat, scoreboard.formatName(PLAYER_NAME), { selfItem: survival.held?.displayName, selfStack: survival.held }); // CombatTracker.func_151521_b; EntityPlayer.func_145748_c_: the team-formatted name, one component per argument (team-names.js)
   survival.died = false; serverDeathShown = false;
