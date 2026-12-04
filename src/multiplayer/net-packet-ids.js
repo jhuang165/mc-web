@@ -124,6 +124,10 @@ export const stringSize = (s) => { const n = utf8Length(String(s ?? '')); return
 const textJson = (t) => { const s = JSON.stringify(String(t ?? '')); let extra = 0; for (let i = 0; i < s.length; i++) if ('<>&=\'  '.includes(s[i])) extra += 5; return utf8Length(s) + extra; };
 const jsonString = (len) => varIntSize(len) + len;
 const list = (v) => (Array.isArray(v) ? v : []);
+// b109 console109 (executed, public/research/console109-reference.json, tools/probes/Console109Probe.java): S0E, S0F, S10, S11 (and S0B, S0C) write the entity id through et.b(int), a VarInt, so the
+// body grows by 1 byte from id 128, 2 from 16384, 3 from 2097152; S12, S1C, S1B, S04, S1D, S20 write it with writeInt (4 bytes at any id). The C[] base rows were taken with id 0 (a 1 byte VarInt).
+// Port-read: the id is the port's own (the wire `i` / `id`, one counter per kind), not the value of the one native counter, so only its width is a proxy.
+export const idExtra = (id) => (Number.isFinite(Number(id)) ? varIntSize(Number(id)) - 1 : 0);
 const itemSize = (s) => (s ? 5 + itemTagBytes(s) : 2); // et.a(add): short -1 for an empty slot; else short id, byte count, short damage, then the tag (short -1, or short length + gzip; b89 console89)
 /** Frame bytes of the native packets, by id (PLAY), with the payload's variable parts zero/empty: the executed "base" rows, except S23 (35): the base row's null block wrote a 5-byte VarInt -1, so 12 is the one-byte form. */
 export const PLAY_FRAME = {
@@ -198,7 +202,7 @@ const mobRecords = (packets, ctx) => {
       type = p?.mob; fresh = true; extra = 0;
       const live = watch?.mob(p.i);
       if (live) { const st = watchState(live); watch.memory.set(p.i, st); extra = stringExtra(st); }
-      const w = watcherOf(type); if (w !== undefined) bytes = C[15] - 1 + w + extra;
+      const w = watcherOf(type); if (w !== undefined) bytes = C[15] - 1 + w + extra + idExtra(p.i);
     }
     else if (k === 'meta') { const w = fresh ? watcherOf(type) : undefined; bytes = w !== undefined ? C[28] - 1 + w + extra : C[28] - 1 + metaBytes(p); fresh = false; } // the S1C after a spawn is the whole DataWatcher
     else if (k === 'equipment') bytes = C[4] - 2 + itemSize(p?.item);
@@ -220,15 +224,15 @@ const mobRecords = (packets, ctx) => {
 const POSITION = { move: [21, C[21]], look: [22, C[22]], moveLook: [23, C[23]], teleport: [24, C[24]], velocity: [18, C[18]] }; // S15, S16, S17, S18 and the S12, by their own ids
 const ENTRY_BYTES = [2, 3, 5, 5, null, null, 13]; // DataWatcher value type -> header + value bytes (4 string and 5 ItemStack are variable)
 const entryBytes = (e) => { const t = e?.[0] | 0; return t === 4 ? 1 + stringSize(e[2] ?? '') : t === 5 ? 1 + itemSize(e[2]) : ENTRY_BYTES[t] ?? 2; };
-const objectPacket = (p) => {
+const objectPacket = (p, row) => {
   const k = p?.type ?? p?.k;
-  if (k === 'spawn') return p.orb || p.k === 'orb' ? [17, C[17]] : [14, C[14] + (p.data > 0 ? 6 : 0)];
+  if (k === 'spawn') { const x = idExtra(p.id ?? row?.i); return p.orb || p.k === 'orb' ? [17, C[17] + x] : [14, C[14] + (p.data > 0 ? 6 : 0) + x]; }
   if (k === 'meta') return [28, C[28] - 1 + 1 + list(p.list).reduce((n, e) => n + entryBytes(e), 0)];
   return POSITION[k] ?? null;
 };
 const objectRecords = (rows, ctx) => {
   const out = []; let destroys = 0;
-  for (const r of list(rows)) for (const p of list(r?.p)) { if ((p?.type ?? p?.k) === 'destroy') { destroys++; continue; } const o = objectPacket(p); if (o) out.push(o); }
+  for (const r of list(rows)) for (const p of list(r?.p)) { if ((p?.type ?? p?.k) === 'destroy') { destroys++; continue; } const o = objectPacket(p, r); if (o) out.push(o); }
   out.push(...queueDestroys(ctx, destroys, true));
   return out;
 };
@@ -238,7 +242,7 @@ const vehicleRecords = (row) => {
   const info = vehicleInfo(row);
   if (!info) return [[24, C[24]]];
   const out = [];
-  if (info.join) { out.push([14, C[14] + (info.data > 0 ? 6 : 0)]); if (info.watch) out.push([28, info.watch]); /* b92: the S1C of the whole watcher (my.b(mw): after the S0E, before the S12) */ if (info.velocity) out.push([18, C[18]]); }
+  if (info.join) { out.push([14, C[14] + (info.data > 0 ? 6 : 0) + idExtra(info.id)]); if (info.watch) out.push([28, info.watch]); /* b92: the S1C of the whole watcher (my.b(mw): after the S0E, before the S12) */ if (info.velocity) out.push([18, C[18]]); }
   if (info.strings) out.push([28, C[28] - 1 + 1 + info.strings]); // b93 console93: the command cart's changed watcher strings (23, 24)
   for (const k of info.kinds) if (POSITION[k]) out.push(POSITION[k]);
   if (!out.length) out.push([28, C[28] - 1 + 1 + 5]); // only a watched field changed (hit, damage, display, lit, fuse): one int entry
@@ -251,8 +255,8 @@ const hangRecords = (r) => {
   const info = vehicleInfo(r);
   if (!info?.hang) return [];
   if (!info.join) return info.item || info.rot ? [[28, C[28] + (info.item ? 1 + itemSize(r.meta?.[0]?.[2]) : 0) + (info.rot ? 2 : 0)]] : [];
-  if (r.p === 'S10') return [[16, C[16] - 1 + stringSize(r.title)]];
-  const out = [[14, C[14] + (r.data > 0 ? 6 : 0)]];
+  if (r.p === 'S10') return [[16, C[16] - 1 + stringSize(r.title) + idExtra(r.id)]];
+  const out = [[14, C[14] + (r.data > 0 ? 6 : 0) + idExtra(r.id)]];
   if (r.t === 71) out.push([28, C[28] + 1 + itemSize(r.meta?.[0]?.[2]) + 2]);
   return out;
 };
@@ -269,14 +273,14 @@ export const kindRecords = (kinds) => { const out = []; for (const p of list(kin
 const ballKinds = (t) => list(t?.p).map((p) => (p?.type === 'move' && p.yb !== undefined ? 'moveLook' : p?.type));
 const dispEntRecords = (m, ctx) => {
   const rows = list(m.ents), mem = ctx?.objs;
-  if (!mem) return rows.map(() => [14, C[14]]);
+  if (!mem) return rows.map((r) => [14, C[14] + idExtra(r?.i)]);
   const out = [], seen = new Set();
   let gone = 0;
   for (const r of rows) {
     const key = `${r?.k}:${r?.i}`, info = rowInfo(r) ?? {};
     if (!mem.has(key) && ctx.gate && !ctx.gate(r.x, r.z)) continue; // b108 console108: a respawner's tracker tries the entity when its chunk's S26 goes out (my.b(mw) chunk test)
     seen.add(key);
-    if (!mem.has(key)) { mem.set(key, true); out.push([14, C[14] + (info.data > 0 ? 6 : 0)], [28, info.watch ?? 11]); if (info.velocity) out.push([18, C[18]]); }
+    if (!mem.has(key)) { mem.set(key, true); out.push([14, C[14] + (info.data > 0 ? 6 : 0) + idExtra(r?.i)], [28, info.watch ?? 11]); if (info.velocity) out.push([18, C[18]]); }
     out.push(...kindRecords(info.kinds ?? ballKinds(r?.t)));
   }
   for (const key of [...mem.keys()]) if (!seen.has(key)) { mem.delete(key); gone++; }
@@ -389,7 +393,7 @@ const CLIENT_PACKETS = {
   chunkBulk: (m, ctx) => bulks(m.columns, ctx),
   mobs: (m, ctx) => mobRecords(m.packets, ctx),
   vehicles: (m, ctx) => [...list(m.set).flatMap(vehicleRecords), ...hangDeletes(m, ctx), ...list(m.hset).flatMap((r) => { ctx?.hang?.add(r.k); return hangRecords(r); }), ...queueDestroys(ctx, list(m.del).length - (m.delLate | 0), false), ...queueDestroys(ctx, m.delLate | 0, true)], // b94 console94: `delLate` ids of `del` had waited a tick already
-  dispEnts: (m, ctx) => [...dispEntRecords(m, ctx), ...objectRecords(m.trk, ctx)], fishHooks: (m) => each(14, m.hooks, () => C[14] + 6), // S0E (a hook's data is its angler: three shorts follow)
+  dispEnts: (m, ctx) => [...dispEntRecords(m, ctx), ...objectRecords(m.trk, ctx)], fishHooks: (m) => each(14, m.hooks, (h) => C[14] + 6 + idExtra(h?.i)), // S0E (a hook's data is its angler: three shorts follow)
   pistonTiles: (m) => each(36, m.events, () => C[36]), crack: (m) => each(37, m.cracks, () => C[37]), aux: (m) => each(40, m.events, () => C[40]),
   sound: (m) => each(41, m.sounds, (s) => C[41] - 1 + stringSize(s?.name ?? s?.n ?? s?.sound ?? '')), // S29: string name, int x, y, z, float volume, byte pitch
   dispFx: (m) => each(42, m.events, (e) => C[42] - 1 + stringSize(e?.n ?? e?.name ?? '')), fishFx: (m) => each(42, m.events, (e) => C[42] - 1 + stringSize(e?.n ?? '')), // S2A: string name, 7 floats, int
