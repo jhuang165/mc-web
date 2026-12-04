@@ -24,7 +24,7 @@ const cp=[probe,classes,...libs].join(path.delimiter);
 await exec('javac',['-nowarn','-cp',cp,'-d',probe,...['MobMoveProbe','ModelProbe','VillagerProbe','Path107Probe'].map(n=>path.join(root,`probes/${n}.java`))]);
 const {stdout}=await exec('java',['-cp',cp,'Path107Probe'],{maxBuffer:1<<28});
 const cases=stdout.trim().split('\n').filter(l=>l.startsWith('{')).map(l=>JSON.parse(l));
-assert.equal(cases.length,64);
+assert.equal(cases.length,64+56);
 const digest=async name=>createHash('sha256').update((await exec('unzip',['-p',jar,name+'.class'],{encoding:'buffer',maxBuffer:1<<24})).stdout).digest('hex');
 const names={yv:'EntityVillager',uy:'EntityAIOpenDoor',uc:'EntityAIDoorInteract',tz:'EntityAIBreakDoor',akn:'BlockDoor',ayg:'PathFinder'};
 const reference={target:'Minecraft Java 1.7.10',clientSha1:'e80d9b3bf5085002218d4be59e668bac718abbc6',classes:Object.fromEntries(await Promise.all(Object.entries(names).map(async([c,n])=>[c,{name:n,sha256:await digest(c)}]))),

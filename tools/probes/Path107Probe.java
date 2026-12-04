@@ -36,6 +36,24 @@ public class Path107Probe {
         + ",\"upperMeta\":" + VillagerProbe.World.cell(dx, 1, dz)[1] + ",\"doorMeta\":[" + doors + "],\"aux\":" + VillagerProbe.strings(VillagerProbe.World.aux)
         + ",\"sounds\":" + VillagerProbe.strings(VillagerProbe.World.sounds) + ",\"ticks\":[" + out + "]}");
     }
+    blocks(world);
+  }
+  // Rails and trapdoors: a villager walks along x across one block (or a row of them, z 60..68) at (66, 0, 64), [original id, metadata] pairs.
+  static final int[][] BLOCKS = {{66, 0}, {66, 1}, {66, 6}, {27, 0}, {27, 8}, {28, 0}, {157, 0}, {96, 0}, {96, 1}, {96, 4}, {96, 5}, {96, 8}, {96, 12}, {50, 0}};
+  static void blocks(VillagerProbe.World world) throws Exception {
+    for (int[] b : BLOCKS) for (int dir = 0; dir < 2; dir++) for (int wide = 0; wide < 2; wide++) {
+      VillagerProbe.reset();
+      for (int z = wide == 1 ? 60 : 64; z <= (wide == 1 ? 68 : 64); z++) VillagerProbe.World.cells.put(VillagerProbe.key(66, 0, z), new int[] {b[0], b[1]});
+      double sx = dir == 0 ? 62.5 : 69.5, gx = dir == 0 ? 69.5 : 62.5;
+      yv e = VillagerProbe.villager(world, 1, sx, 64.5, 4);
+      StringBuilder out = new StringBuilder(), doors = new StringBuilder();
+      int lead = 0;
+      while (!MobMoveProbe.b(e, "D")) { VillagerProbe.tick(e); lead++; row(out, doors, e, 66, 64); }
+      boolean ok = e.m().a(gx, 0.0, 64.5, 0.6);
+      for (int i = lead; i < 120; i++) { VillagerProbe.tick(e); row(out, doors, e, 66, 64); }
+      System.out.println("{\"case\":\"block107\",\"id\":" + b[0] + ",\"meta\":" + b[1] + ",\"dir\":" + dir + ",\"wide\":" + wide + ",\"start\":" + sx + ",\"goal\":" + gx
+        + ",\"lead\":" + lead + ",\"pathFound\":" + ok + ",\"ticks\":[" + out + "]}");
+    }
   }
   static void row(StringBuilder out, StringBuilder doors, yv e, int dx, int dz) throws Exception {
     if (out.length() > 0) { out.append(","); doors.append(","); }
