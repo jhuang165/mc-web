@@ -75,6 +75,7 @@ export const explosionResistance = (id) => f(RESIST[id] ?? 0);
 // reach 9 entries in a table of 64 or more becomes a TreeNode bin in Java, whose
 // order is not modelled; `treeified` reports it (never seen in the probe cases).
 import { fast95, FlatPositionSet95, fail95 } from "./mpperf95-fast.js";
+import { fast109, fail109 } from "./mpperf109-fast.js"; // b109 mpperf109
 export class PositionSet {
   constructor() {
     this.table = null;
@@ -149,7 +150,7 @@ export function explosionBlocks(world, x, y, z, size, rand, resistance = explosi
   } finally { flat.release(); }
 }
 function explosionBlocksWith(set, world, x, y, z, size, rand, resistance) {
-  const n = 16, last = f(n - 1);
+  const n = 16, last = f(n - 1), mode109 = fast109.mode;
   for (let i = 0; i < n; i++)
     for (let j = 0; j < n; j++)
       for (let k = 0; k < n; k++) {
@@ -159,13 +160,16 @@ function explosionBlocksWith(set, world, x, y, z, size, rand, resistance) {
         dx /= len; dy /= len; dz /= len;
         let strength = f(size * f(f(0.7) + f(rand.nextFloat() * f(0.6))));
         let px = x, py = y, pz = z;
+        const sx = dx * RAY_STEP_D, sy = dy * RAY_STEP_D, sz = dz * RAY_STEP_D; // b109 mpperf109: the same three products every step, made once per ray (each is a number object in the interpreter's first blasts)
         while (strength > 0) {
           const bx = Math.floor(px), by = Math.floor(py), bz = Math.floor(pz), id = world.get(bx, by, bz);
           if (id !== 0) strength = f(strength - f(f(resistance(id) + RAY_STEP) * RAY_STEP));
           if (strength > 0) set.add(bx, by, bz);
-          px += dx * RAY_STEP_D;
-          py += dy * RAY_STEP_D;
-          pz += dz * RAY_STEP_D;
+          if (mode109 === "off") { px += dx * RAY_STEP_D; py += dy * RAY_STEP_D; pz += dz * RAY_STEP_D; }
+          else {
+            if (mode109 === "verify" && (sx !== dx * RAY_STEP_D || sy !== dy * RAY_STEP_D || sz !== dz * RAY_STEP_D)) fail109("ray step");
+            px += sx; py += sy; pz += sz;
+          }
           strength = f(strength - RAY_DECAY);
         }
       }
@@ -421,7 +425,10 @@ export function explosionOutcome(world, list, size, rand, { smoking = true, flam
   const cascade = neighbours ? supportCascade(world, removed, rand) : () => {}; // b108 support108
   const chance = f(1 / size);
   if (smoking)
-    for (const [bx, by, bz] of list) {
+    for (let li = 0; li < list.length; li++) {
+      let bx, by, bz; // b109 mpperf109: indexed reads (the [x, y, z] pattern made an array iterator and result per position)
+      if (fast109.mode === "off") [bx, by, bz] = list[li];
+      else { const row = list[li]; bx = row[0]; by = row[1]; bz = row[2]; if (fast109.mode === "verify") { const [a, b, c] = row; if (a !== bx || b !== by || c !== bz) fail109("explosion row"); } }
       const id = get(bx, by, bz);
       if (id === 0) continue;
       const meta = world.getMeta ? world.getMeta(bx, by, bz) : 0;
@@ -445,8 +452,12 @@ export function explosionOutcome(world, list, size, rand, { smoking = true, flam
   // blast (it used to default to the clock, which seeded runs cannot repeat).
   if (flaming && !own) own = new JavaRandom(Math.floor(Math.random() * 2 ** 48));
   if (flaming)
-    for (const [bx, by, bz] of list)
+    for (let li = 0; li < list.length; li++) {
+      let bx, by, bz;
+      if (fast109.mode === "off") [bx, by, bz] = list[li];
+      else { const row = list[li]; bx = row[0]; by = row[1]; bz = row[2]; }
       if (get(bx, by, bz) === 0 && opaque(get(bx, by - 1, bz)) && own.nextInt(3) === 0) fires.push([bx, by, bz]);
+    }
   return { list, pitch, broken, drops, xp, primed, fires, released };
 }
 

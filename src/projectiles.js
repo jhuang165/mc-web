@@ -1,3 +1,4 @@
+import { fast109, fail109 } from "./mpperf109-fast.js"; // b109 mpperf109
 import { isFrozen } from "./saved-order.js"; // b62: an unloaded chunk's entities are in no chunk list (getEntitiesWithinAABB misses them)
 import { crystalBox } from "./ender-crystal.js"; // b88 boatray88: EntityEnderCrystal's box [y - 1, y + 1] (bytecode-read wz.<init>)
 import { ringEntityActive } from './streaming-ticks.js';
@@ -129,7 +130,10 @@ const dist2 = (a, b) => (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 + (b[2] - a[2]) 
 // segment into block space, Block.collisionRayTrace (aji.a): the nearest
 // entry among the six face planes whose hit lies inside the face. Sides are
 // 0 y-, 1 y+, 2 z-, 3 z+, 4 x-, 5 x+.
-export function intercept([x0, y0, z0, x1, y1, z1], a, b) {
+export function intercept(box, a, b) {
+  let x0, y0, z0, x1, y1, z1; // b109 mpperf109: indexed reads, as fluids.js waterAcceleration
+  if (fast109.mode === "off") [x0, y0, z0, x1, y1, z1] = box;
+  else { x0 = box[0]; y0 = box[1]; z0 = box[2]; x1 = box[3]; y1 = box[4]; z1 = box[5]; if (fast109.mode === "verify") { const [c, d, e, g, h, k] = box; if (c !== x0 || d !== y0 || e !== z0 || g !== x1 || h !== y1 || k !== z1) fail109("intercept box"); } }
   const hits = [
     between(a, b, 0, x0), between(a, b, 0, x1),
     between(a, b, 1, y0), between(a, b, 1, y1),

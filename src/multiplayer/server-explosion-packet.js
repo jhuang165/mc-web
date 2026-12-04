@@ -1,3 +1,4 @@
+import { fast109, fail109 } from "../mpperf109-fast.js"; // b109 mpperf109
 // b78 mpexplosion78: S27PacketExplosion (class gu), the per-player part of an explosion's effect.
 // Bytecode-read (javap -c -p, 1.7.10 jar): `WorldServer.newExplosion` (mt.a(sa,DDDFZZ)) runs doExplosionA/B(false), clears the affected list when !smoking, then sends
 // `new gu(x, y, z, size, affectedBlocks, explosion.b().get(player))` to every player with `getDistanceSq(x, y, z) < 4096.0` (feet to centre, three axes, not a square).
@@ -25,7 +26,11 @@ export function s27Encode(x, y, z, list) {
   const ix = Math.trunc(x), iy = Math.trunc(y), iz = Math.trunc(z), bytes = new Uint8Array(list.length * 3);
   list.forEach((p, i) => { bytes[i * 3] = (p[0] - ix) & 255; bytes[i * 3 + 1] = (p[1] - iy) & 255; bytes[i * 3 + 2] = (p[2] - iz) & 255; });
   let bin = '';
-  for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  for (let i = 0; i < bytes.length; i += 8192) {
+    const part = bytes.subarray(i, i + 8192);
+    if (fast109.mode === 'off') bin += String.fromCharCode(...part);
+    else { const text = String.fromCharCode.apply(null, part); if (fast109.mode === 'verify' && text !== String.fromCharCode(...part)) fail109('s27 text'); bin += text; } // b109 mpperf109: apply reads the typed array directly (the spread made an iterator and a result per byte)
+  }
   return btoa(bin);
 }
 // gu.a: the positions the client's Explosion holds, from the float centre it read and the offset bytes.

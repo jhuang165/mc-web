@@ -16,6 +16,7 @@ import { carpetNeighbourChange } from '../colored-blocks.js';
 import { populationPlantCanStay } from '../population-blocks.js'; // b107 support107
 import { populationDrops } from '../population-content.js'; // b107 support107
 import { fast105, LADDER_SIDES105 } from '../mpperf105-fast.js'; // b105 mpperf105
+import { fast109 } from '../mpperf109-fast.js'; // b109 mpperf109
 
 const SIX = [[0, 1, 0], [0, -1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]];
 const FLOWERS = { yellow: YELLOW_FLOWER, red: RED_FLOWER };
@@ -53,7 +54,9 @@ export function watchSupportLoss(world, drop, farming = null) {
   world.onChange = (x, y, z, old, now) => {
     next?.(x, y, z, old, now);
     // b107 lead: no onBlockAdded rule for the cell itself (javap: neither ako nor ajr declares b(ahb, int, int, int)), so the server's bone meal, which sets the lower half before the upper, keeps the pair.
-    for (const [dx, dy, dz] of SIX) {
+    for (let si = 0; si < SIX.length; si++) {
+      let dx, dy, dz; // b109 mpperf109: indexed reads (the pattern made an array iterator and result per side of every block change)
+      if (fast109.mode === 'off') [dx, dy, dz] = SIX[si]; else { const r = SIX[si]; dx = r[0]; dy = r[1]; dz = r[2]; }
       const fx = x + dx, fy = y + dy, fz = z + dz, b = world.get(fx, fy, fz);
       if (b === DOUBLE_PLANT) { doublePlantLoss(world, drop, fx, fy, fz); continue; }
       if (BUSH_LIKE.has(b)) { bushLoss(world, drop, fx, fy, fz, b); continue; } // b108 support108
@@ -65,13 +68,18 @@ export function watchSupportLoss(world, drop, farming = null) {
       drop([{ id: b, count: 1, damage: pd?.damage ?? 0, rawDamage: pd?.tags?.rawDamage }], fx, fy, fz);
     }
     for (const c of farmNeighbourChange(world, x, y, z)) { if (c.drops.length) drop(c.drops, c.x, c.y, c.z); farming?.observe(c.x, c.y, c.z); }
-    for (const [dx, dz] of fast105.mode === 'off' ? [[1, 0], [-1, 0], [0, 1], [0, -1]] : LADDER_SIDES105) { // b105 mpperf105: the literal built once
+    const sides = fast105.mode === 'off' ? [[1, 0], [-1, 0], [0, 1], [0, -1]] : LADDER_SIDES105; // b105 mpperf105: the literal built once
+    for (let si = 0; si < sides.length; si++) {
+      let dx, dz; // b109 mpperf109: indexed reads
+      if (fast109.mode === 'off') [dx, dz] = sides[si]; else { const r = sides[si]; dx = r[0]; dz = r[1]; }
       const lx = x + dx, lz = z + dz;
       if (world.get(lx, y, lz) !== LADDER || ladderSupported(world, lx, y, lz)) continue;
       world.set(lx, y, lz, 0);
       drop([{ id: LADDER, count: 1 }], lx, y, lz);
     }
-    for (const [dx, dy, dz] of SIX) {
+    for (let si = 0; si < SIX.length; si++) {
+      let dx, dy, dz; // b109 mpperf109: indexed reads (the pattern made an array iterator and result per side of every block change)
+      if (fast109.mode === 'off') [dx, dy, dz] = SIX[si]; else { const r = SIX[si]; dx = r[0]; dy = r[1]; dz = r[2]; }
       const fx = x + dx, fy = y + dy, fz = z + dz;
       if (world.get(fx, fy, fz) === SNOW_LAYER && snowFalls(world, fx, fy, fz)) world.set(fx, fy, fz, 0); // no drop
     }
