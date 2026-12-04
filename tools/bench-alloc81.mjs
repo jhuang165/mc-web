@@ -39,7 +39,6 @@ import { fast104 } from '../src/mpperf104-fast.js'; // b104 mpperf104: MC_MPPERF
 import { fast105 } from '../src/mpperf105-fast.js'; // b105 mpperf105: MC_MPPERF105 shows as mode105
 import { fast106 } from '../src/mpperf106-fast.js'; // b106 mpperf106: MC_MPPERF106 shows as mode106
 import { fast107 } from '../src/mpperf107-fast.js'; // b107 mpperf107: MC_MPPERF107 shows as mode107
-import { fast108 } from '../src/mpperf108-fast.js'; // b108 mpperf108: MC_MPPERF108 shows as mode108
 
 const arg = (n, d) => (process.argv.find(a => a.startsWith(`--${n}=`)) ?? `=${d}`).split('=')[1];
 const SCENE = arg('scene', 'travel'), TICKS = +arg('ticks', 150), WARM = +arg('warm', 30), RUNS = +arg('runs', 5), SEED = +arg('seed', 1);
@@ -68,7 +67,7 @@ if (process.argv.includes('--state')) {
       hashes.push(h.digest('hex').slice(0, 16)); h = createHash('sha256');
     }
   }
-  console.log(`scene=${SCENE} mode=${fast81.mode} mode82=${fast82.mode} mode83=${fast83.mode} mode84=${fast84.mode} mode85=${fast85.mode} mode86=${fast86.mode} mode87=${fast87.mode} mode88=${fast88.mode} mode89=${fast89.mode} mode90=${fast90.mode} mode91=${fast91.mode} mode92=${fast92.mode} mode93=${fast93.mode} mode94=${fast94.mode} mode95=${fast95.mode} mode96=${fast96.mode} mode97=${fast97.mode} mode98=${fast98.mode} mode99=${fast99.mode} mode100=${fast100.mode} mode101=${fast101.mode} mode102=${fast102.mode} mode103=${fast103.mode} mode104=${fast104.mode} mode105=${fast105.mode} mode106=${fast106.mode} mode107=${fast107.mode} mode108=${fast108.mode} mobs=${host.entities.length}`, JSON.stringify(hashes));
+  console.log(`scene=${SCENE} mode=${fast81.mode} mode82=${fast82.mode} mode83=${fast83.mode} mode84=${fast84.mode} mode85=${fast85.mode} mode86=${fast86.mode} mode87=${fast87.mode} mode88=${fast88.mode} mode89=${fast89.mode} mode90=${fast90.mode} mode91=${fast91.mode} mode92=${fast92.mode} mode93=${fast93.mode} mode94=${fast94.mode} mode95=${fast95.mode} mode96=${fast96.mode} mode97=${fast97.mode} mode98=${fast98.mode} mode99=${fast99.mode} mode100=${fast100.mode} mode101=${fast101.mode} mode102=${fast102.mode} mode103=${fast103.mode} mode104=${fast104.mode} mode105=${fast105.mode} mode106=${fast106.mode} mode107=${fast107.mode} mobs=${host.entities.length}`, JSON.stringify(hashes));
 } else {
   let gcCount = 0, gcMs = 0, on = false;
   new PerformanceObserver((l) => { if (on) for (const e of l.getEntries()) { gcCount++; gcMs += e.duration; } }).observe({ entryTypes: ['gc'] });

@@ -7,7 +7,6 @@
 // navigator, the helpers and the two task lists.
 import { nearbyLate } from "./mpperf77-fast.js"; // b77 mpperf77
 import { fast89, canUse89, taskTick89 } from "./mpperf89-fast.js"; // b89 mpperf89
-import { fast108 } from "./mpperf108-fast.js"; // b108 mpperf108
 import { buildBlazeGhastTasks } from "./blaze-ghast-mobs.js";
 import { buildWitherTasks } from "./wither-boss-mobs.js";
 import { PathNavigate } from "./pathfinding.js";
@@ -1264,8 +1263,7 @@ export class Brain {
     this.moveHelper.onUpdateMoveHelper();
     this.lookHelper.onUpdateLook();
     this.jumpHelper.doJump();
-    const yaw = (-e.rotationYaw * Math.PI) / 180;
-    if (fast108.mode === "off" || !Object.is(e.yaw, yaw)) e.yaw = yaw; // b108 mpperf108: an unchanged double is not stored again (HeapNumber)
+    e.yaw = (-e.rotationYaw * Math.PI) / 180;
   }
   // sw.w(): every tick the nearest player decides. Only mobs that may despawn
   // (the zombie) go: beyond 128 blocks at once, beyond 32 after 600 idle ticks with a
