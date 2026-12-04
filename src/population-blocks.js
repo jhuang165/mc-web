@@ -38,8 +38,11 @@ export class PopulationBlocks{
     if(id===73&&this.random?.nextInt(5)===0){const m=this.world.getMeta(x,y,z);if((m>>2)<2){this.world.set(x,y,z,73,true,m+4);this.apply([[x,y,z,73,73]]);}return true;}
     return false;
   }
-  watch(){const next=this.world.onChange,w=this.world;w.onChange=(x,y,z,old,now)=>{
-    next?.(x,y,z,old,now);if(this.busy)return;this.busy=true;const changes=[];
+  watch(){const next=this.world.onChange,w=this.world;w.onChange=(x,y,z,old,now)=>{next?.(x,y,z,old,now);this.neighbours(x,y,z);};return this;}
+  // The neighbour update of a cell that changed (World.notifyBlocksOfNeighborChange): onChange runs it; b107 support107: Fluids write with world.put, which skips onChange, so main.js
+  // calls it from fluids.writers (water entering the lower half of a double plant must take the upper half with it, as setBlock's notification does).
+  neighbours(x,y,z){const w=this.world;{
+    if(this.busy)return;this.busy=true;const changes=[];
     try{for(const [a,b,c] of [[x,y,z],[x,y-1,z],[x,y+1,z],[x-1,y,z],[x+1,y,z],[x,y,z-1],[x,y,z+1]]){
       const id=w.get(a,b,c);if(id===72&&populationPlantCanStay(w,a,b,c,id)){const nm=vineMeta(w,a,b,c);if(nm!==w.getMeta(a,b,c)){w.set(a,b,c,72,true,nm);changes.push([a,b,c,72,72]);}continue;}if(![39,69,72,73,75,76,79,83,84,LILY_PAD,FLOWER_POT].includes(id)||populationPlantCanStay(w,a,b,c,id))continue;
       const m=w.getMeta(a,b,c),drops=id===39?cropDrops(39):populationDrops(id,m)??[{id,count:1}];
@@ -48,5 +51,5 @@ export class PopulationBlocks{
       if(id===69&&!(m&8)&&w.get(a,b+1,c)===69){w.set(a,b+1,c,0);changes.push([a,b+1,c,69,0]);}
     }}finally{this.busy=false;}
     if(changes.length)this.apply(changes);
-  };return this;}
+  }}
 }

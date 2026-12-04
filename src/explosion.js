@@ -319,6 +319,19 @@ export function explosionDrops(id, meta, x, y, z, chance, rand) {
   return { items, xp };
 }
 
+// b107 support107 (executed, DoublePlantProbe explosion rows; bytecode-read ako.e): doExplosionB removes the cells of the list one at a time and each setBlock notifies the
+// neighbours, so a BlockDoublePlant half that loses its partner or its soil is gone (air) before its own turn comes, and is then skipped with no roll. A lower half that is
+// popped this way drops itself unconditionally: dropBlockAsItem draws one float (quantityDropped, chance 1) and, for a type that drops, three position floats. The item itself
+// is spawned by the world's support rule at the removal (PopulationBlocks / server-support-loss.js), so only the draws are made here; the cells are marked removed so the
+// list's later turns (and the apply loop) see air. The upper half drops nothing and a removed lower half takes the upper one silently.
+function doublePlantCascade(world, get, removed, bx, by, bz, id, meta, rand) {
+  const rm = (x, y, z) => removed.add(x + "," + y + "," + z), isLower = (x, y, z) => get(x, y, z) === 69 && !(world.getMeta(x, y, z) & 8);
+  const pop = (x, y, z) => { explosionDrops(69, world.getMeta(x, y, z), x, y, z, 1, rand); rm(x, y, z); if (get(x, y + 1, z) === 69) rm(x, y + 1, z); };
+  if (id === 69) {
+    if (meta & 8) { if (isLower(bx, by - 1, bz)) pop(bx, by - 1, bz); }
+    else if (get(bx, by + 1, bz) === 69) rm(bx, by + 1, bz);
+  } else if ((id === 1 || id === 2 || id === 29 || id === 30) && isLower(bx, by + 1, bz)) pop(bx, by + 1, bz); // the soil of BlockDoublePlant.canBlockStay
+}
 // BlockTNT.onBlockDestroyedByExplosion (aob.a(World, x, y, z, Explosion)): a primed TNT
 // at the block centre with fuse world.rand.nextInt(80 / 4) + 80 / 8.
 export const chainFuse = (rand) => rand.nextInt(20) + 10;
@@ -366,6 +379,7 @@ export function explosionOutcome(world, list, size, rand, { smoking = true, flam
       if (id === MONSTER_EGG) released.push([bx, by, bz]);
       removed.add(bx + "," + by + "," + bz);
       broken.push({ x: bx, y: by, z: bz, id, meta });
+      doublePlantCascade(world, get, removed, bx, by, bz, id, meta, rand); // b107 support107
       if (id === TNT) primed.push({ x: f(bx + 0.5), y: f(by + 0.5), z: f(bz + 0.5), fuse: chainFuse(rand) });
     }
   // b82 spblast82: Explosion.explosionRNG is an unseeded new Random() (agw.<init>, bytecode-read); without one from the caller it is drawn from Math.random, only for a flaming

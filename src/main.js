@@ -1896,6 +1896,7 @@ async function launch(record, prepared, { slice = false } = {}) {
     world.redstoneApply = redstoneRuntime.applyEdit;
     redstoneRuntime.restore(record);
     tickTree = attachTickTree({ fluids, fire, falling, redstone: redstoneRuntime, foreign: foreignTicks, now: () => mobs?.saveTotalTime() ?? 0 }); // one WorldServer tick tree over the lists
+    fluids.writers.push((x, y, z) => populationBlocks?.neighbours(x, y, z)); // b107 support107: water entering a double plant's lower half pops the upper one (fluid writes skip world.onChange)
     fluids.writers.push((x, y, z, old, now) => redstoneRuntime?.fluidChanges([[x, y, z, old, now]], true)); // World.setBlock notifies neighbours at once: redstone hears each write of a fluid run in order (batch 35)
     scene.repeaterLit = (x, y, z) => redstoneRuntime?.redstone?.lit?.has(`${x},${y},${z}`) === true;
     for (const k of redstoneRuntime.redstone.lit) { const [x, y, z] = k.split(",").map(Number); scene.updateBlock(x, z, y); } // restored powered repeaters emit light 9

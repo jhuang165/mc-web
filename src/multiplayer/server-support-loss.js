@@ -4,7 +4,7 @@
 //   sign (signShouldPop), stem / cake (popDrops: seeds or nothing), flower (flowerCanStay), crop and farmland (farmNeighbourChange), ladder (ladderSupported),
 //   snow layer (snowFalls: no drop) and carpet (carpetNeighbourChange). The block is removed with world.set, which notifies its own neighbours in turn, as in single player.
 // `drop(stacks, x, y, z)` is the dimension's block drop (ServerItems.stacksDrop, native spread); the dimension's own signs / skull tiles go through `dropTiles` on the cell change.
-import { LADDER, SNOW_LAYER, YELLOW_FLOWER, RED_FLOWER, isFlower } from '../world.js';
+import { LADDER, SNOW_LAYER, YELLOW_FLOWER, RED_FLOWER, DOUBLE_PLANT, isFlower } from '../world.js';
 import { isSign, signShouldPop, signDrops } from '../signs.js';
 import { isStemCake, popDrops } from '../stems-cake.js';
 import { flowerCanStay } from '../flowers.js';
@@ -13,17 +13,38 @@ import { farmNeighbourChange } from '../farming.js';
 import { ladderSupported } from '../ladders.js';
 import { snowFalls } from '../snow.js';
 import { carpetNeighbourChange } from '../colored-blocks.js';
+import { populationPlantCanStay } from '../population-blocks.js'; // b107 support107
+import { populationDrops } from '../population-content.js'; // b107 support107
 import { fast105, LADDER_SIDES105 } from '../mpperf105-fast.js'; // b105 mpperf105
 
 const SIX = [[0, 1, 0], [0, -1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]];
 const FLOWERS = { yellow: YELLOW_FLOWER, red: RED_FLOWER };
 
+// b107 support107: BlockDoublePlant.onNeighborBlockChange / onBlockAdded (ako.e, bytecode-read; executed records in double-plant-reference.json, DoublePlantProbe.java). A half whose
+// partner or soil is gone is removed: the lower half drops by its own rule (its type's item, nothing for double grass and large fern, whatever the cause and the game mode),
+// the upper half drops nothing, and a lower half takes the upper one with it. Explosions, pistons, water, /setblock and a removed soil block all arrive here through world.set.
+function doublePlantLoss(world, drop, x, y, z) {
+  if (populationPlantCanStay(world, x, y, z, DOUBLE_PLANT)) return;
+  const meta = world.getMeta(x, y, z);
+  world.set(x, y, z, 0);
+  const stacks = populationDrops(DOUBLE_PLANT, meta);
+  if (stacks?.length) drop(stacks, x, y, z);
+  if (!(meta & 8) && world.get(x, y + 1, z) === DOUBLE_PLANT) world.set(x, y + 1, z, 0);
+}
+
+/** b107 support107: Fluids write with world.put (no onChange), so water entering a double plant's lower half or its soil is told to the plant here, as setBlock's neighbour notification is. */
+export function watchFluidSupport(world, fluids, drop) {
+  fluids.writers.push((x, y, z) => { for (const [dx, dy, dz] of [[0, 0, 0], ...SIX]) if (world.get(x + dx, y + dy, z + dz) === DOUBLE_PLANT) doublePlantLoss(world, drop, x + dx, y + dy, z + dz); });
+}
+
 export function watchSupportLoss(world, drop, farming = null) {
   const next = world.onChange;
   world.onChange = (x, y, z, old, now) => {
     next?.(x, y, z, old, now);
+    if (now === DOUBLE_PLANT) doublePlantLoss(world, drop, x, y, z); // onBlockAdded: a half set with no partner or soil is removed
     for (const [dx, dy, dz] of SIX) {
       const fx = x + dx, fy = y + dy, fz = z + dz, b = world.get(fx, fy, fz);
+      if (b === DOUBLE_PLANT) { doublePlantLoss(world, drop, fx, fy, fz); continue; }
       if (isSign(b) && signShouldPop(world, fx, fy, fz)) { world.set(fx, fy, fz, 0); drop(signDrops(), fx, fy, fz); continue; }
       if (isStemCake(b)) { const pop = popDrops(world, fx, fy, fz); if (pop) { world.set(fx, fy, fz, 0); drop(pop, fx, fy, fz); } continue; }
       if (!isFlower(b) || flowerCanStay(world, FLOWERS, fx, fy, fz)) continue;
