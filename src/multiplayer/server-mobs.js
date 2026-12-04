@@ -116,7 +116,7 @@ export function mobState(e) {
 
 export class ServerMobs {
   // `host` is the DedicatedSimulation: world, weather, light, items, `darkness`, `ticks`, `damagePlayer(player, amount, source)`.
-  constructor(host, saved = null, { naturalSpawning = true, legacyOwner = null } = {}) {
+  constructor(host, saved = null, { naturalSpawning = true, legacyOwner = null, inhabited = null } = {}) {
     this.host = host;
     const world = host.world;
     // undefined list: EntityWorld.seedAnimals, the opening animals of a finite world below generation 11; a saved list (even empty) is restored as it was
@@ -133,7 +133,8 @@ export class ServerMobs {
     mobs.isThundering = () => host.weather.isThundering();
     mobs.wet = (e, height) => isWet(host.weather, world, e, height);
     mobs.worldRandom = host.weather.random;
-    this.inhabited = new ServerInhabited(); // b108 mobrec108: World.func_147462_b (local difficulty) for spawns, eggs and spawners; it read 0 here before
+    host.inhabitedAnchor ??= host.ticks ?? 0; // b109 inhabit109: PlayerManager.h starts at the world's age when the server starts (a lazily built dimension shares it)
+    this.inhabited = new ServerInhabited({ saved: inhabited, anchor: host.inhabitedAnchor, origin: () => [world.originX || 0, world.originZ || 0] }); // b108 mobrec108: World.func_147462_b (local difficulty) for spawns, eggs and spawners; it read 0 here before
     mobs.localDifficulty = (x, y, z) => serverLocalDifficulty(mobs.difficulty, host.time ?? 0, this.inhabited, world.height ?? 256, x, y, z);
     mobs.lightAt = (x, y, z) => host.light.level(x, y, z, host.darkness);
     mobs.skyLightAt = (x, y, z) => host.light.skyAt(x, y, z);
@@ -251,7 +252,7 @@ export class ServerMobs {
     // b62: the creature that hurts this player is what the player's tamed wolves hit back (Survival.damage -> onRevenge; ai.js playerHurtBy would write to whichever view is current).
     p.survival.onRevenge = record => Object.assign(view, { hurtBy: record, hurtByTime: mobs.ai.clock });
   }
-  removePlayer(id) { dropViewList(this.views); this.views.delete(id); this.tracker.removeWatcher(id); }
+  removePlayer(id) { this.inhabited.leave(id, this.host.ticks ?? 0); dropViewList(this.views); this.views.delete(id); this.tracker.removeWatcher(id); }
   // b106 console106: the spawn packets a respawned player's new EntityPlayerMP is sent for every mob in range of `pos` (addEntityToTracker -> my.b(mw), bytecode-read), in the wire shape of
   // track() but built by TrackerEntry.dryStart: nothing is queued or sent, the entries keep their state. For /netstat only (the range test ignores the chunk gate: the columns follow in later ticks).
   respawnPackets(id, pos, cols = null) { // b107 console107: `cols` (a Set of local "x,z" chunk keys) keeps the entities whose chunk is in it (EntityTracker.func_85172_a)
@@ -425,17 +426,23 @@ export class ServerMobs {
   // b96 mpobjects96 (bytecode-read mt.b: mq.b(), then wc.a() VillageCollection.tick and wb.a() VillageSiege.tick, then the portal forcer, ahp.a, and Z() the block events): the villages tick right after the
   // chunk flush, before the block events (a door a piston event changes this tick is counted next tick) and before the entity pass. EntityWorld.tickMobs then skips its own village tick once.
   villageStep() {
+    this.inhabitedStep(); // b109 inhabit109: mq.b() (updatePlayerInstances) is this step's first call, right before the villages
     if (!this.views.size) return;
     const m = this.mobs;
     m.villages.tick();
     m.siege.tick();
     m.villageStepped = true;
   }
+  // b109 inhabit109: the PlayerManager of this dimension (server-inhabited.js) with its players' places.
+  inhabitedStep() {
+    const t = this.host.ticks ?? 0;
+    this.inhabited.tick(t, [...this.views].map(([id, v]) => ({ id, x: v.player.position.x, z: v.player.position.z })), this.host.rules?.chunkRadius ?? 10);
+  }
   // One game tick. Nothing runs while nobody is in the world.
   tick() {
     const { mobs, views } = this;
-    if (!views.size) { this.inhabited.clear(this.host.ticks ?? 0); return; }
-    this.inhabited.tick(this.host.ticks ?? 0, [...views.values()].map(v => [Math.floor(v.player.position.x) >> 4, Math.floor(v.player.position.z) >> 4]), this.host.rules?.chunkRadius ?? 10);
+    this.inhabitedStep(); // idempotent within a tick (villageStep ran it at its native place)
+    if (!views.size) return;
     if (Number.isInteger(this.host.difficulty)) mobs.difficulty = this.host.difficulty; // b63 mpnether3: every WorldServer reads the one server difficulty (/difficulty), the Nether's host is a view of `sim`
     let first = null;
     for (const v of views.values()) {

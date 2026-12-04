@@ -131,7 +131,7 @@ export function buildNetherInside(sim, n, saved = {}) {
     serverItems: { value: Object.create(sim.serverItems, { xp: { value: n.xp }, taken: { get: () => n.taken } }) }, // b79 mplanes79: taken is this dimension's S0D list also outside a swap
     soundsOut: { value: { push: s => sim.soundsOut.push({ ...s, dim: n.dim ?? NETHER }) } },
   });
-  n.mobs = new ServerMobs(host, Array.isArray(saved.mobs) ? saved.mobs : [], { naturalSpawning: n.overMobs.spawning });
+  n.mobs = new ServerMobs(host, Array.isArray(saved.mobs) ? saved.mobs : [], { naturalSpawning: n.overMobs.spawning, inhabited: saved.inhabited }); // b109 inhabit109
   n.mobs.mobs.ignite = (x, y, z) => n.fire.ignite(x, y, z); // a fireball sets fire where it lands
   sim.mobs = n.mobs;
   buildNetherVehicles(sim, n, saved.vehicles ?? null); // b63: after the mobs and the dispenser (a pig's seat, a dispenser's boat)
@@ -147,7 +147,7 @@ export function saveNether(n) {
     tiles: picked, signs: n.tileEntities.signs.toJSON(), skulls: n.tileEntities.skulls.toJSON(),
     tileEntities: { beacons: n.tileEntities.beacons.toJSON(), spawners: n.tileEntities.spawners.toJSON(), commandBlocks: n.tileEntities.commandBlocks.toJSON(n.world), ...potsField(n.world) },
     items: n.items.serialize(), fluidTicks: n.fluids.save(), fireTicks: n.fire.save(), falling: n.falling.serialize(), fallingTicks: n.falling.save(),
-    farms: n.farming.serialize(), redstone: n.redstone.save(), mobs: n.mobs ? n.mobs.save() : [], xpOrbs: n.xp.serialize(), vehicles: n.vehicles?.save(),
+    farms: n.farming.serialize(), redstone: n.redstone.save(), mobs: n.mobs ? n.mobs.save() : [], inhabited: n.mobs?.inhabited.save(), xpOrbs: n.xp.serialize(), vehicles: n.vehicles?.save(),
   };
 }
 
