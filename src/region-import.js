@@ -82,6 +82,19 @@ export function itemFromOriginal(id, damage = 0) {
   return damage === 0 ? { id: base, damage: 0, clamped: false } : null;
 }
 
+/**
+ * itemFromOriginal for a saved stack. ItemStack.loadItemStackFromNBT keeps any Damage on a registered item (b107 entnbt107, executed: wool 20, dye 16, a log 5, stone 5, a
+ * sword at 5000 all load and save back as written), so a Damage the browser has no variant for (or a tool past its maximum) loads as the item at its closest browser damage
+ * with the saved value as `rawDamage` (the b82 convention, written back by the exporter). Null only for an unknown item id.
+ */
+export function itemFromOriginalRaw(id, damage = 0) {
+  const mapped = itemFromOriginal(id, damage);
+  if (!Number.isInteger(id) || !Number.isInteger(damage) || damage <= 0 || damage > 32767) return mapped;
+  if (mapped && !mapped.clamped) return mapped;
+  const base = mapped ?? itemFromOriginal(id, 0);
+  return base ? { ...base, rawDamage: damage } : null;
+}
+
 // Cached fromOriginal for every (id << 4 | meta) key; air with metadata 0 is always exact.
 const MAPPED = new Map();
 // ItemStack.stackTagCompound, as far as the browser stack carries it: ench, StoredEnchantments, RepairCost, display.Name,
@@ -153,9 +166,10 @@ export function readContainerTile(id, tile, { convertItem = itemStackFromNbt, in
 // `allowEmpty`: an armour-slot stack of Count 0 is kept (InventoryPlayer.readFromNBT keeps it; ItemStack.damageItem leaves a Thorns-broken piece at size 0).
 export function itemStackFromNbt(compound, { ignored = [], allowEmpty = false } = {}) {
   // ItemStack.readFromNBT: a negative Damage reads 0.
-  const mapped = itemFromOriginal(get(compound, 'id', NBT.SHORT), Math.max(0, get(compound, 'Damage', NBT.SHORT, 0))), count = get(compound, 'Count', NBT.BYTE, 0);
+  const mapped = itemFromOriginalRaw(get(compound, 'id', NBT.SHORT), Math.max(0, get(compound, 'Damage', NBT.SHORT, 0))), count = get(compound, 'Count', NBT.BYTE, 0);
   if (!mapped || (!allowEmpty && count <= 0)) return null; // allowEmpty keeps Count 0 and negative bytes as loadItemStackFromNBT does
   const stack = { id: mapped.id, damage: mapped.damage, count };
+  if (mapped.rawDamage) stack.rawDamage = mapped.rawDamage; // b107 entnbt107: a Damage the browser has no variant for stays as saved
   const savedId = get(compound, 'id', NBT.SHORT);
   if (savedId === 8 || savedId === 10) stack.rawId = savedId; // b79 falling79: flowing water/lava items share the still item's port id; export writes 8/10 back
   const nbt = get(compound, 'tag', NBT.COMPOUND);
@@ -230,16 +244,17 @@ const sortedCounts = (map, name = 'id') => [...map].sort(([a], [b]) => String(a)
 // EntityHanging.readEntityFromNBT (1.7.10): Direction (0 south, 1 west, 2 north, 3 east) when present, else Dir mapped 0->2,
 // 1->1, 2->0, 3->3; TileX/Y/Z is the wall block. EntityPainting: Motive (an unknown name is Kebab, as hanging.js loads it).
 // EntityItemFrame: Item, ItemRotation and ItemDropChance (1 when absent). The record is hanging.js toJSON's shape.
-export function hangingFromNbt(tag, id, { shiftX = 0, shiftZ = 0, convertItem = (c) => itemStackFromNbt(c) } = {}) {
-  const tile = ['TileX', 'TileY', 'TileZ'].map((k) => get(tag, k, NBT.INT));
-  if (!tile.every(Number.isInteger)) return null;
+export function hangingFromNbt(tag, id, { shiftX = 0, shiftZ = 0, convertItem = (c, o) => itemStackFromNbt(c, o) } = {}) {
+  // b107 entnbt107 (executed, entnbt107-hanging-reference.json): each TileX/Y/Z is read on its own with getInteger, so a missing one or a string is 0 and the entity still loads and saves.
+  const tile = ['TileX', 'TileY', 'TileZ'].map((k) => get(tag, k, NBT.INT, 0));
   const dir = hasNumber(tag, 'Direction') ? get(tag, 'Direction', NBT.BYTE, 0) : [2, 1, 0, 3][get(tag, 'Dir', NBT.BYTE, 0)] ?? 0;
   const record = { kind: id === 'Painting' ? 'painting' : 'frame', dir, tx: tile[0] + shiftX, ty: tile[1], tz: tile[2] + shiftZ, ...invulnerableFields(tag), ...keptBaseImport(tag) }; // b88 entnbt88: Air, UUID, PortalCooldown, Dimension
   if (id === 'Painting') {
     const motive = get(tag, 'Motive', NBT.STRING, '');
     record.art = ARTS.some((a) => a[0] === motive) ? motive : ARTS[0][0];
   } else {
-    const item = get(tag, 'Item', NBT.COMPOUND), stack = item ? convertItem(item) : null;
+    // b107 entnbt107 (executed): setDisplayedItem copies the loaded stack at stackSize 1, so a saved Count of 0, -3, 64 or 127 all read and save as 1.
+    const item = get(tag, 'Item', NBT.COMPOUND), loaded = item ? convertItem(item, { allowEmpty: true }) : null, stack = loaded ? { ...loaded, count: 1 } : null;
     if (stack) { record.item = stack; record.rotation = (get(tag, 'ItemRotation', NBT.BYTE, 0) % 4) | 0; } // b94 entnbt94: Java's i % 4 (7 -> 3, -1 -> -1)
     else record.rotation = 0;
     if (hasNumber(tag, 'ItemDropChance')) { const c = get(tag, 'ItemDropChance', NBT.FLOAT, 1); if (c !== 1) record.dropChance = c; }
@@ -489,13 +504,14 @@ export async function importJavaRegionArea(regions, options = {}) {
   // `allowEmpty` (player inventory and mob Equipment) keeps Count 0 as ItemStack.loadItemStackFromNBT does (zero-stacks-reference.json).
   function convertItem(compound, { allowEmpty = false, keepCount = false } = {}) {
     const id = get(compound, 'id', NBT.SHORT), count = get(compound, 'Count', NBT.BYTE, 0), damage = get(compound, 'Damage', NBT.SHORT, 0);
-    const mapped = id === undefined ? null : itemFromOriginal(id, damage);
+    const mapped = id === undefined ? null : itemFromOriginalRaw(id, damage); // b107 entnbt107: a Damage with no browser variant keeps rawDamage
     if (!mapped || (!allowEmpty && count <= 0)) {
       tally(itemLost, id === undefined ? `${get(compound, 'id', NBT.STRING) ?? '?'}` : `${id}:${Math.max(0, damage)}`);
       return null;
     }
     const limit = ITEMS[mapped.id].stack ?? 64;
     const stack = { id: mapped.id, count: keepCount ? count : Math.min(count, limit), damage: mapped.damage }; // keepCount (container tiles): the Count byte as read
+    if (mapped.rawDamage) stack.rawDamage = mapped.rawDamage;
     const nbt = get(compound, 'tag', NBT.COMPOUND);
     if (nbt && readItemTag(stack, nbt).length) report.items.tagsStripped++;
     if (mapped.clamped || (count > limit && !keepCount)) report.items.clamped++;

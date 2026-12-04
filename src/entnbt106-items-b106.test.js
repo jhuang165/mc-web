@@ -50,8 +50,7 @@ async function roundTrip(inputs) {
 const SKIP = /^(Pos\[\d\]|Motion\[\d\]|UUIDMost|UUIDLeast|Rotation\[0\]|Air|Attributes\[\d+\]\.Base)$/;
 // Left open (note): a firework star / rocket item NBT is kept raw natively (an Explosions entry without Colors, Flicker or Trail, a Flight written as a string by an out-of-range byte literal);
 // the port rebuilds a normalised Fireworks compound.
-// Left open: a stack the port cannot represent (wool Damage 20: the port holds 16 variants) drops the whole Item entity; native keeps it (Executed).
-const KNOWN_OPEN = [/^Item \{Item:\{id:35s,Count:1b,Damage:20s\}\}: not exported$/];
+const KNOWN_OPEN = [];
 // Native: an Item entity whose stack loads as null (no Item, Item:{}, id 0, an unregistered id, no id) is setDead by xk.a(dh) (Bytecode-read); the probe's saved stone is xk.f()'s fallback.
 const DEAD_ON_LOAD = new Set(["{}", "{Item:{}}", "{Item:{id:0s,Count:1b,Damage:0s}}", "{Item:{id:99999s,Count:1b,Damage:0s}}", "{Item:{Count:1b}}"]);
 // Rows are paired with the exported entities by id and by the x / z the round trip gave each row (a dropped entity cannot shift the pairing).
