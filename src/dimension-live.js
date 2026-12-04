@@ -94,7 +94,7 @@ export const gameYaw = (mcDegrees) => Math.PI - (mcDegrees * Math.PI) / 180;
 export const mcYaw = (yaw) => ((Math.PI - yaw) * 180) / Math.PI;
 
 const PREWARM_TICKS = 5; // a brush against a portal does not start workers; the standing countdown is 80 ticks (4 s)
-const TRACE_EVERY = 20, TRACE_SAMPLES = 4000, TRACE_STATES = 300; // the away trace (traceAway): about a second between samples, bounded
+const TRACE_EVERY = 20, TRACE_SAMPLES = 4000, TRACE_STATES = 300, TRACE_PATH = 60000; // the away trace (traceAway): about a second between samples, bounded
 
 // The loading screens' ticks (the server keeps ticking): WorldInfo total time (mobs.worldTicks), weather timers and the day clock. See `clock` below.
 export function advanceWorldClock({ mobs, weather, survival, scene }, n) {
@@ -419,6 +419,12 @@ export class DimensionLive {
     const a = this.away, h = this.host;
     if (!a?.trace || !h.awayPlayer) return;
     const now = h.ticks();
+    // b108 spcopy108: the position on every tick (see away-commands.js tracePath): only a change of dimension or position adds an entry, and the list is capped.
+    {
+      const p = a.trace.path ??= [], n = p.length;
+      const t0 = Math.max(0, now - a.ticks0 + Math.round(a.tripMs / 50));
+      if (n < TRACE_PATH * 5 && !(n && p[n - 4] === dimension && p[n - 3] === pos.x && p[n - 2] === pos.y && p[n - 1] === pos.z)) p.push(t0, dimension, pos.x, pos.y, pos.z);
+    }
     if (!force && now - a.lastTrace < TRACE_EVERY) return;
     a.lastTrace = now;
     const t = Math.max(0, now - a.ticks0 + Math.round(a.tripMs / 50)), { samples, states } = a.trace;
