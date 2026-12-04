@@ -17,6 +17,7 @@
 // and every save without a frame, keep the approximation: the order of their first joined entity. A mount that carries the player takes its own Riding chain no further: the login reads the
 // first Riding compound only (sg.a does not read a nested Riding), so a mount of that mount is in no chunk and in no file: its record is dropped from the save (`lostMounts`).
 import { JavaHashSetOrder } from "./java-hashset-order.js";
+import { fast107, chunkKey107 } from "./mpperf107-fast.js"; // b107 mpperf107
 const SECTIONS = 16;
 const sectionOf = (e) => Math.min(SECTIONS - 1, Math.max(0, Math.floor((e.posY ?? e.y ?? 0) / 16)));
 const finite = (v) => Number.isFinite(v);
@@ -244,7 +245,8 @@ export function trackSections(mobs, order, start = false) {
     const py = e?.posY ?? e?.y; // an orb's y is its box bottom, posY the entity's
     if (!e || e.dead || e.removedNow || !finite(e.x) || !finite(py) || !finite(e.z)) continue;
     const cx = Math.floor(e.x / 16), cy = Math.floor(py / 16), cz = Math.floor(e.z / 16), c = cells.get(e);
-    if (!born.has(`${cx},${cz}`)) born.set(`${cx},${cz}`, mobs.orderSeqs?.get(e) ?? mobs.orderCount ?? 0);
+    const key = fast107.mode === "off" ? `${cx},${cz}` : chunkKey107(cx, cz); // b107 mpperf107: the last key string reused while consecutive entities share a chunk
+    if (!born.has(key)) born.set(key, mobs.orderSeqs?.get(e) ?? mobs.orderCount ?? 0);
     if (!c) { cells.set(e, [cx, Math.min(SECTIONS - 1, Math.max(0, cy)), cz]); continue; }
     if (start || (c[0] === cx && c[1] === cy && c[2] === cz)) continue;
     if (!stamped) { mobs.orderStamp?.(); stamped = true; } // every entity known so far has its place before the moved ones take theirs
