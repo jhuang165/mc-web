@@ -447,7 +447,7 @@ export class ServerVehicles {
         if (view.known.get(key) !== json) {
           const st = state, tracked = !v.boat || st.bc === 1, pos = tracked ? `${st.x},${st.y},${st.z},${st.yaw},${st.pitch},${st.rs ?? ''}` : '', had = view.known.has(key);
           view.known.set(key, json);
-          const row = tracked && had && knownPos.get(key) === pos ? { ...st, cartMeta: 1 } : { ...st }; set.push(row); setVehicleInfo(row, { kinds: en?.kinds ?? [], join: !had, data: v.boat ? 0 : v.type | 0, velocity: !!v.boat || !!en, watch: joinWatcher(v.boat, v.type, cmdNow?.[0], cmdNow?.[1]), ...(strings && had ? { strings } : {}) }); // b91 console91: the packets /netstat counts for the row; cartMeta: the position is the one the client holds, do not re-aim it (b83: a tracked boat's too; its S12 count `vs` still applies)
+          const row = tracked && had && knownPos.get(key) === pos ? { ...st, cartMeta: 1 } : { ...st }; set.push(row); setVehicleInfo(row, { id: v.id, kinds: en?.kinds ?? [], join: !had, data: v.boat ? 0 : v.type | 0, velocity: !!v.boat || !!en, watch: joinWatcher(v.boat, v.type, cmdNow?.[0], cmdNow?.[1]), ...(strings && had ? { strings } : {}) }); // b91 console91: the packets /netstat counts for the row; cartMeta: the position is the one the client holds, do not re-aim it (b83: a tracked boat's too; its S12 count `vs` still applies)
           knownPos.set(key, pos);
         } else if (en?.kinds?.length || strings) (quiet ??= []).push(strings ? [...(en?.kinds ?? []), { type: 'strings', bytes: strings }] : en.kinds); // b92 console92: the entry sent packets (S12 of a cart, a move the viewer's state hides) with no row change
       }
@@ -471,7 +471,7 @@ export class ServerVehicles {
     for (const v of this.all) {
       const en = this.cartTrack?.entries.get(v);
       if (v.dead || !en || !en.entry.inRange(pos) || (cols && !cols.has(`${Math.floor(v.x / 16)},${Math.floor(v.z / 16)}`))) continue;
-      const row = {}; setVehicleInfo(row, { kinds: [], join: true, data: v.boat ? 0 : v.type | 0, velocity: true, watch: joinWatcher(v.boat, v.type, v.command?.command ?? '', v.command?.watch24 ?? '') }); set.push(row);
+      const row = {}; setVehicleInfo(row, { id: v.id, kinds: [], join: true, data: v.boat ? 0 : v.type | 0, velocity: true, watch: joinWatcher(v.boat, v.type, v.command?.command ?? '', v.command?.watch24 ?? '') }); set.push(row);
     }
     return { set, hset: this.hanging.respawnRows(pos, cols) };
   }
