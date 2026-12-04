@@ -70,7 +70,7 @@ export class ServerStats {
     if (!p.stats || !mount) return;
     addMountedMovementStat(p.stats, { dx: at.x - prev.x, dy: at.y - prev.y, dz: at.z - prev.z, kind: mountKind(mount) });
   }
-  death(p) { p.statsLive?.death(); }
+  death(p, gone = false) { p.statsLive?.death(gone ? undefined : (p.survival?.combat?.fighter?.() ?? null)); } // b108 credit108: the killed-by stat is aX() (the combat tracker's fighter); a removed body's Thorns kill keeps the recorded attacker
 
   crafted(p, stack, n) { p?.statsLive?.crafted(stack, n); }
   harvested(p, info) { p?.statsLive?.harvested(info); }

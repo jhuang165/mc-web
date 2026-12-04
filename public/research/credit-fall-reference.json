@@ -1,0 +1,499 @@
+{
+ "target": "Minecraft Java 1.7.10 (minecraft-1.7.10.jar)",
+ "probe": "tools/probes/Credit108Probe.java",
+ "method": "Real zombie (yq) and EntityPlayerMP double (mw) victims as in Credit107Probe; the lethal hit is attackEntityFrom(DamageSource.fall, 5) with Entity.fallDistance 10 at hit age + k, applied where native code does: a mob's moveEntity (inside sv.e, after sa.h/sv.C's attackingPlayer countdown and rn.g), a player's handleFalling in the network phase after his update (same counter state). Hit at tick 5 after (`after`) or before (`before`) the victim's update. scoreValue: every concrete sv subclass with a (World) constructor built on the world double, sv.ba read.",
+ "fallMob": [
+  {
+   "hit": "after",
+   "k": 1,
+   "diedAt": 6,
+   "credit": true,
+   "key": "death.fell.accident.generic",
+   "aRSet": true,
+   "revengeSet": true
+  },
+  {
+   "hit": "after",
+   "k": 10,
+   "diedAt": 15,
+   "credit": true,
+   "key": "death.fell.accident.generic",
+   "aRSet": true,
+   "revengeSet": true
+  },
+  {
+   "hit": "after",
+   "k": 50,
+   "diedAt": 55,
+   "credit": true,
+   "key": "death.fell.accident.generic",
+   "aRSet": true,
+   "revengeSet": true
+  },
+  {
+   "hit": "after",
+   "k": 94,
+   "diedAt": 99,
+   "credit": true,
+   "key": "death.fell.accident.generic",
+   "aRSet": true,
+   "revengeSet": true
+  },
+  {
+   "hit": "after",
+   "k": 95,
+   "diedAt": 100,
+   "credit": true,
+   "key": "death.fell.accident.generic",
+   "aRSet": true,
+   "revengeSet": true
+  },
+  {
+   "hit": "after",
+   "k": 96,
+   "diedAt": 101,
+   "credit": true,
+   "key": "death.fell.accident.generic",
+   "aRSet": true,
+   "revengeSet": true
+  },
+  {
+   "hit": "after",
+   "k": 97,
+   "diedAt": 102,
+   "credit": true,
+   "key": "death.fell.accident.generic",
+   "aRSet": true,
+   "revengeSet": true
+  },
+  {
+   "hit": "after",
+   "k": 98,
+   "diedAt": 103,
+   "credit": true,
+   "key": "death.fell.accident.generic",
+   "aRSet": true,
+   "revengeSet": true
+  },
+  {
+   "hit": "after",
+   "k": 99,
+   "diedAt": 104,
+   "credit": true,
+   "key": "death.fell.accident.generic",
+   "aRSet": true,
+   "revengeSet": true
+  },
+  {
+   "hit": "after",
+   "k": 100,
+   "diedAt": 105,
+   "credit": true,
+   "key": "death.fell.accident.generic",
+   "aRSet": true,
+   "revengeSet": true
+  },
+  {
+   "hit": "after",
+   "k": 101,
+   "diedAt": 106,
+   "credit": false,
+   "key": "death.fell.accident.generic",
+   "aRSet": false,
+   "revengeSet": false
+  },
+  {
+   "hit": "after",
+   "k": 102,
+   "diedAt": 107,
+   "credit": false,
+   "key": "death.fell.accident.generic",
+   "aRSet": false,
+   "revengeSet": false
+  },
+  {
+   "hit": "after",
+   "k": 103,
+   "diedAt": 108,
+   "credit": false,
+   "key": "death.fell.accident.generic",
+   "aRSet": false,
+   "revengeSet": false
+  },
+  {
+   "hit": "after",
+   "k": 104,
+   "diedAt": 109,
+   "credit": false,
+   "key": "death.fell.accident.generic",
+   "aRSet": false,
+   "revengeSet": false
+  },
+  {
+   "hit": "before",
+   "k": 1,
+   "diedAt": 6,
+   "credit": true,
+   "key": "death.fell.accident.generic",
+   "aRSet": true,
+   "revengeSet": true
+  },
+  {
+   "hit": "before",
+   "k": 10,
+   "diedAt": 15,
+   "credit": true,
+   "key": "death.fell.accident.generic",
+   "aRSet": true,
+   "revengeSet": true
+  },
+  {
+   "hit": "before",
+   "k": 50,
+   "diedAt": 55,
+   "credit": true,
+   "key": "death.fell.accident.generic",
+   "aRSet": true,
+   "revengeSet": true
+  },
+  {
+   "hit": "before",
+   "k": 94,
+   "diedAt": 99,
+   "credit": true,
+   "key": "death.fell.accident.generic",
+   "aRSet": true,
+   "revengeSet": true
+  },
+  {
+   "hit": "before",
+   "k": 95,
+   "diedAt": 100,
+   "credit": true,
+   "key": "death.fell.accident.generic",
+   "aRSet": true,
+   "revengeSet": true
+  },
+  {
+   "hit": "before",
+   "k": 96,
+   "diedAt": 101,
+   "credit": true,
+   "key": "death.fell.accident.generic",
+   "aRSet": true,
+   "revengeSet": true
+  },
+  {
+   "hit": "before",
+   "k": 97,
+   "diedAt": 102,
+   "credit": true,
+   "key": "death.fell.accident.generic",
+   "aRSet": true,
+   "revengeSet": true
+  },
+  {
+   "hit": "before",
+   "k": 98,
+   "diedAt": 103,
+   "credit": true,
+   "key": "death.fell.accident.generic",
+   "aRSet": true,
+   "revengeSet": true
+  },
+  {
+   "hit": "before",
+   "k": 99,
+   "diedAt": 104,
+   "credit": true,
+   "key": "death.fell.accident.generic",
+   "aRSet": true,
+   "revengeSet": true
+  },
+  {
+   "hit": "before",
+   "k": 100,
+   "diedAt": 105,
+   "credit": false,
+   "key": "death.fell.accident.generic",
+   "aRSet": false,
+   "revengeSet": false
+  },
+  {
+   "hit": "before",
+   "k": 101,
+   "diedAt": 106,
+   "credit": false,
+   "key": "death.fell.accident.generic",
+   "aRSet": false,
+   "revengeSet": false
+  },
+  {
+   "hit": "before",
+   "k": 102,
+   "diedAt": 107,
+   "credit": false,
+   "key": "death.fell.accident.generic",
+   "aRSet": false,
+   "revengeSet": false
+  },
+  {
+   "hit": "before",
+   "k": 103,
+   "diedAt": 108,
+   "credit": false,
+   "key": "death.fell.accident.generic",
+   "aRSet": false,
+   "revengeSet": false
+  },
+  {
+   "hit": "before",
+   "k": 104,
+   "diedAt": 109,
+   "credit": false,
+   "key": "death.fell.accident.generic",
+   "aRSet": false,
+   "revengeSet": false
+  }
+ ],
+ "fallPlayer": [
+  {
+   "hitter": "zombie",
+   "k": 1,
+   "diedAt": 6,
+   "fighter": true,
+   "key": "death.fell.accident.generic"
+  },
+  {
+   "hitter": "zombie",
+   "k": 10,
+   "diedAt": 15,
+   "fighter": true,
+   "key": "death.fell.accident.generic"
+  },
+  {
+   "hitter": "zombie",
+   "k": 50,
+   "diedAt": 55,
+   "fighter": true,
+   "key": "death.fell.accident.generic"
+  },
+  {
+   "hitter": "zombie",
+   "k": 94,
+   "diedAt": 99,
+   "fighter": true,
+   "key": "death.fell.accident.generic"
+  },
+  {
+   "hitter": "zombie",
+   "k": 95,
+   "diedAt": 100,
+   "fighter": true,
+   "key": "death.fell.accident.generic"
+  },
+  {
+   "hitter": "zombie",
+   "k": 96,
+   "diedAt": 101,
+   "fighter": true,
+   "key": "death.fell.accident.generic"
+  },
+  {
+   "hitter": "zombie",
+   "k": 97,
+   "diedAt": 102,
+   "fighter": true,
+   "key": "death.fell.accident.generic"
+  },
+  {
+   "hitter": "zombie",
+   "k": 98,
+   "diedAt": 103,
+   "fighter": true,
+   "key": "death.fell.accident.generic"
+  },
+  {
+   "hitter": "zombie",
+   "k": 99,
+   "diedAt": 104,
+   "fighter": true,
+   "key": "death.fell.accident.generic"
+  },
+  {
+   "hitter": "zombie",
+   "k": 100,
+   "diedAt": 105,
+   "fighter": true,
+   "key": "death.fell.accident.generic"
+  },
+  {
+   "hitter": "zombie",
+   "k": 101,
+   "diedAt": 106,
+   "fighter": false,
+   "key": "death.fell.accident.generic"
+  },
+  {
+   "hitter": "zombie",
+   "k": 102,
+   "diedAt": 107,
+   "fighter": false,
+   "key": "death.fell.accident.generic"
+  },
+  {
+   "hitter": "zombie",
+   "k": 103,
+   "diedAt": 108,
+   "fighter": false,
+   "key": "death.fell.accident.generic"
+  },
+  {
+   "hitter": "zombie",
+   "k": 104,
+   "diedAt": 109,
+   "fighter": false,
+   "key": "death.fell.accident.generic"
+  },
+  {
+   "hitter": "player",
+   "k": 1,
+   "diedAt": 6,
+   "fighter": true,
+   "key": "death.fell.accident.generic"
+  },
+  {
+   "hitter": "player",
+   "k": 10,
+   "diedAt": 15,
+   "fighter": true,
+   "key": "death.fell.accident.generic"
+  },
+  {
+   "hitter": "player",
+   "k": 50,
+   "diedAt": 55,
+   "fighter": true,
+   "key": "death.fell.accident.generic"
+  },
+  {
+   "hitter": "player",
+   "k": 94,
+   "diedAt": 99,
+   "fighter": true,
+   "key": "death.fell.accident.generic"
+  },
+  {
+   "hitter": "player",
+   "k": 95,
+   "diedAt": 100,
+   "fighter": true,
+   "key": "death.fell.accident.generic"
+  },
+  {
+   "hitter": "player",
+   "k": 96,
+   "diedAt": 101,
+   "fighter": true,
+   "key": "death.fell.accident.generic"
+  },
+  {
+   "hitter": "player",
+   "k": 97,
+   "diedAt": 102,
+   "fighter": true,
+   "key": "death.fell.accident.generic"
+  },
+  {
+   "hitter": "player",
+   "k": 98,
+   "diedAt": 103,
+   "fighter": true,
+   "key": "death.fell.accident.generic"
+  },
+  {
+   "hitter": "player",
+   "k": 99,
+   "diedAt": 104,
+   "fighter": true,
+   "key": "death.fell.accident.generic"
+  },
+  {
+   "hitter": "player",
+   "k": 100,
+   "diedAt": 105,
+   "fighter": true,
+   "key": "death.fell.accident.generic"
+  },
+  {
+   "hitter": "player",
+   "k": 101,
+   "diedAt": 106,
+   "fighter": false,
+   "key": "death.fell.accident.generic"
+  },
+  {
+   "hitter": "player",
+   "k": 102,
+   "diedAt": 107,
+   "fighter": false,
+   "key": "death.fell.accident.generic"
+  },
+  {
+   "hitter": "player",
+   "k": 103,
+   "diedAt": 108,
+   "fighter": false,
+   "key": "death.fell.accident.generic"
+  },
+  {
+   "hitter": "player",
+   "k": 104,
+   "diedAt": 109,
+   "fighter": false,
+   "key": "death.fell.accident.generic"
+  }
+ ],
+ "scoreValue": {
+  "case": "scoreValue",
+  "built": 29,
+  "failed": [
+   "bjk",
+   "blk",
+   "bll"
+  ],
+  "byValue": {
+   "0": [
+    "we",
+    "wg",
+    "wh",
+    "wi",
+    "wm",
+    "wn",
+    "wo",
+    "wp",
+    "wr",
+    "ws",
+    "wt",
+    "wv",
+    "xa",
+    "xc",
+    "xx",
+    "xy",
+    "xz",
+    "ya",
+    "yd",
+    "ye",
+    "yf",
+    "yh",
+    "yk",
+    "yl",
+    "ym",
+    "yn",
+    "yp",
+    "yq",
+    "yv"
+   ]
+  }
+ }
+}

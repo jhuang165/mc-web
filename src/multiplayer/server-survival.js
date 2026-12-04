@@ -95,7 +95,7 @@ export class ServerSurvival {
     if (p.dead || p.survival.health > 0) return false;
     p.dead = true; p.survival.hurtSounds.length = 0;
     if (attacker?.type && !attacker.isPlayer) p.statsLive?.hurtBy(attacker.type); // sv.aX is the mob whose Thorns killed it (sg.a(entity): entityKilledBy; a player has no EntityList name, so no stat)
-    this.sim.stats?.death(p);
+    this.sim.stats?.death(p, true);
     this.dropOnDeath(p); p.deathXp = null;
     const component = deathComponent(p.survival.combat, this.sim.scoreboard?.formatName(p.name) ?? p.name, { rawName: p.name });
     const killer = this.killerOf(p); // b100 credit100 (bytecode-read sv.a(ro): aX().b(this, ba) -> yz.b(sa, int)): a player's Thorns that killed the removed body credit him like any kill (a mob credits nothing: sa.b(sa, int) is empty)
