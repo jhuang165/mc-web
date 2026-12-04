@@ -31,6 +31,7 @@ function layout(kind) {
   if (kind === "vinehang") return { build: (put) => { put(1, 0, X, Y0 + 2, Z + 1); put(106, 1, ...UP); put(106, 1, ...P); }, cells: { hi: [X, Y0 + 2, Z + 1] } };
   if ((m = /^cocoa(\d+)$/.exec(kind))) return { build: (put) => { put(17, 3, ...WALL_S); put(127, Number(m[1]), ...P); }, cells: { s: WALL_S, p: P } };
   if ((m = /^pot(\d+)$/.exec(kind))) return { build: (put, w) => { put(140, 0, ...P); if (m[1] !== "0") setPotContents(w, ...P, { id: 44, damage: 0 }); }, cells: { s: S, p: P } };
+  if (kind === "sapling") return { build: (put) => { put(3, 0, ...S); put(6, 0, ...P); }, cells: { s: S, p: P, o: [X + 3, Y0, Z], q: [X + 3, Y0 - 1, Z] } };
   if (kind === "farmsolid") return { build: (put) => { put(60, 7, ...S); put(1, 0, ...P); put(1, 0, X + 1, Y0, Z); }, cells: { n: [X + 1, Y0, Z], a: P } };
   if (kind === "farmplain") return { build: (put) => { put(60, 7, ...S); put(1, 0, X + 1, Y0, Z); }, cells: { n: [X + 1, Y0, Z] } };
   throw new Error("no layout for " + kind);
@@ -51,7 +52,7 @@ const expectDrops = (r) => r.drops.filter((d) => !nativeLog(Number(d.split(":")[
 const KINDS = [...new Set(ref.map((r) => r.kind))];
 const of = (re) => ref.filter((r) => re.test(r.kind));
 const few = (re) => of(re).filter((r) => parse(r).seed <= 6n); // a server per record is slow: seeds 1-6 for the world replays, every seed for the draw order
-const POPS = /^(crop|vine|cocoa|pot)/;
+const POPS = /^(crop|vine|cocoa|pot|sapling)/, SOLO = /^(crop|vine|cocoa|pot)/; // saplings pop through Trees (simulation.js / server-nether.js), the server replays them
 
 test("draw order: popped crops, tall grass, fern, vines, cocoa pods and pots draw World.rand in the executed order (Executed, aoh / ajz / ald / BlockCrops / BlockTallGrass)", () => {
   let n = 0;
@@ -88,7 +89,7 @@ function replayServer(r) {
   for (let i = 0; i < 3; i++) s.tick();
   return { s, after, drops };
 }
-for (const [label, re] of [["crops and tall grass", /^crop/], ["vines", /^vine/], ["cocoa pods", /^cocoa/], ["flower pots", /^pot/], ["farmland under a solid block", /^farm/]]) {
+for (const [label, re] of [["crops and tall grass", /^crop/], ["vines", /^vine/], ["cocoa pods", /^cocoa/], ["flower pots", /^pot/], ["saplings (item 3: the four draws sit in the cascade order)", /^sapling/], ["farmland under a solid block", /^farm/]]) {
   test(`${label} in an explosion: cells, every dropped stack and World.rand match the executed records (dedicated server)`, () => {
     const rs = few(re);
     assert.ok(rs.length >= 6);
@@ -104,7 +105,7 @@ for (const [label, re] of [["crops and tall grass", /^crop/], ["vines", /^vine/]
 // ---- single player: PopulationBlocks.watch() plus the farm rule main.js chains onto world.onChange ----
 test("single player (PopulationBlocks, farmNeighbourChange): crops, tall grass, vines, cocoa pods and pots match the executed records", () => {
   let n = 0;
-  for (const r of [...few(POPS), ...few(/^farm/)]) {
+  for (const r of [...few(SOLO), ...few(/^farm/)]) {
     const world = new World("b109-solo"); fill(world);
     const got = [], drop = (stacks) => got.push(...stacks.map((d) => `${d.id}:${d.count}:${d.damage || 0}`));
     new PopulationBlocks(world, { drop }).watch();

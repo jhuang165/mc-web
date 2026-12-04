@@ -100,6 +100,12 @@ public class Support109Probe {
         lists("pot" + held, mk, cellMap("s", soil, "p", plant), sp, 8);
       }
     }
+    if (sel.equals("all") || sel.equals("sapling")) {
+      // item 3: the sapling pops in the cascade (4 draws: chance roll, three positions) between the soil's own draws and the next list cell's roll
+      int[] o1 = {X + 3, 64, Z}, o2 = {X + 3, 63, Z};
+      Build mk = sd -> { PistonProbe.W w = floor(sd); w.raw(X, 64, Z, aji.e(3), 0); w.raw(X, 65, Z, aji.e(6), 0); return w; };
+      lists("sapling", mk, cellMap("s", soil, "p", plant, "o", o1, "q", o2), new String[] {"s", "s,o", "s,o,q", "o,s", "o,s,q", "p,s,o"}, 24);
+    }
     if (sel.equals("all") || sel.equals("farmland")) {
       // farmland with a solid block above (as a /setblock or a piston could leave it) and a neighbour removed
       Build mk = sd -> { PistonProbe.W w = floor(sd); w.raw(X, 64, Z, aji.e(60), 7); w.raw(X, 65, Z, aji.e(1), 0); w.raw(X + 1, 64, Z, aji.e(1), 0); return w; };

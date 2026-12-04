@@ -10,6 +10,7 @@ import {growSapling,growBigOak} from './tree-growth.js';
 // the tests. Block ids are this port's (4 log, 5 leaves, 1 grass, 2 dirt, 29/30 farmland, 48
 // sapling); the original ids (17, 18, 2, 3, 60, 6) appear in comments and in the reference.
 import { JavaRandom } from "./lighting.js";
+import { takeExplosionPop } from "./explosion-pops.js";
 import { SIZE, HEIGHT, SAPLING, ticksRandomly } from "./world.js";
 import { Weather } from "./weather.js";
 
@@ -226,12 +227,12 @@ export class Trees {
   }
   // BlockBush.checkAndDropBlock: drop the sapling item (damage meta & 7) and set air with flag 2.
   dropSapling(x, y, z) {
-    const meta = this.world.getMeta(x, y, z) & 7;
+    const meta = this.world.getMeta(x, y, z) & 7, drawn = takeExplosionPop(this.world, x, y, z); // b109 support109: an explosion's cascade drew the four floats already, in the native order
     if (!this.world.set(x, y, z, 0)) return false;
     this.changes.push([x, y, z, SAPLING, 0]);
     // Block.dropBlockAsItemWithChance (chance 1.0F) rolls nextFloat() > chance, then dropBlockAsItem_do
     // takes its three position floats: four draws from the world's Random.
-    for (let i = 0; i < 4; i++) this.random.nextFloat();
+    if (!drawn) for (let i = 0; i < 4; i++) this.random.nextFloat();
     this.drop?.([{ id: SAPLING, count: 1, damage: meta }], x, y, z);
     return true;
   }

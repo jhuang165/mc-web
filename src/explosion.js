@@ -363,7 +363,7 @@ function supportCascade(world, removed, rand, pops) {
   const metas = new Map(); // a vine's shed faces (flag 2 metadata writes), read by the cells that follow
   ov.getMeta = (x, y, z) => { const k = key(x, y, z); return removed.has(k) ? 0 : metas.get(k) ?? world.getMeta(x, y, z); };
   const draw = (id, meta, x, y, z) => explosionDrops(id, meta, x, y, z, 1, rand);
-  const record = (id, d, x, y, z) => { if (isCrop(id) || id === TALL_GRASS || id === DEAD_SHRUB || id === FERN || id === COCOA) pops.set(key(x, y, z), d.items.map((i) => ({ id: i.id, count: 1, damage: i.damage || 0 }))); };
+  const record = (id, d, x, y, z) => { if (isCrop(id) || id === TALL_GRASS || id === DEAD_SHRUB || id === FERN || id === COCOA || id === SAPLING) pops.set(key(x, y, z), d.items.map((i) => ({ id: i.id, count: 1, damage: i.damage || 0 }))); };
   // Block.dropBlockAsItem then setBlockToAir (BlockBush.func_149855_e and the other onNeighborBlockChange rules that pop first)
   const popDrop = (id, meta, x, y, z, drops = true) => { if (drops) record(id, draw(id, meta, x, y, z), x, y, z); ov.set(x, y, z, 0); };
   ov.set = (x, y, z, id = 0) => {
@@ -387,7 +387,7 @@ function supportCascade(world, removed, rand, pops) {
     } else if (b === BED) { // BlockBed.onNeighborBlockChange (ajh.a): setBlockToAir, then dropBlockAsItem for a foot half
       for (const d of bedNeighbourChange(ov, x, y, z)) draw(BED, meta, d.x, d.y, d.z);
     } else if (b === YELLOW_FLOWER || b === RED_FLOWER || b === SAPLING) { // BlockBush.func_149855_e: flowers and saplings
-      if (b === SAPLING ? !saplingCanStay(ov, x, y, z) : !flowerCanStay(ov, null, x, y, z)) popDrop(b, meta, x, y, z, b !== SAPLING); // a sapling: Trees.dropSapling (trees.js) draws its four floats from the world Random itself when the cell is cleared
+      if (b === SAPLING ? !saplingCanStay(ov, x, y, z) : !flowerCanStay(ov, null, x, y, z)) popDrop(b, meta, x, y, z); // b109 support109: a sapling draws its four floats here, in the native order (BlockBush.func_149855_e: dropBlockAsItem, then setBlockToAir); Trees.dropSapling skips its own draws for the cell (takeExplosionPop)
     } else if (b === TALL_GRASS || b === DEAD_BUSH || b === DEAD_SHRUB || b === FERN || b === LILY_PAD || isMushroom(b)) {
       if (!populationPlantCanStay(ov, x, y, z, b)) popDrop(b, meta, x, y, z);
     } else if (b === TORCH) { if (!torchSupported(ov, x, y, z)) popDrop(b, meta, x, y, z); }
