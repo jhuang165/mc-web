@@ -13,6 +13,8 @@ import { Survival, ITEMS } from './survival.js';
 import { PlayerInventory } from './inventory.js';
 import { validRawDamage } from './inventory.js';
 import { fromOriginal } from './block-registry.js';
+import { Hanging } from './hanging.js';
+import { ClientHanging } from './multiplayer/client-hanging.js';
 
 const rows = readFileSync(new URL('../public/research/entnbt109-reference.jsonl', import.meta.url), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
 const of = (kind) => rows.filter((r) => r.kind.startsWith(kind));
@@ -162,4 +164,24 @@ test('brewing stand: clicks, shift-clicks and hotbar swaps over oversize, zero a
   }
   assert.ok(steps > 500);
   assert.equal(bad, 0, `${bad} scripts differ; first: ${first}`);
+});
+
+// Item frame: the frame's item is a deep copy of the stack, so a raw Damage rides the single player save record, the JSON the server saves and sends (hset), and the Item
+// compound of an imported frame (hangingFromNbt reads it through itemFromOriginalRaw, entnbt107). Port-read for the save and wire paths; the import is replayed.
+test('item frame: a raw-Damage item survives the save record, the wire copy and a reload', () => {
+  const sword = fromEnc([276, 1, 5000, [], [], 0, 0, null]), wool = fromEnc([35, 1, 20, [], [], 0, 0, null]);
+  assert.equal(nativeDamage(sword), 5000);
+  assert.equal(nativeDamage(wool), 20);
+  for (const item of [sword, wool]) {
+    const h = new Hanging();
+    const frame = h.make('frame', 2, 3, 64, 3, { item: structuredClone(item) });
+    h.entities.push(frame);
+    const saved = JSON.parse(JSON.stringify(h.toJSON())); // the JSON text of the single player save and of the server's world file
+    const back = Hanging.fromJSON(saved);
+    assert.deepEqual(back.entities[0].item, item);
+    const wire = JSON.parse(JSON.stringify({ k: 'h1', p: 'S0E', t: 71, x: 96, y: 2048, z: 96, data: 2, meta: [[5, 2, frame.item], [0, 3, 0]] }));
+    const client = new ClientHanging();
+    client.apply({ hset: [wire] });
+    assert.deepEqual(client.list()[0].item, item);
+  }
 });
