@@ -1,0 +1,30 @@
+# mobrec108 b108 track
+
+## Summary
+- Item 1 (spawn-time equipment and enchant rolls). Core rolls already native, no change: `public/research/mob-equipment-reference.json` holds 5,760 executed `onSpawnWithEgg` records (zombie, pigman, skeleton, Nether skeleton x Easy/Normal/Hard x four local difficulties (moon phase 0, 4, 2, 1; inhabited 0 to 3.6 M) x two dates x 60 seeds), and `mob-equipment.test.js` replays equipment, enchantments, drop chances, pickup roll, follow range, attack, armour and both random streams. Found and fixed one real gap in the PORT'S spawn path: the multiplayer server never hooked `mobs.localDifficulty` (only `main.js` did), so every server spawn (natural, egg, spawner, jockey) rolled with local difficulty 0: no armour, no enchants, no pickup, no Hard spider effect. New `src/multiplayer/server-inhabited.js` (`ServerInhabited`, `serverLocalDifficulty`), wired in `server-mobs.js`: moon phase from `host.time`, per-chunk inhabited time with the PlayerInstance/updatePlayerInstances rule (flush every 8000 ticks and when the last watcher leaves).
+- Item 2 (mob arrows with Punch/Flame hitting a mob): closed, no divergence. 12 executed per-tick records `b97mr-arrmob108-*` (`public/research/enderman-wolf-b108mr-arrow-reference.json`, 1.7 MB): Punch II / Flame I / all three on a cow, zombie, pigman, second bow skeleton, spider in the arrow's path, one Hard zombie. Knockback, burn (1 per 20 ticks for 5 s, none on a pigman), damage, revenge target, sounds, drops and the skeleton's retaliation all replay. No code change.
+- Item 3 (Nether jockey roll): closed, no divergence, no code change. `tools/probes/Mobrec108Probe.java` runs `EntitySpider.onSpawnWithEgg` with seeded World.rand and spider Entity.rand in the Nether and overworld, recovers the rider's Random by inverting its LCG: 270 jockeys (210 Nether: 157 wither + 53 skeleton, about 4 in 5; 60 overworld, never wither). `public/research/mobrec108-jockey-reference.json` (124 KB). The port's whole `onSpawnWithEgg` path (type, gear, drop chances, health, place, mounted, all streams) replays.
+- Item 4 (skeleton in the sun): bare skeleton burn, FleeSun and RestrictSun were already executed (b106 `skel106-day/shade`, b107 `jock107-day`). New: 5 executed records `b97mr-skelsun108-*` (`enderman-wolf-b108mr-sun-reference.json`, 0.87 MB) of a skeleton under a leather cap, an iron helmet, a worn cap (50/55) that breaks, and a helmeted skeleton beside a bare one. The helmet wear (`nextInt(2)` on the mob's Random), the break (`random.break`, 15 draws) and the burn after it replay: `daylightHelmet` was only bytecode-read for skeletons before.
+- Files: `src/multiplayer/server-inhabited.js` (new), `src/multiplayer/server-mobs.js` (3 hunks: import, `inhabited` + `mobs.localDifficulty` hook in the constructor, `tick()` feeds it), `src/enderman-wolf-replay.js` (types n o r, `reference108`, `reference108s`, name regexes, sun record sound volume as a float), `tools/probes/Mobrec108Probe.java` (new), `tools/probes/EndermanWolfProbe.java` (types n o r, `EW_B108`), `tools/probes/EndermanWolfScenarios.java` (`run108`, `run108s`), `tools/verify-endermanwolf.mjs` (`EW_B108`, `EW_B108S`), `src/mobrec108-b108.test.js`.
+- Shared files touched: none of `entities.js`, `ai.js`, `spawn-lists.js`, `main.js`, `mob-equipment.js`. `server-mobs.js` is shared with the multiplayer tracks (three small hunks).
+
+## Evidence
+- Executed (real 1.7.10 classes): mob-equipment-reference.json spawn records (predecessor, re-read); `mobrec108-jockey-reference.json`; the 12 arrow and 5 sun records, each a per-tick row of every mob (position, health, targets, Entity.rand draws, motion), sounds, player damage and the arrows in flight / items spawned.
+- Bytecode-read: none new.
+- Port-read: the server's missing `localDifficulty` hook (`entities.js` `this.localDifficulty ? ... : 0`; grep shows only `main.js` assigns it). `ServerInhabited` follows `player-chunks.js` (executed in chunk-provider-reference.json) but the server's own chunk watching is an approximation: the watched square is `rules.chunkRadius` around each player of that dimension, not the real PlayerManager instances.
+- Executed finding: `random.break` volume is the float 0.8F (0.800000011920929); the port plays the double 0.8 (1e-8, harmless; the replay compares it as a float).
+
+## Verification
+- `node --test --test-concurrency=2 src/mobrec108-b108.test.js`: 32 pass.
+- Replay importers `mobrec95/96/97/105/106/107`: 219 pass; `mobrec105/106/107` + `entities82`: 91 pass. 19 server files (mpspawn73, mpspawners2, mpsummon, mpmobs*, mpobjects89/93/107, mpnether2, mpcmd80/81, mpgolems, mpstats*, mpperf77, mpwither, mpvillage) with the new test: 160 pass.
+- Fails without the fix: the server local difficulty tests fail by construction without `server-mobs.js` (the hook was `null`, `m.localDifficulty` is not a function); not otherwise reverted. Items 2, 3, 4 add evidence only.
+- `npm run build` and full `npm test` not run (server-side files only; `server-inhabited.js` imports `difficulty.js`, already in the browser bundle, and is not imported by browser code).
+
+## Found wrong in the batch 107 list
+- "spawn-time bow roll, enchanted bow roll on a spawned skeleton's bow is port-read only": already executed (mob-equipment-reference.json, 5,760 spawn records incl. skeletons with bows and enchants).
+- "mob arrows hitting a mob victim ... port-read": now executed, no divergence.
+- "jockeys ... in the Nether spawn roll": now executed, no divergence.
+
+## Follow-ups
+- Open: the server's inhabited time is not saved across a restart (native Chunk.InhabitedTime is in the chunk NBT) and is flushed from a view-radius square, not the real PlayerInstance set; Nether and End hosts use their own `ServerInhabited` (per ServerMobs). Cases not recorded: a Flame arrow on a mob standing in water (extinguish), Thorns on a mob victim, arrows vs a baby mob / horse rider, a skeleton in the sun on a boat or in a minecart.
+- Browser only: the helmet breaking animation and the burning model on a helmeted skeleton.
