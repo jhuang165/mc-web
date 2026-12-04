@@ -543,6 +543,24 @@ public class EndermanWolfScenarios {
     sc93("b97mr-skel106-easy-10613", 10613, 260, "x", open, false, none, "0 difficulty 1");
     sc93("b97mr-skel106-two-10614", 10614, 260, "xx", new double[][] {{76.5, 64.5}, {72.5, 58.5}, {64.5, 64.5}}, false, none);
   }
+  // Batch 107 (mobrec107, EW_B107=1 with b97mr): bow skeletons with Power, Punch and Flame bows (1, 2, 7, 9) and a wither skeleton holding a bow (8) against a survival player on open ground.
+  static void run107() throws Exception {
+    int[][] none = new int[0][0];
+    double[][] open = {{76.5, 64.5}, {64.5, 64.5}}, near = {{70.5, 64.5}, {64.5, 64.5}};
+    sc93("b97mr-bow107-power-10701", 10701, 260, "1", open, false, none);
+    sc93("b97mr-bow107-power-near-10702", 10702, 260, "1", near, false, none);
+    sc93("b97mr-bow107-punch-10703", 10703, 260, "2", open, false, none);
+    sc93("b97mr-bow107-punch-near-10704", 10704, 260, "2", near, false, none);
+    sc93("b97mr-bow107-flame-10705", 10705, 330, "7", open, false, none);
+    sc93("b97mr-bow107-flame-near-10706", 10706, 330, "7", near, false, none);
+    sc93("b97mr-bow107-all-10707", 10707, 330, "9", open, false, none);
+    sc93("b97mr-bow107-all-hard-10708", 10708, 330, "9", near, false, none, "0 difficulty 3");
+    sc93("b97mr-bow107-power-easy-10709", 10709, 260, "1", near, false, none, "0 difficulty 1");
+    sc93("b97mr-bow107-wither-10710", 10710, 330, "8", open, false, none);
+    sc93("b97mr-bow107-wither-near-10711", 10711, 330, "8", near, false, none);
+    sc93("b97mr-bow107-wither-melee-10712", 10712, 260, "8", new double[][] {{66.5, 64.5}, {64.5, 64.5}}, false, none, "30 melee 0", "31 melee 0", "60 melee 0");
+    sc93("b97mr-bow107-two-10713", 10713, 330, "17", new double[][] {{76.5, 64.5}, {72.5, 58.5}, {64.5, 64.5}}, false, none);
+  }
   // Batch 104 (mobrec104, EW_B104=1 with b97mr): a ghast (d) against a survival player: it flies, charges and shoots at 64 blocks with line of sight; the player walks out of range, switches to creative or dies.
   static void run104() throws Exception {
     int[][] none = new int[0][0];
