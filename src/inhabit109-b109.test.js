@@ -92,3 +92,31 @@ test("the dedicated simulation saves and restores InhabitedTime", () => {
   assert.equal(t.mobs.inhabited.value(64, 64), 8100);
   assert.equal(t.mobs.mobs.localDifficulty(64, 10, 64) > localDifficulty(2, t.time, 0, true), true);
 });
+
+// ---- single-player region import: Chunk.InhabitedTime (the long of AnvilChunkLoader) becomes the save's inhabited time ----
+import { Chunk } from "./chunk-store.js";
+import { chunkToNbt } from "./chunk-nbt.js";
+import { encodeRegionChunk, writeRegion, regionAddress } from "./region-file.js";
+import { importJavaRegionArea } from "./region-import.js";
+import { importedRuntime } from "./world-import.js";
+
+async function regionOf(chunks) {
+  const files = new Map();
+  for (const chunk of chunks) {
+    const { regionX, regionZ, x, z } = regionAddress(chunk.x, chunk.z), name = `r.${regionX}.${regionZ}.mca`;
+    if (!files.has(name)) files.set(name, []);
+    files.get(name).push(await encodeRegionChunk(chunkToNbt(chunk), { x, z }));
+  }
+  return [...files].map(([filename, entries]) => ({ filename, bytes: writeRegion(entries) }));
+}
+
+test("an imported area carries its chunks' InhabitedTime (mean of the converted chunks) into the record", async () => {
+  const a = new Chunk(0, 0), b = new Chunk(1, 0), c = new Chunk(0, 1);
+  a.inhabitedTime = 3600000; b.inhabitedTime = 1200000; c.inhabitedTime = 0;
+  const files = await regionOf([a, b, c]);
+  const { record } = await importJavaRegionArea(files, { area: { chunkX: 0, chunkZ: 0, width: 2, depth: 2 }, missing: "air" });
+  assert.equal(record.inhabited, Math.floor(4800000 / 3));
+  assert.equal(importedRuntime(JSON.parse(JSON.stringify(record))).inhabited, record.inhabited);
+  const none = await importJavaRegionArea(await regionOf([new Chunk(0, 0)]), { area: { chunkX: 0, chunkZ: 0, width: 1, depth: 1 } });
+  assert.equal(none.record.inhabited, undefined);
+});
