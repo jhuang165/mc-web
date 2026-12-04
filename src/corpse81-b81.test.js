@@ -77,8 +77,12 @@ function dragonWorld() {
 }
 const sword = (enchantments) => new Survival({ slots: [{ id: DIAMOND_SWORD, count: 1, damage: 0, enchantments }] });
 
+// b109 lead: the dragon's own Entity.rand comes from Math.random (setDragonRandom seeds only its AI), so the two worlds' dragons could face apart and the hit land on the head in one and a
+// body part in the other (192 against 197, about 1 run in 40 on 0.137.0); Math.random is seeded for the two worlds, each from the same seed.
+const seeded = (seed, fn) => { const was = Math.random, r = new JavaRandom(seed); Math.random = () => r.nextDouble(); try { return fn(); } finally { Math.random = was; } };
 test("live dragon: the part takes no Sharpness, Knockback level, critical or Fire Aspect; the sprint knock goes to the part, the sword wears and the stat is none", () => {
-  const plain = dragonWorld(), ench = dragonWorld();
+  const SEED = Number(process.env.CORPSE81_SEED ?? 81);
+  const plain = seeded(SEED, dragonWorld), ench = seeded(SEED, dragonWorld);
   const at = { x: plain.d.x + 3, z: plain.d.z, yaw: 0 };
   assert.equal(plain.w.attack(plain.d, DIAMOND_SWORD, sword([]), at, 0, false), true);
   const s = sword([{ id: SHARPNESS, lvl: 5 }, { id: KNOCKBACK, lvl: 2 }, { id: FIRE_ASPECT, lvl: 2 }]), info = {};
