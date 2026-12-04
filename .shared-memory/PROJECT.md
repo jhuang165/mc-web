@@ -177,6 +177,22 @@ Batch 101 (2026-11-27, ten tracks in `../wt101-<name>` on `batch101-<track>101`,
 - Verification: one full `npm test` on the merged tree: 11071/11071. Build and bridge tests ok. No browser checks.
 - Open: "Still open from batch 101" in `public/research/remaining-gaps.md`.
 
+Batch 108 (2026-12-03, ten tracks in `../wt108-<name>` on `batch108-<track>108`, cut from 8a6f01f45, merged --no-ff on `batch108-lead`; track agents ran on Sonnet; shared rules `../artifacts/b108-lead/track-rules.md`; lead note `b108-lead-track.md`; no browser checks or full test runs in tracks):
+- 0.137.0, by track (details in the `*-b108-track.md` notes and "Done in batch 108" in `public/research/remaining-gaps.md`):
+  - fire108 (new, replaced tiles): `isBlockHighHumidity` from the biome rainfall (`Fire108Probe`, 732 updateTick records); the Nether, End and away fire follow the difficulty.
+  - console108: a respawner's arrows, thrown entities, rockets, hooks and falling blocks counted on their chunk's S26 (they were not counted); `hdel` in `/netstat`; the snapshot rows behind `sees()` after a dimension change.
+  - mpobjects108: paintings and frames unload with their column under a residency model; boats and carts have a server list place, so a rider's S04 goes at its mount's place.
+  - credit108: `Credit108Probe` fall timing matched; the killed-by stat from the fighter; no native `scoreValue`.
+  - mpperf108: frozen AI size answer, `stepDistance` read once, explosion list preallocated behind `MC_MPPERF108=on|off|verify`; hashes unchanged; travel heap about 2.5% lower.
+  - spcopy108: executed reach records; the away run's hits on an absent placer land on the shadow and return as `playerDelta`; the traced path on every tick.
+  - path108: `PlateTiming108Probe`; plates and strings power in the tick the entity moved onto them; a landing arrow counts, a grazing box does not touch a string.
+  - support108: `Support108Probe` (800 records); the explosion support cascade for doors, beds and supported blocks; explosion item ids; the server's bush support rule.
+  - entnbt108: raw-Damage icon, name, placement and planks drop; the executed CraftingManager table for raw-Damage grids; raw fish smelting; missing fuels.
+  - mobrec108: the server's spawn rolls read the local difficulty (it was 0); jockey, mob-victim arrow and helmet-in-sun records replay with no divergence.
+- Lead: no merge conflicts. Two flaky old tests now seed their entity randoms (`spcopy107-b107` away zombie, `spider.test.js` forget roll; a67add0ef).
+- Verification: one full `npm test`: 11617 of 11619 pass, the two failures being those flakes (each passes alone); after the fix the two files pass 17 of 17. `npm run build` ok; bridge tests ok (5). Logs are in `../artifacts/b108-lead/`. No browser checks.
+- Open: "Still open from batch 108" in `public/research/remaining-gaps.md`.
+
 Batch 107 (2026-12-03, ten tracks in `../wt107-<name>` on `batch107-<track>107`, cut from a0dd7ff27, merged --no-ff on `batch107-lead`; track agents ran on Sonnet; shared rules `../artifacts/b107-lead/track-rules.md`; lead note `b107-lead-track.md`; no browser checks or full test runs in tracks):
 - 0.136.0, by track (details in the `*-b107-track.md` notes and "Done in batch 107" in `public/research/remaining-gaps.md`):
   - path107: `Path107Probe` door walks (64) and rail, fire and trapdoor walks (56) match with no change; an idle pressure plate senses only an entity that collides with blocks (`touch` mode), so a stuck arrow or an ender crystal no longer presses it.

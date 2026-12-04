@@ -2,6 +2,50 @@
 
 Verified against `src/`, the generated parity catalogues and the research docs on branch b11-catalogue. This list is not a parity claim: rows marked Partial elsewhere in the catalogues still need audits that are not listed here. Where a research doc contradicts the code (for example `slime.md` saying magma cubes are missing, `eye-of-ender.md` saying there is no End), the code and tests were treated as authoritative and the doc is stale.
 
+## Done in batch 108
+
+Batch 108 covered these areas (track agents ran on Sonnet):
+- **Fire.** `isBlockHighHumidity` now reads the biome rainfall (above 0.85 as a float): swampland, mushroom island and shore, jungle, jungle hills, swampland M and jungle M are humid. It was always false. `Fire108Probe` checked all 61 biome slots; 732 executed `BlockFire.updateTick` records and 400 `tryCatchFire` rolls match. One adapter serves single player, the server, the Nether and End and the away run. The Nether and End fire now follow the server difficulty, and the away run's fire follows a `/difficulty` run there; both kept Normal. The other fire rules (rain by column, End bedrock, netherrack, the portal by dimension, the game rule) were bytecode-read and were already native.
+- **The dedicated server.** A respawned player's arrows, thrown entities, rockets, hooks and falling blocks are counted on the tick of their chunk's S26. Before, they were not counted at all after a respawn. TNT, fireballs, skulls and golem balls wait for the same gate. A removed hanging entity's S13 (`hdel`) is counted in `/netstat`, in normal tracking and after a respawn. After a dimension change every lane already tested `sees()` except the snapshot rows (TNT, fireballs, skulls, golem balls), which now do (`rowGate`).
+- **Multiplayer objects.** When a dimension has a residency model, paintings and frames leave with their column (their S13 in the same tick) and come back with a new id. The shipped server sets no residency model, and natively nothing unloads inside its 128-block window. Boats and carts now have a place in the server's entity order, so batch 107's rider place runs there too, and a rider on a boat or cart sends its gear S04 at its mount's place. A boat rider is tested end to end.
+- **Kill credit and stats.** `Credit108Probe`: a fall death is credited through hit + 100 (+ 99 when the hit came before the victim's update), one tick less than a burn, and the port already matched. The message is "fell from a high place" at every age. The killed-by stat now comes from the fighter, the same call that credits the score (`mw.a(ro)`), so a fall 200 ticks after a zombie's hit gives no killed-by stat. No class in the jar sets `scoreValue`, so a kill adds 0 natively, as in the port, and the death screen Score already matched.
+- **Server speed.** Behind `MC_MPPERF108=on|off|verify`: the AI's mob size answer is one frozen object per type and scale, `mobStepEvents` reads `stepDistance` once, and the explosion block list is allocated at its final length. Hashes are unchanged. Travel heap is about 2.5% lower and heap growth about 2%. No time gain is claimed. Making the mob number fields Double would cost 130 MB more (measured), so they stay Tagged.
+- **The single-player copy.** Executed reach records: a mob's hits on a placer in another dimension land natively. The away run now delivers them to the shadow player and returns the health change (`playerDelta`). The revenge target follows the placer's traced path, which is now recorded on every tick it changes (up to 60000 entries), not about once a second.
+- **Pathfinding and plates.** `PlateTiming108Probe`: a plate or string powers inside the pressing entity's own move, in the tick it moved onto it. The port scanned before the entity walk, one tick late. The scan now runs after the walk and before the tile entities. An arrow that lands this tick presses a wooden plate, and a box that only grazes a tripwire cell no longer touches the string. The executed zombie door records already matched; new tests pin the crack stages and the one door item.
+- **Explosions.** `Support108Probe` (800 records): on the server, doors and beds already lost both halves as natively to setBlock air, lost support, pistons and water. In an explosion each removal now notifies its neighbours (`supportCascade`). Door and bed halves, double plants, flowers, saplings, tall grass and the other bushes, torches, carpet, cane, cactus, snow layers, crops and redstone parts pop with their own draws, and the list skips them when it reaches them. Explosion drops of wire, levers, plates, buttons, carpet, cane and beds used the block id as the item, and a dead bush drew floats although it drops nothing. The server now has the support rule for tall grass, dead bushes, ferns, mushrooms and lily pads.
+- **Entity NBT.** Executed on the jar: a raw-Damage wool 20 reads and draws as "Yellow Wool" and places as colour 4, dye 16 and up is Bone Meal, log 5 places spruce, and planks 6 to 8 keep their metadata and drop it. The port now does the same. Crafting with a raw-Damage stack uses the executed CraftingManager table (312 recipes; 44 of 109 grids differed, now none). Block ingredients ignore the Damage and item ingredients compare it. Tool repair is not clamped (two swords at 5000 make 8361). Only raw fish smelts by exact Damage. The missing fuels are added: wooden stairs, gates, trapdoors, plates, note blocks, jukeboxes and daylight sensors burn 300, the wooden slab 150 and the blaze rod 2400. Placed jungle and birch planks no longer drop oak planks.
+- **Mob records.** The dedicated server's spawn rolls now read the local difficulty (moon phase and per-chunk inhabited time, `server-inhabited.js`). It was 0 there, so server mobs rolled less gear and no Hard spider effect. 270 executed Nether and overworld spider jockeys, 12 Punch and Flame arrows hitting mobs, and 5 skeletons with a helmet in the sun replay with no divergence.
+
+Found wrong in the batch 107 list:
+- "A respawned player's TNT, falling blocks, arrows and thrown entities are counted on the first tick after the respawn." That held for TNT, fireballs, skulls and golem balls only. Falling blocks, arrows, thrown entities, rockets and hooks were not counted at all.
+- Batch 107's "a rider on a boat or a cart takes its mount's place" never ran on the dedicated server: boats and carts had no list place there (`mobs.walks` is set only in single player), and its test used a stub.
+- Batch 107's follow-up said the idle plate scan gave the same tick result. It ran before the entity walk, so it was one tick late.
+- Batch 107's revenge view copied the placer's coordinates once at the hit, so the target did not follow his path.
+- "The kill score (`scoreValue`) is not ported." No class sets it natively; a kill adds 0.
+- "The spawn-time enchanted bow roll has no records." 5,760 executed spawn records already covered it.
+- "`moveEntityBody` (about 2.5%: the entity field stores)." The stores are Tagged on purpose (above).
+- The entnbt107 reference column `meta` was the enchantability, not the ItemBlock metadata.
+- `public/research/parity.md`'s fire row ("humidity ignored", "approximated random-tick set") is stale. Fire's random ticks come from the shared random tick set in every running world.
+- Two old tests depended on unseeded entity randoms (`new Random()` per entity natively). `spcopy107-b107`'s away zombie could wander west of x 11 (3 of 8 runs on 0.136.0), and `spider.test.js` could meet the 1 in 100 forget roll in light. Both now seed them.
+
+Still open from batch 108:
+- **Multiplayer.**
+  - Movement checks: `MC_MOVECHECK105` stays off. The client sends no position, so the three checks need client-reported positions and client prediction before they can catch anything. Building that is the user's decision.
+  - The dedicated server: a thrown entity, TNT or mob created in a chunk the respawn stream has not reached yet is counted by its own join and again at the step. Boats and carts are not in the server's entity walk, and a rider is updated at its own place (only its S04 uses the mount's). Leash knots, mobs, items, carts and boats never unload with their chunks, and the Nether and End have no residency model. The chunks' inhabited time is not saved across a restart and is flushed from a view-radius square, not the real PlayerInstance set. The hardcore Hard override is not checked for the server's fire.
+  - Speed: `moveEntityBody` (Tagged stores), `tickMobs`, `updateAITasks`, `plain` and the `explosionBlocksWith` bytes in travel are each above 1% of the heap.
+  - Server commands: /publish stays off. End island tails past 128 blocks are cut on some seeds (left for the user's decision). WebSocket compression stays off.
+  - Not seen in a browser: window sync of cart stacks above 64, plus the batch 67 to 107 lists.
+- **Single player.**
+  - The copy: knockback on the live player cannot be applied after the fact. Armor wear, a zombie's fire and wither or poison from a hit stay on the shadow. Spiders and pigmen (legacy AI) ignore the placer view. Real TNT through the away run is port-tested only. The away run has no random block ticks, so its fire only advances on scheduled ticks. With one of 20 `Math.random` seeds tried, the spcopy107 zombie walks west as far as the live pursuit with a dead or out-of-range placer while the untraced run does not; the same happens on 0.136.0, and it is not explained. The Nether Teleporter's terrain read stays on the page thread; moving it needs a probe with a real chunk provider.
+  - Kill credit: `KillCredit`'s revenge window stays at `<= 100`; no output depends on it.
+  - Pathfinding and plates: the plate scan runs after the whole entity walk, not inside each entity's own step, so its order against other entities' updates in the tick can differ. The zombie door crack stages and drop are bytecode-read only, and `zombie-door.js` does not float-round the entity position and facing product. Fences, gates, soul sand and ladders in path walks have no records. The unregistered ids 165 to 169 are skipped, and inexactly stored blocks are compared by class only.
+  - Explosions: popped crops and tall grass draw their extra drops from `Math.random`, not the explosion's World.rand. Vines, cocoa and flower pots are not in the cascade, it reads the unchanged sky light, and farmland-to-dirt is skipped. The server's sapling draws are the right count in the wrong order. Single player does not replay the double plant piston cases.
+  - Entity NBT: anvil repair and enchanting of a tool past its maximum are bytecode-read only.
+  - Mob records: a Flame arrow on a mob in water, Thorns on a mob victim, arrows against a baby mob or a horse rider, and a skeleton in the sun on a boat or in a cart have no records.
+  - Not seen in a browser: a raw-Damage wool 20 drawn yellow, the helmet break and the burning helmeted skeleton, jungle fire spread, the death screen Score, plus the batch 100 to 107 lists.
+- **Rendering.** No native pixel capture.
+- **Effects.** The game uses the Java 8 effect order; which JRE 1.7.10 players ran is not settled.
+
 ## Done in batch 107
 
 Batch 107 covered these areas (track agents ran on Sonnet):
@@ -26,24 +70,7 @@ Found wrong in the batch 106 list:
 - "A fireball's fire uses an unseeded Random." That is native, not a gap.
 - No older test encoded wrong behaviour. `entnbt106-items-b106.test.js` closed its `KNOWN_OPEN` entry, and 11 mpperf tests accept the new `mode107=` field.
 
-Still open from batch 107:
-- **Multiplayer.**
-  - Movement checks: `MC_MOVECHECK105` stays off. The client sends no position, so the three checks need client-reported positions and client prediction before they can catch anything. Building that is the user's decision.
-  - The dedicated server: a respawned player's TNT, falling blocks, arrows and thrown entities are counted on the first tick after the respawn, with no chunk gate. A removed hanging entity (`hdel`) is not counted. Spawns after a dimension change go through `sees()` but are not tested. Doors and beds that lose a half to an explosion, a piston, water or their support have no executed records.
-  - Multiplayer objects: hanging entities never unload with their chunks. A rider's own S04 check natively runs at its mount's place. A rider's place on a boat or cart is approximate (just after the last tracked entity at or before the mount), and no test runs a boat rider end to end.
-  - Speed: `moveEntityBody` (about 2.5%: the entity field stores), `tickMobs`, `updateAITasks`, `explosionBlocksWith`, `plain` and ai.js `get width` are each above 1% of the heap.
-  - Server commands: /publish stays off. End island tails past 128 blocks are cut on some seeds (left for the user's decision). WebSocket compression stays off.
-  - Not seen in a browser: window sync of cart stacks above 64, plus the batch 67 to 106 lists.
-- **Single player.**
-  - The copy: in the away run a mob's hits on the absent placer deal no damage. The traced position is sampled about once a second. Real TNT through the away run is port-tested only. The Nether Teleporter's terrain read stays on the page thread; moving it needs a probe with a real chunk provider.
-  - Kill credit: fall damage lands outside the player's own update, and its timing is not checked. `KillCredit`'s window is one tick short for deaths inside the victim's own update (no score can change). The kill score (`scoreValue`) is not ported.
-  - Pathfinding and plates: idle plates are scanned at the end of the tick, not at each entity's own move. The plate fix rests on bytecode and the tripwire collision records, not on an executed stuck-arrow record. Zombie door breaking has no new executed record. The unregistered ids 165 to 169 are skipped, and inexactly stored blocks are compared by class only.
-  - Explosions: flowers and other blocks that need support have the precomputed-outcome problem double plants had in `explosionOutcome`. Single player does not replay the double plant piston cases.
-  - Entity NBT: a raw-Damage stack draws, places and names as its damage-0 variant (wool 20 is white, natively yellow), and the carpet recipe would match it as wool 0.
-  - Mob records: the spawn-time enchanted bow roll, skeletons in the dark and on spawn paths, mob arrows with Punch or Flame hitting a mob, and the Nether jockey spawn roll have no records.
-  - Not seen in a browser: the rider pose of a spider jockey, the wither skeleton's held bow, double plants washed away, a raw-Damage stack in the hotbar, plus the batch 100 to 106 lists.
-- **Rendering.** No native pixel capture.
-- **Effects.** The game uses the Java 8 effect order; which JRE 1.7.10 players ran is not settled.
+Still open from batch 107: carried into "Still open from batch 108" above, less what batch 108 fixed or found wrong.
 
 ## Done in batch 106
 
