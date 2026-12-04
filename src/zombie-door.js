@@ -62,7 +62,8 @@ export function breakDoorClass(Task) {
     startExecuting() {
       const e = this.m.e;
       this.stopped = false;
-      this.entityPos = { x: this.door.x + 0.5 - e.x, z: this.door.z + 0.5 - e.z };
+      // uc.c(): g = (float)((double)((float)b + 0.5f) - posX), h likewise on z (put to a float field, so d2f).
+      this.entityPos = { x: f(this.door.x + 0.5 - e.x), z: f(this.door.z + 0.5 - e.z) };
       this.counter = 0;
     }
     // tz.d()
@@ -73,7 +74,8 @@ export function breakDoorClass(Task) {
     updateTask() {
       const m = this.m, e = m.e, { x, y, z } = this.door, ew = m.ai.ew;
       const fx = f(x + 0.5 - e.x), fz = f(z + 0.5 - e.z);
-      if (this.entityPos.x * fx + this.entityPos.z * fz < 0) this.stopped = true;
+      // uc.e(): float g * fx + h * fz, each product and the sum rounded to float (fmul, fmul, fadd).
+      if (f(f(this.entityPos.x * fx) + f(this.entityPos.z * fz)) < 0) this.stopped = true;
       const rand = m.ai.deps.entityRandom ? m.ai.deps.entityRandom(e) : m.rand;
       if (rand.nextInt(20) === 0) this.sound("mob.zombie.wood");
       this.counter++;
