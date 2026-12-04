@@ -42,3 +42,13 @@ export function oldViewUnloads(simulation, playerId) {
   for (let i = cx - r; i <= cx + r; i++) for (let j = cz - r; j <= cz + r; j++) if (w.exists(i, j)) out.push([i, j]);
   return out;
 }
+
+/**
+ * b108 console108 (bytecode-read mw.h, mn.a(mw, apx), my.b(mw)): the chunk test a new row of the `dispEnts` message passes while the respawn stream runs. The message is sent before this tick's
+ * `stepRespawnStream`, so a column counts as open when it is not queued beyond the five the coming S26 takes (gz.c). Returns null once the stream's queue is empty.
+ */
+export function respawnGate(stream) {
+  if (!stream || !stream.watch.queue.length) return null;
+  const wait = new Set(stream.watch.queue.slice(5).map((c) => stream.views.local(stream.world, c).join(',')));
+  return (x, z) => !wait.has(`${Math.floor(x / 16)},${Math.floor(z / 16)}`);
+}

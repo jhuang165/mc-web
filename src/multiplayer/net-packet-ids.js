@@ -256,6 +256,10 @@ const hangRecords = (r) => {
   if (r.t === 71) out.push([28, C[28] + 1 + itemSize(r.meta?.[0]?.[2]) + 2]);
   return out;
 };
+// b108 console108 (bytecode-read EntityTrackerEntry.a() / a(mw) -> EntityPlayerMP.func_152339_d): a removed painting, frame or knot (`hdel` keys, already held to the player's flush) is an S13 id in the
+// player's destroyed cache, drained in this tick's onUpdate. `ctx.hang` (a respawned connection's set of keys the new tracker spawned for it) limits the ids to entities it tracks: a key whose chunk
+// the respawn stream has not reached was never spawned for it, so natively no S13 follows. Without the set every key was tracked.
+const hangDeletes = (m, ctx) => { const keys = list(m.hdel).filter((k) => !ctx?.hang || ctx.hang.delete(k)); return queueDestroys(ctx, keys.length, true); };
 /** b92 console92: the records of the tracker packet kinds an entry released (strings, or { type }); a 'meta' is an S1C of one byte entry (the burning flag); b93: { type: 'strings', bytes } an S1C of changed string entries. Used for carts a viewer holds whose row did not change. */
 export const kindRecords = (kinds) => { const out = []; for (const p of list(kinds)) { const k = typeof p === 'string' ? p : p?.type; if (k === 'meta') out.push([28, C[28] - 1 + 1 + 2]); else if (k === 'strings') out.push([28, C[28] - 1 + 1 + (p.bytes | 0)]); else if (POSITION[k]) out.push(POSITION[k]); } return out; };
 // b92 console92: the `ents` rows of dispEnts (primed TNT, fireballs, skulls, a golem's snowball) are the port's per-tick snapshot; natively each is ONE entity the tracker spawns once (S0E, then the
@@ -270,6 +274,7 @@ const dispEntRecords = (m, ctx) => {
   let gone = 0;
   for (const r of rows) {
     const key = `${r?.k}:${r?.i}`, info = rowInfo(r) ?? {};
+    if (!mem.has(key) && ctx.gate && !ctx.gate(r.x, r.z)) continue; // b108 console108: a respawner's tracker tries the entity when its chunk's S26 goes out (my.b(mw) chunk test)
     seen.add(key);
     if (!mem.has(key)) { mem.set(key, true); out.push([14, C[14] + (info.data > 0 ? 6 : 0)], [28, info.watch ?? 11]); if (info.velocity) out.push([18, C[18]]); }
     out.push(...kindRecords(info.kinds ?? ballKinds(r?.t)));
@@ -383,7 +388,7 @@ const CLIENT_PACKETS = {
   chunkUnload: (m, ctx) => list(m.columns).map((c) => [33, unload(c, ctx)]),
   chunkBulk: (m, ctx) => bulks(m.columns, ctx),
   mobs: (m, ctx) => mobRecords(m.packets, ctx),
-  vehicles: (m, ctx) => [...list(m.set).flatMap(vehicleRecords), ...list(m.hset).flatMap(hangRecords), ...queueDestroys(ctx, list(m.del).length - (m.delLate | 0), false), ...queueDestroys(ctx, m.delLate | 0, true)], // b94 console94: `delLate` ids of `del` had waited a tick already
+  vehicles: (m, ctx) => [...list(m.set).flatMap(vehicleRecords), ...hangDeletes(m, ctx), ...list(m.hset).flatMap((r) => { ctx?.hang?.add(r.k); return hangRecords(r); }), ...queueDestroys(ctx, list(m.del).length - (m.delLate | 0), false), ...queueDestroys(ctx, m.delLate | 0, true)], // b94 console94: `delLate` ids of `del` had waited a tick already
   dispEnts: (m, ctx) => [...dispEntRecords(m, ctx), ...objectRecords(m.trk, ctx)], fishHooks: (m) => each(14, m.hooks, () => C[14] + 6), // S0E (a hook's data is its angler: three shorts follow)
   pistonTiles: (m) => each(36, m.events, () => C[36]), crack: (m) => each(37, m.cracks, () => C[37]), aux: (m) => each(40, m.events, () => C[40]),
   sound: (m) => each(41, m.sounds, (s) => C[41] - 1 + stringSize(s?.name ?? s?.n ?? s?.sound ?? '')), // S29: string name, int x, y, z, float volume, byte pitch

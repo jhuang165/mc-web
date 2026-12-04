@@ -39,6 +39,7 @@ export class ThrownEntry extends ObjectEntry {
   get tracked() { return this.cur ? this.set.has(this.cur) : !!this.set && this.set.size > 0; }
   set tracked(v) { if (this.cur) { if (v) this.set.add(this.cur); else this.set.delete(this.cur); } }
   emit(packet) {
+    if (this.dry !== null) { this.dry.push(packet); if (packet.type === 'spawn') this.dry.push({ type: 'meta', id: packet.id, list: this.watcher.all() }); return; } // b108 console108: TrackerEntry.dryStart (a respawner's count, nothing routed)
     const to = this.cur ? [this.cur] : [...this.set];
     for (const w of to) this.owner.route(this.o, w, packet);
     if (packet.type === 'spawn') { const meta = { type: 'meta', id: packet.id, list: this.watcher.all() }; for (const w of to) this.owner.route(this.o, w, meta); } // the S1C after the spawn (ObjectEntry.emit)
@@ -159,6 +160,18 @@ export class ThrownTracks {
     const w = this.watchers.get(pid);
     if (w) for (const o of this.objs.values()) if (o.en.set.has(w)) return true;
     return this.late.some((h) => h.pid === pid);
+  }
+  // b108 console108 (bytecode-read mn.a(sa) -> my.b(mw), mn.a(mw, apx) -> my.b(mw)): the rows a respawned player's new EntityPlayerMP is sent for every entry it tracks (S0E, whole S1C, S12), built by
+  // each entry's dryStart. `cols` (a Set of local "x,z" chunk keys) keeps the entities of the chunks the S26 of this update sent (func_85172_a); null = every chunk. For /netstat only.
+  respawnRows(pid, pos, cols = null) {
+    const w = this.watchers.get(pid), out = [];
+    if (!w) return out;
+    for (const o of this.objs.values()) {
+      const en = o.en, e = en.e;
+      if (!en.set.has(w) || !en.inRange(pos) || (cols && !cols.has(`${Math.floor(e.x / 16)},${Math.floor(e.z / 16)}`))) continue;
+      out.push({ i: o.p.id, k: o.kind, p: en.dryStart(), ...(o.sh ? { sh: o.sh } : {}) });
+    }
+    return out;
   }
   // b86 lanes86: the entry of a live entity (tests and the stand-in lanes read it).
   entryOf(e) { return this.objs.get(e)?.en ?? null; }
