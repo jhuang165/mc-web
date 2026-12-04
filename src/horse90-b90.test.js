@@ -69,8 +69,8 @@ test("dedicated server: a sneaking cart rider is still aboard while the cart tic
   s.tick(); s.vehicles.queue("a", { v: `c${cart.id}`, hit: false }); s.tick();
   assert.ok(p.mount, "mounted"); p.s08 = null; // b103 horse103
   const seen = [];
-  const carts = s.vehicles.carts, tickCarts = carts.tick;
-  carts.tick = function (...a) { seen.push(!!p.mount && !!cart.rider); return tickCarts.apply(this, a); };
+  const carts = s.vehicles.carts, tickCarts = carts.tickOne; // b109 mpobjects109: the cart's update is tickOne now (the walk reaches it at its list place)
+  carts.tickOne = function (...a) { seen.push(!!p.mount && !!cart.rider); return tickCarts.apply(this, a); };
   s.input("a", input({ sneak: true })); s.tick();
   assert.deepEqual(seen, [true]);
   assert.equal(p.mount, null);
