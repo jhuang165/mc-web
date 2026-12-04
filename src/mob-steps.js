@@ -16,6 +16,7 @@
 import { footstepSound } from "./block-sounds.js";
 import { stepBlock, stepBlockInto } from "./step-block.js"; // b71 steps71
 import { noSteps } from "./mpperf82-fast.js"; // b82 mpperf82
+import { fast108, fail108 } from "./mpperf108-fast.js"; // b108 mpperf108
 
 const f = Math.fround;
 const own = (name, volume) => ({ name, volume: f(volume), pitch: 1 });
@@ -75,10 +76,16 @@ export function mobStepEvents(world, e, from, { hostile = false, random, onWalk,
   if (!canTriggerWalking(e.type) || e.riding) return noSteps(); // b82 mpperf82: one frozen empty answer (MC_MPPERF82=off: a fresh [])
   const ex = e.x, ey = e.y, ez = e.z, dx = ex - from.x, dz = ez - from.z; // b82 mpperf82: each field read once
   const sb = stepBlockInto(world, ex, ey, ez, STEP_SCRATCH), dy = sb.ladder ? e.y - from.y : 0; // b71: the fence-replaced block, ladders only (b84 mpperf84: in a scratch, read at once)
-  e.stepDistance = f((e.stepDistance || 0) + f(Math.sqrt(dx * dx + dy * dy + dz * dz) * 0.6));
+  let sd; // b108 mpperf108: stepDistance is a late-added double field (a boxed copy per read at a megamorphic site): read once, the new value kept in a local
+  if (fast108.mode === "off") e.stepDistance = f((e.stepDistance || 0) + f(Math.sqrt(dx * dx + dy * dy + dz * dz) * 0.6));
+  else { sd = f((e.stepDistance || 0) + f(Math.sqrt(dx * dx + dy * dy + dz * dz) * 0.6)); e.stepDistance = sd; }
   const { x, y, z, id: block } = sb, replaced = sb.replaced;
-  if (!(e.stepDistance > (e.nextStep ?? 1)) || !block) return noSteps();
-  e.nextStep = Math.floor(e.stepDistance) + 1;
+  if (fast108.mode === "off") { if (!(e.stepDistance > (e.nextStep ?? 1)) || !block) return noSteps(); e.nextStep = Math.floor(e.stepDistance) + 1; }
+  else {
+    if (fast108.mode === "verify" && !Object.is(sd, e.stepDistance)) fail108("stepDistance");
+    if (!(sd > (e.nextStep ?? 1)) || !block) return noSteps();
+    e.nextStep = Math.floor(sd) + 1;
+  }
   const position = { x: e.x, y: e.y, z: e.z }, events = [];
   // Entity.moveEntity plays the swim sound when isInWater() and then func_145780_a regardless (the step is silent over liquids).
   if (e.inWater) {

@@ -1,3 +1,4 @@
+import { fast108, fail108 } from "./mpperf108-fast.js"; // b108 mpperf108
 // Batch 95 mpperf95: server tick speed (results unchanged). MC_MPPERF95=on (default) | off (reference path) | verify (both, throws on the first difference); tests set `fast95.mode`.
 //   1. explosion.js explosionBlocks: PositionSet allocated a {h,x,y,z} object and a bin array per cell (about 1000-3000 per explosion). FlatPositionSet95 keeps the same
 //      java.util.HashMap model (table size, 0.75 resize, bins in insertion order, a bin reaching 9 resizes below 64 / marks treeified) in reused typed arrays: entries are rows of
@@ -60,6 +61,13 @@ export class FlatPositionSet95 {
     return true;
   }
   list() {
+    if (fast108.mode !== "off") { // b108 mpperf108: the list is allocated at its final length (this.count entries): push regrew it about 11 times per blast (about 19 of 99 B per position, executed microbench)
+      const out = new Array(this.count);
+      let j = 0;
+      for (let i = 0; i < this.tcap; i++) for (let k = head[i]; k !== -1; k = en[k]) out[j++] = [ex[k], ey[k], ez[k]];
+      if (j !== this.count || out.length !== j) fail108("explosion list length");
+      return out;
+    }
     const out = [];
     for (let i = 0; i < this.tcap; i++) for (let k = head[i]; k !== -1; k = en[k]) out.push([ex[k], ey[k], ez[k]]);
     return out;

@@ -74,6 +74,7 @@ import { fast103, fail103, lavaAround103 } from "./mpperf103-fast.js"; // b103 m
 import { fast104, fail104, pushAll104, setBox104 } from "./mpperf104-fast.js"; // b104 mpperf104
 import { fast106, fail106 } from "./mpperf106-fast.js"; // b106 mpperf106
 import { fast107, fail107, ONE107 } from "./mpperf107-fast.js"; // b107 mpperf107
+import { fast108, fail108, sizeObject108 } from "./mpperf108-fast.js"; // b108 mpperf108
 import { fast105 } from "./mpperf105-fast.js"; // b105 mpperf105
 import { SQUID, BAT, squidCanSpawn, batCanSpawn, legacyBodyTurn, squidWet, squidLivingUpdate } from "./squid-bat.js";
 import { ENDER_CRYSTAL_TYPE, crystalUpdate, crystalAttack } from "./ender-crystal-mobs.js";
@@ -2284,7 +2285,8 @@ export class EntityWorld {
   makeAI89(){
     return this.mobAI??=new MobAI(this,{
       ENTITY_TYPES,BREED_ITEM,aiMoveSpeed,entityRandom,isRaining:()=>this.isRaining?.(),
-      mobSize:(e)=>{const base=ENTITY_TYPES[e.type],scale=mobScale(e);return mobSizeObject(base.width*scale,base.height*scale);}, // b82 mpperf82: one reused answer (callers read it at once)
+      mobSize:(e)=>{const base=ENTITY_TYPES[e.type],scale=mobScale(e);if(fast108.mode==='off')return mobSizeObject(base.width*scale,base.height*scale);const o=sizeObject108(base,scale);if(fast108.mode==='verify'&&!(Object.is(o.width,base.width*scale)&&Object.is(o.height,base.height*scale)))fail108('mob size');return o;}, // b108 mpperf108: one frozen answer per (type, scale)
+       // b82 mpperf82: one reused answer (callers read it at once)
       spawnBaby:(a,b)=>this.spawnBaby(a,b),
       horseCanMate,
       horseRunAround:(e)=>this.horseRunAround(e),
