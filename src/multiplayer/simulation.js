@@ -32,7 +32,7 @@ import { Torches } from '../torches.js';
 import { Doors } from '../doors-panes.js';
 import { Beds } from '../bed.js';
 import { LiveRedstone } from '../redstone-live.js';
-import { watchSupportLoss } from './server-support-loss.js';
+import { watchSupportLoss, watchFluidSupport } from './server-support-loss.js';
 import { serverRedstoneDrop, installServerSkullBreak } from './server-redstone-drops.js'; // b83 mppiston83
 import { installResidency } from './server-residency.js'; // b82 mpcmd82
 import { ServerPistons } from './server-pistons.js'; // b66 mppistons
@@ -208,6 +208,7 @@ export class DedicatedSimulation {
       rain: (x, y, z) => canLightningStrikeAt(this.weather, this.world, x, y, z), fizz: (name, x, y, z, volume, pitch) => this.soundsOut.push({ name, x, y, z, volume, pitch, except: null }) /* b84 rain84 */ }, saved.falling).watch();
     this.falling.load(saved.fallingTicks);
     for (const System of [Rails, Torches, Doors, Beds]) new System(this.world, { drop: this.serverItems.stacksDrop, apply: noop }).watch();
+    watchFluidSupport(this.world, this.fluids, this.serverItems.stacksDrop); // b107 support107
     watchSupportLoss(this.world, this.serverItems.stacksDrop, this.farming); // b84 drops84: signs, ladders, flowers, stems, crops, snow and carpet losing their support (server-support-loss.js)
     installServerSkullBreak(this, this.world, () => this.tileEntities.skulls, () => this.items); // b84 drops84
     this.redstone = new LiveRedstone(this.world, {
