@@ -888,6 +888,7 @@ export class Survival {
     const hit = damageSource(reason, source, from, via);
     if (dealt !== 0) this.combat.record(hit, before, dealt, this.ticks, { alive: this.health > 0, site: this.combatSite, fall: this.combatFall });
     this.combat.noteAttacker(hit, this.ticks);
+    if (this.health <= 0 && before > 0) this.combat.freeze(); // b107 credit107: onDeath's aX() and message come before the end of sv.C clears the revenge target
     if (hit.entity?.living && hit.entity.raw) this.onRevenge?.(hit.entity.raw); // the owner's wolves (ai.js beginTick)
     this.combatSite = null; this.combatFall = 0; // sampled per fall, not carried to the next hit
     this.attackedAt = attackedAtOf(fresh, from, Math.random, hitPoseSource.get?.() ?? null); // b75: hitPose = the player's x, z and yaw at this hit; attackedAtYaw for EntityPlayer.onDeath's throw (death-throw.js)
@@ -978,10 +979,16 @@ export class Survival {
     this.hurtTicks = Math.max(0, this.hurtTicks - 1);
     this.hurtTime = Math.max(0, this.hurtTime - 1);
   }
-  tick({ underwater = false, inWater = false, inLava = false, inWall = false, outOfWorld = false } = {}) {
+  tick(environment = {}) {
+    this.tickEnvironment(environment);
+    // b107 credit107 (executed, tools/probes/Credit107Probe.java, public/research/credit-timing-reference.json): the attackingPlayer countdown and the revenge-target clearing are the END of sv.C (417-439), after the
+    // fire, lava, void, suffocation and drowning damage of the same update, so a hazard death at ticksExisted hit + 101 still names the revenge target ("whilst fighting"); the port ran them first.
+    if (this.health > 0) this.combat.thaw();
+    this.combat.tick(this.ticks, (who) => !(who.raw?.health <= 0 || who.raw?.dead));
+  }
+  tickEnvironment({ underwater = false, inWater = false, inLava = false, inWall = false, outOfWorld = false } = {}) {
     if (!this.timeFrozen) this.time++; // gamerule doDaylightCycle false stops the world clock
     this.ticks++;
-    this.combat.tick(this.ticks, (who) => !(who.raw?.health <= 0 || who.raw?.dead));
     // EntityPlayerMP.onUpdateEntity: --field_147101_bU and --hurtResistantTime (the latter is
     // skipped for the player in onEntityUpdate), before the update.
     // b102 mobrec102 (bytecode-read): natively the decrement is EntityPlayerMP.onUpdate (mw.h) at the player's place in the entity walk, and the effects/food/fall part is onUpdateEntity (mw.i), run by the
