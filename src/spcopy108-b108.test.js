@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import { populationBlockMapperReady } from "./population-world.js";
 import { runAway, stateColumns, awayPlan } from "./away-world.js";
 import { DimensionLive } from "./dimension-live.js";
+import { JavaRandom } from "./java-random.js";
 
 await populationBlockMapperReady;
 const STONE = 3;
@@ -19,9 +20,12 @@ const base = { seed: "away", biome: "javaStreamed", worldType: "flat", worldSpaw
 const mob = (type, x = 10.5, extra = {}) => ({ id: "mob-1", type, x, y: 11, z: 5.5, vx: 0, vy: 0, vz: 0, yaw: 0, health: 20, onGround: true, ...extra });
 const tnt = () => ({ x: 5.5, y: 11, z: 5.5, vx: 0, vy: 0, vz: 0, fuse: 20, placer: "player" });
 const vit = (health) => [health, 20, 5, 0, []];
-const run = (root, ticks, trace) => {
-  const cols = stateColumns(root);
-  return runAway({ ...awayPlan(root, cols, ticks), chunks: floorChunks(cols), records: [], trace });
+// b109 lead: the away zombie's own Entity.rand is seeded from Math.random (as in spcopy107-b107), so its wander made "the path gives the position on each tick" fail about 1 run in 3; one fixed seed.
+const SEED = Number(process.env.SPCOPY108_SEED ?? 108);
+const run = async (root, ticks, trace) => {
+  const cols = stateColumns(root), was = Math.random, rand = new JavaRandom(SEED);
+  Math.random = () => rand.nextDouble();
+  try { return await runAway({ ...awayPlan(root, cols, ticks), chunks: floorChunks(cols), records: [], trace }); } finally { Math.random = was; }
 };
 const at = (x, z, health = 20, extra = {}) => ({ samples: [[0, -1, x, 11, z, vit(health)]], states: [], ...extra });
 const world = (entities) => ({ ...base, player: { time: 18000 }, entities, tnt: [tnt()] });
