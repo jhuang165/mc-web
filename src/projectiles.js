@@ -28,6 +28,7 @@ import { railBounds } from "./rails.js";
 import { torchBounds } from "./torches.js";
 import { REED_BOUNDS } from "./plants.js";
 import { ENTITY_TYPES } from "./entities.js";
+import { growthScale } from "./horse.js"; // b109 mobrec109: a foal horse's arrow box
 import { boxStore, mobBoxAt } from "./mpperf84-fast.js"; // b84 mpperf84
 import { fast85 } from "./mpperf85-fast.js"; // b85 mpperf85
 import { fast87, mobTargetAt } from "./mpperf87-fast.js"; // b87 mpperf87
@@ -374,6 +375,10 @@ export function mobTargets(entities, player, width = 0.6, height = 1.8) {
     if ((e.type === "slime" || e.type === "magma_cube") && e.size > 1) { // b92 mobrec92: setSize(0.6 * size) (executed: snow-slime2 / snow-magma2, a snowball strikes a size 2 slime at y 1.36); the table's box is the size 1 one
       const w = f(f(0.6) * e.size);
       t = { width: w, height: w }; young = false;
+    }
+    if (young && e.type === "horse") { // b109 mobrec109: EntityHorse.setScaleForAge (wi.ci() growth scale 0.5 + age ratio * 0.5, resized every tick; horse.js growthScale), not the 0.5 of the other animals: executed b97mr-baby109-F-block-10951, an arrow strikes a foal the 0.5 box misses
+      const k = growthScale(e.growingAge);
+      t = { width: f(f(t.width) * k), height: f(f(t.height) * k) }; young = false;
     }
     if (s88 !== null) return mobTargetAt92(s88, i, e, t, young);
     if (st !== null && fast87.mode !== "off") return mobTargetAt(st, i, e, t, young); // b87 mpperf87: the sizes worked out in place, the record kept with its box while nobody marks it

@@ -53,7 +53,7 @@ function horseStep(e, block, above) {
   const s = footstepSound(block, above);
   const clip = (name) => ({ name, volume: s.volume, pitch: s.pitch });
   const type = e.horse?.type ?? 0;
-  if (e.rider && type !== 1 && type !== 2) {
+  if ((e.rider || e.riddenBy) && type !== 1 && type !== 2) { // b109 (wi.a(III, aji) bytecode-read: `riddenByEntity != null` at offset 51, any entity, not only a player; executed b97mr-rider109-zombie-10961)
     e.gallopSteps = (e.gallopSteps || 0) + 1;
     if (e.gallopSteps > 5 && e.gallopSteps % 3 === 0) return clip("mob.horse.gallop");
     return e.gallopSteps <= 5 ? clip("mob.horse.wood") : null;
@@ -73,7 +73,7 @@ export function mobStepSound(type, block, above = 0, e = {}) {
 // Random (drawn twice, only for the swim sound). `e.inWater` is the entity's own flag.
 const STEP_SCRATCH = { x: 0, y: 0, z: 0, id: 0, replaced: false, ladder: false }; // b84 mpperf84
 export function mobStepEvents(world, e, from, { hostile = false, random, onWalk, nextInt } = {}) {
-  if (!canTriggerWalking(e.type) || e.riding) return noSteps(); // b82 mpperf82: one frozen empty answer (MC_MPPERF82=off: a fresh [])
+  if (!canTriggerWalking(e.type) || e.riding || e.ridingEntity) return noSteps(); /* b109: Entity.moveEntity (sa.d offsets 1526-1541, bytecode-read) adds distance only while canTriggerWalking() and ridingEntity == null: a mob thrown off a horse starts its step count at the throw (executed b97mr-rider109-zombie-10961) */ // b82 mpperf82: one frozen empty answer (MC_MPPERF82=off: a fresh [])
   const ex = e.x, ey = e.y, ez = e.z, dx = ex - from.x, dz = ez - from.z; // b82 mpperf82: each field read once
   const sb = stepBlockInto(world, ex, ey, ez, STEP_SCRATCH), dy = sb.ladder ? e.y - from.y : 0; // b71: the fence-replaced block, ladders only (b84 mpperf84: in a scratch, read at once)
   let sd; // b108 mpperf108: stepDistance is a late-added double field (a boxed copy per read at a megamorphic site): read once, the new value kept in a local
@@ -91,7 +91,7 @@ export function mobStepEvents(world, e, from, { hostile = false, random, onWalk,
   if (e.inWater) {
     const [mx, my, mz] = e.moveMotion ?? [e.vx, e.vy, e.vz];
     const volume = Math.min(1, f(f(Math.sqrt(mx * mx * 0.20000000298023224 + my * my + mz * mz * 0.20000000298023224)) * f(0.35))); // doubles, sqrt_double returns a float
-    const pitch = f(1 + f(f(random() - random()) * 0.4));
+    const pitch = f(1 + f(f(random() - random()) * f(0.4))); // b109: Entity.moveEntity (bytecode-read) multiplies the float difference by the float 0.4F
     events.push({ sound: hostile ? "game.hostile.swim" : "game.neutral.swim", volume, pitch, position });
   }
   const s = mobStepSound(e.type, block, world.get(x, y + 1, z), e);
