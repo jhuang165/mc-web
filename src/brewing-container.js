@@ -39,7 +39,8 @@ export class BrewingContainer extends Container {
   transfer(index) {
     return this.move(index, (s, slot, moved) => {
       if (index < 4) return this.merge(s, 4, 40, true);
-      if (isPotionIngredient(s)) return this.merge(s, INGREDIENT_SLOT, INGREDIENT_SLOT + 1, false);
+      // b109 entnbt109: zz.b takes this branch only while the ingredient slot is empty (executed, entnbt109-reference.jsonl: a nether wart stack shift-clicked beside a stone stack in slot 3 goes to the hotbar).
+      if (!this.slots[INGREDIENT_SLOT].has && isPotionIngredient(s)) return this.merge(s, INGREDIENT_SLOT, INGREDIENT_SLOT + 1, false);
       if (isBottleOrPotion(s)) return this.merge(s, 0, 3, false);
       if (index >= 4 && index < 31) return this.merge(s, 31, 40, false);
       return !(index >= 31 && index < 40) || this.merge(s, 4, 31, false);

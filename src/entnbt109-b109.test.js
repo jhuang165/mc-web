@@ -9,7 +9,8 @@ import { EnchantingContainer } from './enchanting-container.js';
 import { BrewingContainer } from './brewing-container.js';
 import { brewingView } from './brewing.js';
 import { JavaRandom } from './java-random.js';
-import { Survival } from './survival.js';
+import { Survival, ITEMS } from './survival.js';
+import { PlayerInventory } from './inventory.js';
 import { validRawDamage } from './inventory.js';
 import { fromOriginal } from './block-registry.js';
 
@@ -138,4 +139,27 @@ test('enchanting table: a shift-click puts a copy at the same native Damage (byt
   assert.equal(nativeDamage(c.item), 5000);
   assert.equal(c.item.count, 1);
   assert.equal(inv.main[0].count, 2);
+});
+
+// ContainerBrewingStand clicks over stacks of 0, negative, 65 and 127 in the tile slots, the main inventory and the cursor (zz over aov, executed).
+test('brewing stand: clicks, shift-clicks and hotbar swaps over oversize, zero and negative stacks (executed)', () => {
+  const set = of('brewing');
+  assert.ok(set.length >= 100);
+  const state = (stand, inv) => [stand.map(toEnc), inv.main.map(toEnc), toEnc(inv.cursor)];
+  let bad = 0, first = null, steps = 0;
+  for (const r of set) {
+    const [tile, main, cursor] = r.start;
+    const inv = new PlayerInventory(ITEMS, []);
+    main.forEach((e, i) => { inv.main[i] = fromEnc(e); });
+    inv.cursor = fromEnc(cursor);
+    const data = { items: tile.map(fromEnc), brewTime: 0 };
+    const c = new BrewingContainer(inv, brewingView(data));
+    for (const [slot, button, mode, ...rest] of r.steps) {
+      c.click(slot, button, mode);
+      steps++;
+      try { assert.deepEqual(state(data.items, inv), rest); } catch (e) { bad++; first ??= `${JSON.stringify(r.start)} step ${slot},${button},${mode}\n${JSON.stringify(state(data.items, inv))}\n${JSON.stringify(rest)}`; break; }
+    }
+  }
+  assert.ok(steps > 500);
+  assert.equal(bad, 0, `${bad} scripts differ; first: ${first}`);
 });
