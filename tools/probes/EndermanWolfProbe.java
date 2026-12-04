@@ -78,6 +78,7 @@ public class EndermanWolfProbe {
   static boolean B96; // batch 96 (mobrec96, b96mr): the b95mr harness with chickens (h, y chick), the held stack in row element 13, holdd/agea/egg ops
   static boolean B95; // batch 95 (mobrec95, b95mr): the b94mr harness with longer pigman and giant fights, sheep and squid
   static boolean B94; // batch 94 (mobrec94, b94mr): the b93mr harness with the wither's later behaviours (invul op, blast list with the skulls in flight)
+  static boolean B107 = System.getenv("EW_B107") != null; // batch 107 (mobrec107): riders are not updated at their own list place; the "ride" op mounts one mob on another
   static boolean B106 = System.getenv("EW_B106") != null || System.getenv("EW_B107") != null; // batch 106 (mobrec106): row element 14 holds the arrows (zc) that updated this tick
   static boolean B93; // batch 93 (mobrec93, b93mr): the b92mr harness with squid (s), bat (b), wither skeleton (k) and wither (w) types
   static boolean B92; // batch 92 (mobrec92, b92mr): the b91mr harness whose loop also ticks the entities a split slime or magma cube spawns (World.updateEntities walks a list that grows), row element 12 holds their rows
@@ -311,6 +312,7 @@ public class EndermanWolfProbe {
           case "effect": ((sv) ents[Integer.parseInt(p[2])]).c(new rw(Integer.parseInt(p[3]), Integer.parseInt(p[4]), p.length > 5 ? Integer.parseInt(p[5]) : 0)); break; // addPotionEffect(id, ticks, amplifier 0; batch 89: an optional amplifier)
           case "realhp": player.a(yj.a).a(20.0); player.g(Float.parseFloat(p[2])); realHp = true; break; // batch 89: the player's max health back to 20, its health set, and no 1000 reset after each tick
           case "food": { zr fs = player.bQ(); MobMoveProbe.set(fs, "a", Integer.parseInt(p[2])); MobMoveProbe.set(fs, "b", Float.parseFloat(p[3])); if (p.length > 4) MobMoveProbe.set(fs, "c", Float.parseFloat(p[4])); break; } // batch 89: FoodStats foodLevel, saturation [, exhaustion]
+          case "ride": { sa rider = (sa) ents[Integer.parseInt(p[3])], mount = (sa) ents[Integer.parseInt(p[2])]; rider.a(mount); break; } // batch 107: "t ride mount rider": Entity.mountEntity (a spider jockey)
           case "mount": player.a((sa) ents[Integer.parseInt(p[2])]); break; // batch 47: the player mounts a horse (EntityPlayerMP.mountEntity; the network handler's position packet goes nowhere)
           case "age": ((wi) ents[Integer.parseInt(p[2])]).c(Integer.parseInt(p[3])); break; // batch 47: EntityAgeable.setGrowingAge (a foal a few ticks from growing up)
           case "temper": ((wi) ents[Integer.parseInt(p[2])]).u(Integer.parseInt(p[3])); break;
@@ -363,6 +365,7 @@ public class EndermanWolfProbe {
       for (int i = 0; i < n; i++) {
         sa e = (sa) ents[i];
         if (e.K) continue;
+        if (B107 && e.m != null && !e.m.K && e.m.l == e) continue; // batch 107: World.updateEntities skips a rider that lives and still sits on its mount (the mount's update ticks it through VillageFightProbe.update)
         e.aa++;
         VillageFightProbe.update(e);
         if (B94 && e.K) VillagerProbe.World.entities.remove(e); // batch 94: World.updateEntities takes a dead entity out of the chunk lists right after its update (the earlier probes kept the corpse in the list)
