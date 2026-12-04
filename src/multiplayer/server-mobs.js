@@ -239,12 +239,13 @@ export class ServerMobs {
   removePlayer(id) { dropViewList(this.views); this.views.delete(id); this.tracker.removeWatcher(id); }
   // b106 console106: the spawn packets a respawned player's new EntityPlayerMP is sent for every mob in range of `pos` (addEntityToTracker -> my.b(mw), bytecode-read), in the wire shape of
   // track() but built by TrackerEntry.dryStart: nothing is queued or sent, the entries keep their state. For /netstat only (the range test ignores the chunk gate: the columns follow in later ticks).
-  respawnPackets(id, pos) {
+  respawnPackets(id, pos, cols = null) { // b107 console107: `cols` (a Set of local "x,z" chunk keys) keeps the entities whose chunk is in it (EntityTracker.func_85172_a)
     const out = [];
     if (!this.views.has(id)) return out;
     for (const en of this.tracker.entries.values()) {
       if (!en.entry.inRange(pos)) continue;
       const e = en.live, i = num(e);
+      if (cols && !cols.has(`${Math.floor(e.x / 16)},${Math.floor(e.z / 16)}`)) continue;
       for (const pk of en.entry.dryStart()) {
         const { entity, vehicle, holder, after, ...rest } = pk;
         if (pk.type === 'attach' && (pk.mode !== 0 && pk.mode !== 1 || pk.mode === 1 && holder?.kind === 'mob')) continue;
