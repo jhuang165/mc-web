@@ -74,6 +74,7 @@ import { fast103, fail103, lavaAround103 } from "./mpperf103-fast.js"; // b103 m
 import { fast104, fail104, pushAll104, setBox104 } from "./mpperf104-fast.js"; // b104 mpperf104
 import { fast106, fail106 } from "./mpperf106-fast.js"; // b106 mpperf106
 import { fast107, fail107, ONE107 } from "./mpperf107-fast.js"; // b107 mpperf107
+import { fast108, fail108 } from "./mpperf108-fast.js"; // b108 mpperf108
 import { fast105 } from "./mpperf105-fast.js"; // b105 mpperf105
 import { SQUID, BAT, squidCanSpawn, batCanSpawn, legacyBodyTurn, squidWet, squidLivingUpdate } from "./squid-bat.js";
 import { ENDER_CRYSTAL_TYPE, crystalUpdate, crystalAttack } from "./ender-crystal-mobs.js";
@@ -685,9 +686,14 @@ function moveEntityBody(world, e, w, h, dx, dy, dz, step, hooks, s) {
       else copyBox(bb, flat); // b103 mpperf103
     }
   }
-  e.x = (bb[0] + bb[3]) / 2;
-  e.y = bb[1];
-  e.z = (bb[2] + bb[5]) / 2;
+  const nx = (bb[0] + bb[3]) / 2, nz = (bb[2] + bb[5]) / 2;
+  if (fast108.mode === "off") { e.x = nx; e.y = bb[1]; e.z = nz; }
+  else { // b108 mpperf108: a store of the value the field holds is skipped (a mob that did not move stores nothing, no HeapNumber)
+    if (!Object.is(e.x, nx)) e.x = nx;
+    if (!Object.is(e.y, bb[1])) e.y = bb[1];
+    if (!Object.is(e.z, nz)) e.z = nz;
+    if (fast108.mode === "verify" && !(Object.is(e.x, nx) && Object.is(e.y, bb[1]) && Object.is(e.z, nz))) fail108("moved position");
+  }
   if (e.bb) {
     if (fast104.mode === "off") e.bb = s && bb === s.bb ? bb.slice() : bb;
     else {
@@ -2682,15 +2688,28 @@ export class EntityWorld {
       if (e.ridingEntity) { rider = e; beginRidden(e); if (!e.vehicleFall) Object.defineProperty(e, "vehicleFall", { value: vehicleFallOf(this, e), writable: true, configurable: true, enumerable: false }); /* b74 order74: later falls go straight in (vehicle-riders.js passFall) */ for (const d of takeVehicleFalls(e)) this.fall(e, d); } // b72: a boat or cart under a mob rider fell (Entity.fall hands it to riddenByEntity)
       // World.updateEntityWithOptionalForce and EntityLivingBase.onEntityUpdate
       // keep last tick's state for RenderManager and RendererLivingEntity.
-      e.px = e.x;
-      e.py = e.y;
-      e.pz = e.z;
-      e.prevRotationYaw = e.rotationYaw;
-      if (e.type === "silverfish") e.renderYawOffset = e.rotationYaw; // EntitySilverfish.onUpdate (yk.h): renderYawOffset = rotationYaw before the living update (b50lb executed)
-      e.prevRenderYawOffset = e.renderYawOffset;
-      e.prevRotationYawHead = e.rotationYawHead;
-      e.prevRotationPitch = e.rotationPitch;
-      e.prevLimbSwingAmount = e.limbSwingAmount;
+      if (fast108.mode === "off") {
+        e.px = e.x;
+        e.py = e.y;
+        e.pz = e.z;
+        e.prevRotationYaw = e.rotationYaw;
+        if (e.type === "silverfish") e.renderYawOffset = e.rotationYaw; // EntitySilverfish.onUpdate (yk.h): renderYawOffset = rotationYaw before the living update (b50lb executed)
+        e.prevRenderYawOffset = e.renderYawOffset;
+        e.prevRotationYawHead = e.rotationYawHead;
+        e.prevRotationPitch = e.rotationPitch;
+        e.prevLimbSwingAmount = e.limbSwingAmount;
+      } else { // b108 mpperf108: the same copies, each skipped when the field already holds the value (no HeapNumber for an unchanged double)
+        if (!Object.is(e.px, e.x)) e.px = e.x;
+        if (!Object.is(e.py, e.y)) e.py = e.y;
+        if (!Object.is(e.pz, e.z)) e.pz = e.z;
+        if (!Object.is(e.prevRotationYaw, e.rotationYaw)) e.prevRotationYaw = e.rotationYaw;
+        if (e.type === "silverfish" && !Object.is(e.renderYawOffset, e.rotationYaw)) e.renderYawOffset = e.rotationYaw; // EntitySilverfish.onUpdate (yk.h): renderYawOffset = rotationYaw before the living update (b50lb executed)
+        if (!Object.is(e.prevRenderYawOffset, e.renderYawOffset)) e.prevRenderYawOffset = e.renderYawOffset;
+        if (!Object.is(e.prevRotationYawHead, e.rotationYawHead)) e.prevRotationYawHead = e.rotationYawHead;
+        if (!Object.is(e.prevRotationPitch, e.rotationPitch)) e.prevRotationPitch = e.rotationPitch;
+        if (!Object.is(e.prevLimbSwingAmount, e.limbSwingAmount)) e.prevLimbSwingAmount = e.limbSwingAmount;
+        if (fast108.mode === "verify" && !(Object.is(e.px, e.x) && Object.is(e.pz, e.z) && Object.is(e.prevRotationYaw, e.rotationYaw) && Object.is(e.prevRenderYawOffset, e.renderYawOffset) && Object.is(e.prevLimbSwingAmount, e.limbSwingAmount))) fail108("previous state");
+      }
       const base=ENTITY_TYPES[e.type],scale=mobScale(e),t=typeSize(base,scale); // b83 mpperf83: one frozen { ...base, width, height } per (type, scale)
       if (e.type === "ender_dragon") { dragonUpdate(this, e, player, survival); continue; } // EntityDragon (dragon-mobs.js)
       if (e.type === "ender_crystal") { if (e.health > 0) crystalUpdate(this, e); continue; } // EntityEnderCrystal.onUpdate: fire in the End, nothing else
