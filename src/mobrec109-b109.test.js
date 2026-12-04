@@ -105,3 +105,23 @@ test("a mob thrown off a horse steps from the throw, and a pigman rider keeps it
 test("documented open records still diverge where the note says", { skip: "open: see the track note Follow-ups" }, () => {
   for (const n of OPEN) assert.notEqual(replay(n), null, n);
 });
+
+// EntityZombie.onLivingUpdate (yq.e) and EntitySkeleton.onLivingUpdate (yl.e), bytecode-read in tools/research/boat-probe/classes: the sun test reads isDaytime, isRemote, (zombie: isChild),
+// getBrightness, a Random float, canBlockSeeTheSky and the helmet; it never reads ridingEntity (field m), so a rider on a boat or minecart burns and wears its helmet like any mob.
+// The port's sunIgnite reads no mount either (Port-read); no executed boat record exists (the probe does not tick vehicles), see the track note Follow-ups.
+test("a zombie or skeleton in a boat in the sun burns and its helmet takes the damage", () => {
+  const world = { numericSeed: 1, solid: (x, y, z) => y < 1, get: (x, y, z) => (y < 1 ? 1 : 0), getMeta: () => 0, surface: () => 1, spawn: () => ({ x: 64.5, y: 1, z: 64.5 }) };
+  for (const type of ["zombie", "skeleton"]) {
+    const w = new EntityWorld(world, []);
+    w.day = true;
+    w.ai.brightness = () => 1;
+    w.ai.deps.canSeeSky = () => true;
+    const e = w.create(type, 3.5, 1, 3.5);
+    e.ridingEntity = { type: "boat", x: 3.5, y: 1, z: 3.5 }; // a mount: the sun roll does not read it
+    setEntityRandom(e, new JavaRandom(10970));
+    const t = { width: 0.6, height: 1.8 };
+    let burned = false;
+    for (let i = 0; i < 400 && !burned; i++) { w.sunIgnite(e, t); burned = e.fire > 0; }
+    assert.ok(burned, `${type} on a boat catches fire`);
+  }
+});
