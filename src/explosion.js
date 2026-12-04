@@ -15,14 +15,14 @@ import { leafDrops, saplingCanStay } from "./trees.js";
 import { SHAPED_RESISTANCE } from "./shaped-blocks.js";
 import { CHEST_RESISTANCE } from "./chest-blocks.js";
 import { BLAST_RESISTANCE2, itemOfBlock2, ITEM_GLOWSTONE_DUST, GLOWSTONE } from "./redstone-blocks-2.js";
-import { BED, TORCH, CARPET, REEDS, CACTUS, DOUBLE_PLANT, TALL_GRASS, DEAD_BUSH, DEAD_SHRUB, FERN, LILY_PAD, isCrop } from "./world.js"; // b108 support108: the supported blocks of the cascade below
+import { BED, TORCH, CARPET, REEDS, CACTUS, DOUBLE_PLANT, TALL_GRASS, DEAD_BUSH, DEAD_SHRUB, FERN, LILY_PAD, VINE, COCOA, isCrop } from "./world.js"; // b108 support108: the supported blocks of the cascade below
 import { isDoor, doorNeighbourChange } from "./doors-panes.js";
 import { bedNeighbourChange, isBedHead, ITEM_BED } from "./bed.js";
 import { torchSupported } from "./torches.js";
 import { isRedstoneBlock, redstoneSupported } from "./redstone-blocks.js";
 import { reedCanStay, cactusCanStay } from "./plants.js";
 import { flowerCanStay } from "./flowers.js";
-import { populationPlantCanStay } from "./population-blocks.js";
+import { populationPlantCanStay, vineMeta } from "./population-blocks.js";
 import { carpetCanStay } from "./colored-blocks.js";
 import { snowCanStay } from "./snow.js";
 import { isMushroom } from "./plant-light.js";
@@ -284,7 +284,8 @@ function itemDropped(id, meta, rand) {
 }
 // Block.quantityDropped(Random) / quantityDroppedWithBonus(0, Random).
 function quantity(id, rand) {
-  if (id === 39) return 1 + rand.nextInt(1);
+  if (id === 39 || id === DEAD_SHRUB || id === FERN) return 1 + rand.nextInt(1); // BlockTallGrass.quantityDroppedWithBonus(0): 1 + nextInt(1) for all three types (b109 support109, executed: the dead shrub 83 and fern 84 drew it too)
+  if (id === VINE) return 0; // BlockVine.quantityDropped(Random) (aoh.a(Random)) is 0 (b109 support109, bytecode-read; executed: a vine in the list draws no chance roll)
   if (id === 9 || id === ICE || id === FIRE || id === SNOW_LAYER || id === 10 || id === 42) return 0;
   if (id === 21) return 3;
   if (id === 24 || id === 23) return 4;
@@ -315,6 +316,10 @@ export function explosionDrops(id, meta, x, y, z, chance, rand) {
       const [a, b, c] = positions.slice(i * 3, i * 3 + 3);
       items.push({ id: d.id, damage: d.damage, x: x + f(a * SPREAD) + INSET, y: y + f(b * SPREAD) + INSET, z: z + f(c * SPREAD) + INSET });
     });
+    return { items, xp };
+  }
+  if (id === COCOA) { // b109 support109: BlockCocoa.dropBlockAsItemWithChance (ajz.a(ahb,III,int,float,int), bytecode-read): 1 bean, 3 from age 2, each dropBlockAsItem_do (three position floats), whatever the chance, no roll
+    for (let i = (meta & 12) >> 2 >= 2 ? 3 : 1; i > 0; i--) drop(351, 3);
     return { items, xp };
   }
   const n = id === BED && isBedHead(meta) ? 0 : quantity(id, rand); // b108 support108: BlockBed.dropBlockAsItemWithChance (ajh.a) calls super only for the foot half: the head draws nothing
@@ -351,14 +356,20 @@ export function explosionDrops(id, meta, x, y, z, chance, rand) {
 // the drop; torch, plant, crop, redstone part, cane, cactus, carpet: the drop, then setBlockToAir), and the cells are marked removed so the list's later turns and the apply loop see air.
 // The port's own predicates run on an overlay of the world (cells removed so far read as air); a port rule that needs sky light reads the unchanged world.
 const NEIGHBOUR_ORDER = [[-1, 0, 0], [1, 0, 0], [0, -1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1]];
-function supportCascade(world, removed, rand) {
+// b109 support109 (executed, Support109Probe, 1134 records in support-reference-109.json): the cascade also covers the vine (BlockVine.onNeighborBlockChange aoh.a(ahb,III,aji): a vine with no
+// wall face and no solid block above pops with no draws, else it sheds the faces that lost their wall by setBlockMetadataWithNotify flag 2, no notification), the cocoa pod (ajz.a(ahb,III,aji): dropBlockAsItem,
+// then setBlock(air, 0, flag 2): no notification) and the flower pot (ald.a(ahb,III,aji): dropBlockAsItem, then setBlockToAir, whose breakBlock ald.a(ahb,III,aji,int) draws the tile item). Each class declares
+// the method itself (javap). Popped crops, tall grass and cocoa pods record the stacks they drew in `pops` (key "x,y,z"), which the world's own support rule then spawns instead of rolling Math.random.
+function supportCascade(world, removed, rand, pops) {
   const key = (x, y, z) => x + "," + y + "," + z;
   const ov = Object.create(world);
   ov.get = (x, y, z) => (removed.has(key(x, y, z)) ? 0 : world.get(x, y, z));
-  ov.getMeta = (x, y, z) => (removed.has(key(x, y, z)) ? 0 : world.getMeta(x, y, z));
-  const draw = (id, meta, x, y, z) => { explosionDrops(id, meta, x, y, z, 1, rand); };
+  const metas = new Map(); // a vine's shed faces (flag 2 metadata writes), read by the cells that follow
+  ov.getMeta = (x, y, z) => { const k = key(x, y, z); return removed.has(k) ? 0 : metas.get(k) ?? world.getMeta(x, y, z); };
+  const draw = (id, meta, x, y, z) => explosionDrops(id, meta, x, y, z, 1, rand);
+  const record = (id, d, x, y, z) => { if (isCrop(id) || id === TALL_GRASS || id === DEAD_SHRUB || id === FERN || id === COCOA || id === SAPLING) pops.set(key(x, y, z), d.items.map((i) => ({ id: i.id, count: 1, damage: i.damage || 0 }))); };
   // Block.dropBlockAsItem then setBlockToAir (BlockBush.func_149855_e and the other onNeighborBlockChange rules that pop first)
-  const popDrop = (id, meta, x, y, z, drops = true) => { if (drops) draw(id, meta, x, y, z); ov.set(x, y, z, 0); };
+  const popDrop = (id, meta, x, y, z, drops = true) => { if (drops) record(id, draw(id, meta, x, y, z), x, y, z); ov.set(x, y, z, 0); };
   ov.set = (x, y, z, id = 0) => {
     if (id !== 0 || removed.has(key(x, y, z)) || !world.get(x, y, z)) return false;
     const old = world.get(x, y, z);
@@ -380,7 +391,7 @@ function supportCascade(world, removed, rand) {
     } else if (b === BED) { // BlockBed.onNeighborBlockChange (ajh.a): setBlockToAir, then dropBlockAsItem for a foot half
       for (const d of bedNeighbourChange(ov, x, y, z)) draw(BED, meta, d.x, d.y, d.z);
     } else if (b === YELLOW_FLOWER || b === RED_FLOWER || b === SAPLING) { // BlockBush.func_149855_e: flowers and saplings
-      if (b === SAPLING ? !saplingCanStay(ov, x, y, z) : !flowerCanStay(ov, null, x, y, z)) popDrop(b, meta, x, y, z, b !== SAPLING); // a sapling: Trees.dropSapling (trees.js) draws its four floats from the world Random itself when the cell is cleared
+      if (b === SAPLING ? !saplingCanStay(ov, x, y, z) : !flowerCanStay(ov, null, x, y, z)) popDrop(b, meta, x, y, z); // b109 support109: a sapling draws its four floats here, in the native order (BlockBush.func_149855_e: dropBlockAsItem, then setBlockToAir); Trees.dropSapling skips its own draws for the cell (takeExplosionPop)
     } else if (b === TALL_GRASS || b === DEAD_BUSH || b === DEAD_SHRUB || b === FERN || b === LILY_PAD || isMushroom(b)) {
       if (!populationPlantCanStay(ov, x, y, z, b)) popDrop(b, meta, x, y, z);
     } else if (b === TORCH) { if (!torchSupported(ov, x, y, z)) popDrop(b, meta, x, y, z); }
@@ -389,6 +400,14 @@ function supportCascade(world, removed, rand) {
     else if (b === CACTUS) { if (!cactusCanStay(ov, x, y, z)) popDrop(b, meta, x, y, z); }
     else if (b === SNOW_LAYER) { if (!snowCanStay(ov, x, y, z)) popDrop(b, meta, x, y, z); }
     else if (isCrop(b)) { if (![29, 30].includes(ov.get(x, y - 1, z))) popDrop(b, meta, x, y, z); }
+    else if (b === VINE) { // BlockVine.onNeighborBlockChange (aoh.a): func_150093_a (aoh.e) pops it (no draws: quantityDropped 0) or sheds the faces without a wall, flag 2
+      if (!populationPlantCanStay(ov, x, y, z, VINE)) popDrop(b, meta, x, y, z, false);
+      else { const nm = vineMeta(ov, x, y, z); if (nm !== meta) metas.set(key(x, y, z), nm); }
+    } else if (b === COCOA) { // BlockCocoa.onNeighborBlockChange (ajz.a): dropBlockAsItem, then setBlock(air, 0, 2): the neighbours are not told
+      if (!populationPlantCanStay(ov, x, y, z, COCOA)) { record(b, draw(b, meta, x, y, z), x, y, z); removed.add(key(x, y, z)); }
+    } else if (b === FLOWER_POT) { // BlockFlowerPot.onNeighborBlockChange (ald.a): dropBlockAsItem, then setBlockToAir (breakBlock draws the tile's item)
+      if (!populationPlantCanStay(ov, x, y, z, FLOWER_POT)) { draw(b, meta, x, y, z); potBreakDrop(world, x, y, z, rand); ov.set(x, y, z, 0); }
+    }
     else if (isRedstoneBlock(b)) { if (!redstoneSupported(ov, b, x, y, z, meta)) popDrop(b, meta, x, y, z); }
   }
   function notify(x, y, z, old) { for (const [dx, dy, dz] of NEIGHBOUR_ORDER) react(x + dx, y + dy, z + dz, old); }
@@ -422,7 +441,8 @@ export function explodeBlocks(world, x, y, z, size, rand, { resistance = explosi
 export function explosionOutcome(world, list, size, rand, { smoking = true, flaming = false, own = null, opaque = () => false, neighbours = true } = {}) { // b108 support108: neighbours false replays a harness whose setBlock notifies nobody (CreeperProbe's fixture world)
   const pitch = explodePitch(rand), broken = [], drops = [], xp = [], primed = [], fires = [], released = [];
   const removed = new Set(), get = (bx, by, bz) => (removed.has(bx + "," + by + "," + bz) ? 0 : world.get(bx, by, bz));
-  const cascade = neighbours ? supportCascade(world, removed, rand) : () => {}; // b108 support108
+  const pops = new Map(); // b109 support109: the stacks the cascade's popped crops, tall grass and cocoa pods drew
+  const cascade = neighbours ? supportCascade(world, removed, rand, pops) : () => {}; // b108 support108
   const chance = f(1 / size);
   if (smoking)
     for (let li = 0; li < list.length; li++) {
@@ -458,7 +478,7 @@ export function explosionOutcome(world, list, size, rand, { smoking = true, flam
       else { const row = list[li]; bx = row[0]; by = row[1]; bz = row[2]; }
       if (get(bx, by, bz) === 0 && opaque(get(bx, by - 1, bz)) && own.nextInt(3) === 0) fires.push([bx, by, bz]);
     }
-  return { list, pitch, broken, drops, xp, primed, fires, released };
+  return { list, pitch, broken, drops, xp, primed, fires, released, pops };
 }
 
 // --- EntityTNTPrimed (xw) ---

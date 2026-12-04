@@ -1,5 +1,6 @@
 // Batch 108 support108: doors (64, 71) and beds (26) that lose a half to a cause other than a player break, and blocks that need support inside an explosion, replayed against the
 // executed 1.7.10 records (public/research/support-reference-108.json, written by tools/verify-support-108.mjs from the real jar; native classes akn BlockDoor, ajh BlockBed).
+import { holdExplosionPops, releaseExplosionPops } from "./explosion-pops.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -103,7 +104,9 @@ test("supported blocks in an explosion: the neighbour pop before the block's own
       const cells = list.split(",").map((c) => (c === "s" ? supportCell : plantCell));
       const out = explosionOutcome(s.world, cells, 4, rand);
       for (const d of out.drops) s.items.items.push({ stack: { id: d.id, count: 1, damage: d.damage || 0 } });
+      holdExplosionPops(s.world, out.pops); // b109: the cascade drew the sapling's four floats; the callers (server-mobs.js, explosion-simulation.js) hold the pops around the apply loop
       for (const b of out.broken) s.world.set(b.x, b.y, b.z, 0, true, 0);
+      releaseExplosionPops(s.world);
       const what = `${r.name} ${kind}`, after = rand.nextInt(); // before any tick: the tick's own random-tick draws share the Random
       assert.equal(after, r.rng, `${what} World.rand draws`);
       for (let i = 0; i < 3; i++) s.tick();
