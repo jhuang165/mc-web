@@ -11,6 +11,7 @@ import { ITEM_KEYS, EGG_ENTITIES } from './item-keys-data.js';
 import { getPotionEffects, POTION_TYPES, isSplashDamage, potionPrefixKey } from './potions.js';
 import { lang } from './lang.js';
 import { stackPotionEffects, skullOwnerName } from './item-tags.js';
+import { rawNameDamage } from './raw-damage.js'; // b108 entnbt108
 
 // Browser potion item (original 373): the stack damage is the whole potion (ItemPotion.getItemStackDisplayName).
 const POTION_ITEM = 385;
@@ -100,7 +101,8 @@ export function stackName(stack, ITEMS) {
   // b83 plants83: ItemColored.getUnlocalizedName (abr, bytecode-read) uses the base tile.tallgrass key past its 3 subtypes, so a shrub (tallgrass:0)
   // stack with rawDamage 3+ reads "Grass" like ITEM_NAMES[31]'s last entry, not "Shrub".
   if (stack.id === 83 && Number.isInteger(stack.rawDamage) && stack.rawDamage >= 3 && stack.rawDamage <= 32767) return (lang.table ? tr(ITEM_KEYS[31].at(-1) + '.name') : undefined) ?? nativeName(31, stack.rawDamage);
-  return localizedItemName(stack.id, stack.damage, !!item?.variants) ?? item?.variants?.[stack.damage | 0] ?? item?.name ?? '';
+  const damage = rawNameDamage(stack) ?? stack.damage; // b108 entnbt108: wool 20 reads "Yellow Wool", dye 16 "Bone Meal" (ItemCloth / ItemDye mask or clamp the damage)
+  return localizedItemName(stack.id, damage, !!item?.variants) ?? item?.variants?.[damage | 0] ?? item?.name ?? '';
 }
 /** The one display-name function (custom name first, then the selected language, then the baked English name). */
 export const displayName = stackName;

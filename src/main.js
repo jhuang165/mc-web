@@ -45,6 +45,7 @@ import {villagerInteract,villagerClearCustomer,villagerOffers,villagerUseRecipe,
 import {withinEnchantReach} from './enchanting-table.js';
 import {damagedAnvilMetadata,ANVIL_DAMAGE_CHANCE} from './anvil.js';
 import {treePickDamage} from './wood-types.js';
+import { rawIconDamage } from './raw-damage.js'; // b108 entnbt108
 import { migrateSettings, renderDistanceBlocks, SOUND_CATEGORIES, soundLevel, CHAT_SETTING_DEFAULTS } from "./settings.js";
 import { MouseLook, setAngles } from "./mouse-look.js";
 import * as THREE from "three";
@@ -1259,7 +1260,7 @@ const mpRecord = { play: (item, x, y, z) => { sounds.playRecord(item ? recordSou
 // Item, stack count and durability overlays, as RenderItem draws them.
 function stackHtml(s, count = s?.count) {
   if (!s) return "";
-  return withGlint(icon(s.id, s.damage, s), s, ITEMS[s.id]) + (count === 0 ? zeroCountHtml() : countHtml(count)) + durabilityBar(s.damage, ITEMS[s.id]?.durability);
+  return withGlint(icon(s.id, rawIconDamage(s) ?? s.damage, s), s, ITEMS[s.id]) + (count === 0 ? zeroCountHtml() : countHtml(count)) + durabilityBar(s.damage, ITEMS[s.id]?.durability);
 }
 function stackLabel(s) {
   if (!s) return "Empty";
