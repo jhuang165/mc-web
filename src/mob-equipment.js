@@ -225,9 +225,9 @@ export function readGear(saved) {
   if (!saved || typeof saved !== "object") return gear;
   if (Array.isArray(saved.equipment)) saved.equipment.slice(0, 5).forEach((s, i) => {
     if (!s || !Number.isInteger(s.id) || s.id <= 0 || s.id > 4095) return;
-    const max = maxDamage(s.id);
+    // b107 entnbt107 (executed): setItemDamage keeps any short Damage, a tool past its maximum too (the daylight helmet breaks at its next >= max test).
     // ItemStack.loadItemStackFromNBT keeps the Count byte whole (0 for a Thorns-broken piece, above 64 and negative: zero-stacks-reference.json mobNbt, tiles106-reference.json mob).
-    gear.equipment[i] = { id: s.id, count: Number.isFinite(s.count) ? s.count | 0 : 1, damage: Math.max(0, Math.min(max || 32767, Number.isFinite(s.damage) ? s.damage | 0 : 0)),
+    gear.equipment[i] = { id: s.id, count: Number.isFinite(s.count) ? s.count | 0 : 1, damage: Math.max(0, Math.min(32767, Number.isFinite(s.damage) ? s.damage | 0 : 0)),
       ...(Array.isArray(s.enchantments) && s.enchantments.length ? { enchantments: s.enchantments.filter((e) => Number.isInteger(e?.id) && Number.isInteger(e?.lvl)).map((e) => enchPair(e)) } : {}), ...skullFields(s) };
   });
   if (Array.isArray(saved.dropChances)) saved.dropChances.slice(0, 5).forEach((c, i) => { if (Number.isFinite(c)) gear.dropChances[i] = f(c); });
