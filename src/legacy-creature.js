@@ -35,13 +35,20 @@ function mobAttackEntity(e, st, target, d, height) {
   return false;
 }
 
+// b109 spcopy109 (bytecode-read td.bq: entityToAttack is any Entity, never compared with a world's player list; executed spcopy109-legacy-reference.json, spider / cave spider / pigman reach and hit a
+// player who stands in another WorldServer, as the b108 zombie): the placer view of the away run (ai.js MobAI.revengePlayer, `isPlayer` with a live `strike` and `creative`) is hit like the player.
+export function hitTarget(ew, e, target, p, s) {
+  if (target === p) ew.hitPlayer(e, s);
+  else if (target.isPlayer && target.strike) target.strike((shadow) => ew.hitPlayer(e, shadow));
+  else if (target.e) ew.hitMob(e, target.e);
+}
+export const isCreativeTarget = (x, p, s) => (x === p ? !!s.creative : !!(x.isPlayer && x.creative));
 // b94 mpperf94: the environment below as one shared object (mpperf94-fast.js); the attack body is the closure's.
 const SHARED94 = createLegacyEnv94((c, target, d) => {
   const { ew, e, st, p, s, spider, light, rand, t } = c;
   const due = spider ? spiderAttackEntity(e, st, target, d, light, rand, t.height) : mobAttackEntity(e, st, target, d, t.height);
   if (!due) return;
-  if (target === p) ew.hitPlayer(e, s);
-  else if (target.e) ew.hitMob(e, target.e);
+  hitTarget(ew, e, target, p, s);
 }, (ew, x, y, z) => pathWeight(0, ew.ai.brightness(x, y, z)));
 // One update of the action state. `ew` is the EntityWorld, `e` the mob. The returned flag is not used; the state lives in
 // ew.silverfishState(e) (target, path, entityAge, attackTime) and the results go to e (rotation, moveForward, jumping, idle).
@@ -83,15 +90,14 @@ export function legacyThink(ew, e, t, aiMoveSpeed, entityRandom, hooks = null) {
       return c && m.canSee(c) ? c : null;
     },
     isAlive: (x) => (x === p ? !!p.alive : x.alive !== false),
-    isCreative: (x) => x === p && !!s.creative,
+    isCreative: (x) => isCreativeTarget(x, p, s),
     eyeHeight: (x) => (x === st ? f(f(t.height) * f(0.85)) : x === p || x.isPlayer ? f(1.62) : x.eyeHeight),
     boxMidY: (x) => x.y,
     canSee: (me, target) => m.canSee(target),
     attackEntity: (me, target, d) => {
       const due = spider ? spiderAttackEntity(e, st, target, d, light, rand, t.height) : mobAttackEntity(e, st, target, d, t.height);
       if (!due) return;
-      if (target === p) ew.hitPlayer(e, s);
-      else if (target.e) ew.hitMob(e, target.e);
+      hitTarget(ew, e, target, p, s);
     },
     pathToEntity: (me, target, range) => path((fn) => fn.createEntityPathToEntity(m, target, range)),
     pathToBlock: (me, x, y, z, range) => path((fn) => fn.createEntityPathToBlock(m, x, y, z, range)),

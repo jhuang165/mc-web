@@ -61,7 +61,7 @@ public class VillageFightProbe {
   static boolean b36up(String name) { return name.startsWith("b36-") || b37up(name); }
   static boolean b37up(String name) { return name.startsWith("b37-") || name.startsWith("b85-") || name.startsWith("b86-") || b38up(name); }
   static boolean b98up(String name) { return name.startsWith("b98-") || name.startsWith("b99-") || name.startsWith("b100-"); } // batch 99: b99-* records (mobrec99) use the b98 layout; their villager rows also end with [rotationYaw, renderYawOffset, rotationYawHead, rotationPitch]
-  static boolean b38up(String name) { return name.startsWith("b38-") || name.startsWith("b39-") || name.startsWith("b41-") || name.startsWith("b86-") || name.startsWith("b87-") || name.startsWith("b90-") || name.startsWith("b107-") || name.startsWith("b108-") || b98up(name); } // batch 98: b98-* (mobrec98: villagers); batch 87: b87-; batch 90: b90-* too (mobrec87: pigmen, baby and villager zombie kills); batch 86: b86-* too (the pigman fight); batch 39: b39-* records use the b38 legacy-row layout
+  static boolean b38up(String name) { return name.startsWith("b38-") || name.startsWith("b39-") || name.startsWith("b41-") || name.startsWith("b86-") || name.startsWith("b87-") || name.startsWith("b90-") || name.startsWith("b107-") || name.startsWith("b108-") || name.startsWith("b109-") || b98up(name); } // batch 98: b98-* (mobrec98: villagers); batch 87: b87-; batch 90: b90-* too (mobrec87: pigmen, baby and villager zombie kills); batch 86: b86-* too (the pigman fight); batch 39: b39-* records use the b38 legacy-row layout
   // batch 98: [growingAge, isMating (br), isPlaying (bs), has customer (bt), timeUntilReset (bv), needsInitilization (bw), riches (bx), offers, uses of each offer, max uses of each offer, Regeneration duration left, randomTickDivider (bq)]
   static String villagerState(yv v) throws Exception {
     StringBuilder b = new StringBuilder("[").append(v.d()).append(",").append(MobMoveProbe.field(yv.class, "br").getBoolean(v) ? 1 : 0).append(",").append(MobMoveProbe.field(yv.class, "bs").getBoolean(v) ? 1 : 0)
@@ -202,8 +202,8 @@ public class VillageFightProbe {
     at(player, pos[n][0], pos[n].length > 2 ? pos[n][2] : 0, pos[n][1]); // yOffset 0 as EntityPlayerMP: rebuild the box that the loop above made with EntityPlayer's 1.62 (batch 29: the stale box made a zombie's AttackOnCollide see a target that had moved)
     VillageLiveProbe.W.players.put("probe", player);
     VillagerProbe.World.closePlayers = new ArrayList<yz>(java.util.Arrays.asList(player));
-    { Field hf = ahb.class.getDeclaredField("h"); hf.setAccessible(true); List pl = (List) hf.get(w); pl.clear(); if (name.startsWith("b39-") || name.startsWith("b41-") || name.startsWith("b107-") || name.startsWith("b108-")) pl.add(player); } // batch 39: World.playerEntities for the real getClosestVulnerablePlayer
-    VillagerProbe.World.realPlayers = name.startsWith("b39-") || name.startsWith("b41-") || name.startsWith("b107-") || name.startsWith("b108-");
+    { Field hf = ahb.class.getDeclaredField("h"); hf.setAccessible(true); List pl = (List) hf.get(w); pl.clear(); if (name.startsWith("b39-") || name.startsWith("b41-") || name.startsWith("b107-") || name.startsWith("b108-") || name.startsWith("b109-")) pl.add(player); } // batch 39: World.playerEntities for the real getClosestVulnerablePlayer
+    VillagerProbe.World.realPlayers = name.startsWith("b39-") || name.startsWith("b41-") || name.startsWith("b107-") || name.startsWith("b108-") || name.startsWith("b109-");
     player.bE.a = false; player.bE.d = false; // capabilities.disableDamage / isCreativeMode (the `creative` script op sets them)
     SeedMath.reset(seed * 7 + 5);
     double[][] vel = new double[ents.length][2];
@@ -391,8 +391,8 @@ public class VillageFightProbe {
           sv tg = ((sw) e).o(), rv = (sv) MobMoveProbe.field(sv.class, "i").get(e);
           Object tgo = b38up(name) && (e instanceof yn || e instanceof yh) ? ((td) e).bT() : tg; // batch 38: a legacy mob's target is EntityCreature.entityToAttack (getEntityToAttack), not the AI-task attack target
           row.append(",").append(index(ents, extraZombies, tgo)).append(",").append(index(ents, extraZombies, rv)).append(",[").append(draws(logs[i].log)).append("]");
-          if (name.startsWith("b108-")) row.append(",").append(e.K ? 1 : 0); // batch 108: Entity.isDead (a creeper that exploded)
-        } else if (name.startsWith("b108-")) row.append(",[").append(num(e.v)).append(",").append(num(e.w)).append(",").append(num(e.x)).append(",").append(MobMoveProbe.field(sa.class, "al").getBoolean(e) ? 1 : 0).append("]"); // batch 108: the player's motion and velocityChanged (a landed hit's knockback; nothing ticks the player)
+          if (name.startsWith("b108-") || name.startsWith("b109-")) row.append(",").append(e.K ? 1 : 0); // batch 108: Entity.isDead (a creeper that exploded)
+        } else if (name.startsWith("b108-") || name.startsWith("b109-")) row.append(",[").append(num(e.v)).append(",").append(num(e.w)).append(",").append(num(e.x)).append(",").append(MobMoveProbe.field(sa.class, "al").getBoolean(e) ? 1 : 0).append("]"); // batch 108: the player's motion and velocityChanged (a landed hit's knockback; nothing ticks the player)
         row.append("]");
       }
       row.append("],[");
@@ -1175,6 +1175,19 @@ public class VillageFightProbe {
     double[][] pc = {{52.5, 52.5}, {54.5, 52.5}};
     scenario("b108-creeper-otherdim", 1380, 120, "X", pc, new String[] {"0 dim off", "5 hit 0 1 1.0 player"});
     scenario("b108-creeper-same", 1381, 120, "X", pc, new String[] {"5 hit 0 1 1.0 player"});
+    // Batch 109 spcopy109 (names b109-*, the b108 layout): the legacy EntityCreature mobs (S spider, T cave spider, P zombie pigman) whose entityToAttack is a player in another WorldServer (`dim off`), or a dead
+    // one (`dead 1`), after the player's hit (EntityMob.attackEntityFrom / EntityPigZombie.attackEntityFrom store the damage source's entity). The player stands `d` blocks east, 1000 health.
+    difficulty = 2;
+    for (String kind : new String[] {"S", "T", "P"}) {
+      for (double d : new double[] {3, 8, 20, 60}) {
+        double[][] pp = {{52.5, 52.5}, {52.5 + d, 52.5}};
+        scenario("b109-" + kind + "-otherdim-" + (int) d, 1090 + (int) d, 200, kind, pp, new String[] {"0 dim off", "5 hit 0 1 1.0 player"});
+      }
+      double[][] ps = {{52.5, 52.5}, {60.5, 52.5}};
+      scenario("b109-" + kind + "-same-8", 1190, 200, kind, ps, new String[] {"5 hit 0 1 1.0 player"});
+      scenario("b109-" + kind + "-dead-otherdim-8", 1290, 200, kind, ps, new String[] {"0 dim off", "0 dead 1", "5 hit 0 1 1.0 player"});
+      scenario("b109-" + kind + "-otherdim-return", 1390, 200, kind, ps, new String[] {"0 dim off", "5 hit 0 1 1.0 player", "60 dim on"});
+    }
     blocks = new int[][] {};
   }
 }

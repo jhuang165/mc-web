@@ -119,7 +119,7 @@ export function awayCommands({ plan, world, rt, weather, tiles, entities, wanted
   // in the sample differences. `cmd` is what the commands changed in net; result() returns it as playerDelta. Bytecode-read: CommandEffect (am) only calls
   // EntityLivingBase.addPotionEffect (yz.c), removePotionEffect (yz.m) and clearActivePotions (yz.aP); no other away-reachable command (give, clear, xp, gamemode, enchant,
   // spawnpoint, achievement, tell, tellraw) touches health, the food stats or effects, so these are the only fields a command changes.
-  const cmd = { health: 0, food: 0, saturation: 0, exhaustion: 0 }, owned = new Set(), removed = new Set();
+  const cmd = { health: 0, food: 0, saturation: 0, exhaustion: 0, wear: [], fire: false }, owned = new Set(), removed = new Set();
   let shadowT = 0, prevVit = traceSamples[0]?.[5] ?? null, prevT = traceSamples[0]?.[0] ?? 0;
   const vitals = () => [shadowSv.health, shadowSv.food, shadowSv.saturation, shadowSv.exhaustion];
   // Batch 43: the first time a command's effect (instant damage, a ticking wither) takes the shadow to 0 health, the death is recorded where and when it happened: the tick, the traced
@@ -139,6 +139,13 @@ export function awayCommands({ plan, world, rt, weather, tiles, entities, wanted
     if (!(n > 0)) return;
     shadowT += n;
     shadowSv.hurtTicks = Math.max(0, (shadowSv.hurtTicks | 0) - n);
+    // b109 spcopy109: the fire a strike set burns down on the shadow as Entity.onEntityUpdate does for the player: 1 damage (onFire) whenever the counter is a multiple of 20. Port-read: the shadow
+    // cannot know whether he stands in water, which would put it out.
+    if (cmd.fire) for (let i = 0; i < n && shadowSv.fire > 0 && shadowSv.health > 0; i++) {
+      shadowSv.hurtTicks = Math.max(0, (shadowSv.hurtTicks | 0) - 1);
+      if (shadowSv.fire % 20 === 0) tracked(() => shadowSv.damage(1, "burning"));
+      shadowSv.fire--;
+    }
     const active = shadowSv.effects.active;
     for (const [id, e] of [...active]) {
       if (owned.has(id)) {
@@ -253,7 +260,7 @@ export function awayCommands({ plan, world, rt, weather, tiles, entities, wanted
   // left on him with the time they have left, and the ones they took away that are still gone at the end.
   function playerDelta() {
     const add = [...owned].map((id) => shadowSv.effects.get(id)).filter(Boolean).map((e) => ({ id: e.id, duration: e.duration, amplifier: e.amplifier }));
-    return { health: cmd.health, food: cmd.food, saturation: cmd.saturation, exhaustion: cmd.exhaustion, add, remove: [...removed].filter((id) => !shadowSv.effects.has(id)) };
+    return { health: cmd.health, food: cmd.food, saturation: cmd.saturation, exhaustion: cmd.exhaustion, ...(cmd.wear.length ? { wear: cmd.wear.map((w) => ({ ...w })) } : {}), ...(cmd.fire && shadowSv.fire > 0 ? { fire: shadowSv.fire } : {}), add, remove: [...removed].filter((id) => !shadowSv.effects.has(id)) };
   }
   function applyChange(prev, next) {
     const before = tally(prev), after = tally(next), inv = shadowSv.inventory;
@@ -340,7 +347,26 @@ export function awayCommands({ plan, world, rt, weather, tiles, entities, wanted
     // b108 spcopy108 (bytecode-read yg.n -> sa.a(ro, F), uq.e): a mob whose target is the placer in another dimension reaches his coordinates and hits him: EntityMob.attackEntityAsMob calls
     // the target's attackEntityFrom with no world test, so the damage lands on the player in his own dimension. `fn(shadowSv)` runs the hit on the shadow at this tick (armor, hurt window and
     // difficulty as for a command's damage); the health change joins the commands' net `cmd.health` (the return applies it) and a death is recorded as for a command's. `difficulty`: the run's.
-    shadowStrike(fn, difficulty) { syncShadow(state.ran); if (Number.isInteger(difficulty)) shadowSv.difficulty = difficulty; cmd.struck = true; return tracked(() => fn(shadowSv)); },
+    // b109 spcopy109 (executed, spcopy109-hit-reference.json; yg.n through yq.n, yl.n, xy.n): the same hit also wears the armor (InventoryPlayer.damageArmor), sets the player alight for a burning
+    // zombie's hit (Entity.fire, 2 x difficulty seconds), adds Wither (wither skeleton, 200 ticks) or Poison (cave spider, 7 s Normal / 15 s Hard). The armor wear is recorded as the damage calls the
+    // hit made (`cmd.wear`, replayed on the live pieces at the return), the fire as the shadow's counter (`cmd.fire`, which burns down on the shadow, see ageTo) and an effect the hit added joins
+    // `owned` like a command's, so it ticks on the shadow and goes back through playerDelta.add. Knockback is not carried: the live player's motion in this run is gone.
+    shadowStrike(fn, difficulty) {
+      syncShadow(state.ran);
+      if (Number.isInteger(difficulty)) shadowSv.difficulty = difficulty;
+      cmd.struck = true;
+      const inv = shadowSv.inventory, fire0 = shadowSv.fire | 0, before = new Map([...shadowSv.effects.active].map(([id, e]) => [id, { ...e }]));
+      inv.damage = function (i, amount, keep) { // own property over the prototype's method; deleted below
+        const piece = i >= 36 && i < 40 ? this.getStack(i)?.id : undefined, r = Object.getPrototypeOf(this).damage.call(this, i, amount, keep);
+        if (piece !== undefined) { const w = cmd.wear.find((x) => x.slot === i && x.id === piece && !!x.keep === !!keep); if (w) w.amount += amount; else cmd.wear.push({ slot: i, id: piece, amount, keep: !!keep }); }
+        return r;
+      };
+      try { return tracked(() => fn(shadowSv)); } finally {
+        delete inv.damage;
+        if ((shadowSv.fire | 0) > fire0) cmd.fire = true;
+        for (const [id, e] of shadowSv.effects.active) { const was = before.get(id); if (!was || e.amplifier !== was.amplifier || e.duration > was.duration) { owned.add(id); removed.delete(id); } }
+      }
+    },
     cartRun: (cart) => { if (cart.command?.command) execute(cart.command, cartCommandPosition(cart), cart.id); else if (cart.command) cart.command.successCount = 0; },
     result() {
       syncShadow(Infinity);
@@ -364,6 +390,9 @@ export function applyPlayerDelta(survival, d) {
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   for (const id of d.remove ?? []) survival.effects.remove(id);
   for (const e of d.add ?? []) survival.effects.add(e);
+  // b109 spcopy109: the armor wear a mob's hit made on the shadow (InventoryPlayer.damageArmor), on the piece that is still the same item, and the fire it set (the larger counter stays).
+  for (const w of d.wear ?? []) if (survival.inventory.getStack(w.slot)?.id === w.id && survival.inventory.damage(w.slot, w.amount, w.keep)) survival.broken = w.id;
+  if (d.fire > 0) survival.fire = Math.max(survival.fire | 0, d.fire);
   if (survival.health > 0) {
     const health = Math.fround(survival.health + d.health);
     if (health <= 0) { survival.hurtTicks = 0; survival.protection = 0; survival.damage(survival.health + 1, "magic"); } else survival.health = clamp(health, 0, survival.maxHealth);
