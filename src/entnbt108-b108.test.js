@@ -14,6 +14,10 @@ import { stackName } from "./item-names.js";
 import { placeHeldBlock } from "./block-placement-simulation.js";
 import { breakPlayerBlock } from "./block-break-simulation.js";
 import { itemFromOriginalRaw } from "./region-import.js";
+import { craftingResult, smeltingResult, burnTime, FUELS } from "./survival.js";
+import { makeStack } from "./inventory.js";
+import { NATIVE_RECIPES } from "./native-recipes-data.js";
+import { nativeOfStack, hasRawStack } from "./native-recipes.js";
 
 // Executed on the 1.7.10 classes: tools/probes/Entnbt108RawProbe.java.
 const REF = readFileSync(new URL("../public/research/entnbt108-raw-reference.jsonl", import.meta.url), "utf8").trim().split("\n").map((l) => JSON.parse(l));
@@ -98,4 +102,64 @@ test("planks drop the whole metadata as native BlockWood.damageDropped (executed
   }
   assert.deepEqual(breakAt(7, 3).map((d) => [d.id, d.damage]), [[7, 3]]); // jungle planks no longer drop oak
   assert.deepEqual(breakAt(19, ref(35, 20).damageDropped).map((d) => [d.id, d.damage]), [[19, 4]]); // wool 20 breaks into yellow wool
+});
+
+// Executed CraftingManager (tools/probes/Entnbt108RecipeProbe.java): the recipe list and 109 grids, most holding a Damage the port has no variant for.
+const RECIPE_ROWS = readFileSync(new URL("../public/research/entnbt108-recipes-reference.jsonl", import.meta.url), "utf8").trim().split("\n").map((l) => JSON.parse(l));
+
+test("the generated recipe table is the executed list", () => {
+  assert.equal(NATIVE_RECIPES.length, RECIPE_ROWS.filter((r) => r.kind === "recipe" && (r.class === "afh" || r.class === "afi")).length);
+});
+
+test("grids with a raw-Damage stack craft what the executed CraftingManager makes of them", () => {
+  const crafts = RECIPE_ROWS.filter((r) => r.kind === "craft");
+  let raw = 0;
+  for (const r of crafts) {
+    const size = 3, cells = new Array(9).fill(null);
+    r.cells.forEach((c, i) => {
+      if (!c) return;
+      const m = itemFromOriginalRaw(c[0], c[1]);
+      cells[Math.floor(i / r.w) * size + (i % r.w)] = makeStack(m.id, 1, m.damage, undefined, m.rawDamage ? { rawDamage: m.rawDamage } : undefined);
+    });
+    const got = craftingResult(cells, size), n = got ? nativeOfStack(got) : null;
+    assert.deepEqual(got ? [n[0], got.count, n[1]] : null, r.result, r.name);
+    if (hasRawStack(cells)) raw++;
+  }
+  assert.ok(raw > 70, `${raw} raw grids`);
+});
+
+test("a tool pair past its maximum repairs with the raw numbers and keeps the result past the maximum as rawDamage", () => {
+  const sword = (d) => { const m = itemFromOriginalRaw(276, d); return makeStack(m.id, 1, m.damage, undefined, m.rawDamage ? { rawDamage: m.rawDamage } : undefined); };
+  const got = craftingResult([sword(5000), sword(5000), null, null], 2);
+  assert.equal(got.damage, 1561);
+  assert.equal(got.rawDamage, 8361);
+  const ok = craftingResult([sword(1000), sword(1200), null, null], 2); // an ordinary pair is unchanged
+  assert.equal(ok.rawDamage, undefined);
+});
+
+// Executed FurnaceRecipes.getSmeltingResult and TileEntityFurnace.getItemBurnTime (tools/probes/Entnbt108SmeltProbe.java).
+const SMELT_ROWS = readFileSync(new URL("../public/research/entnbt108-smelt-reference.jsonl", import.meta.url), "utf8").trim().split("\n").map((l) => JSON.parse(l));
+const stackFor = (id, damage) => { const m = itemFromOriginalRaw(id, damage); return m && makeStack(m.id, 1, m.damage, undefined, m.rawDamage ? { rawDamage: m.rawDamage } : undefined); };
+
+test("a raw-Damage stack smelts and burns as the executed furnace classes say", () => {
+  let checked = 0;
+  for (const r of SMELT_ROWS.filter((x) => x.id !== undefined)) {
+    const s = stackFor(r.id, r.damage);
+    if (!s) continue;
+    assert.equal(!!smeltingResult(s), !!r.smelt, `smelt ${r.id}:${r.damage}`);
+    assert.equal(burnTime(s), r.burn, `burn ${r.id}:${r.damage}`);
+    checked++;
+  }
+  assert.ok(checked > 100);
+  assert.equal(smeltingResult(stackFor(349, 5)), null); // raw fish with Damage 5 does not smelt, 0 and 1 do
+  assert.ok(smeltingResult(stackFor(349, 1)));
+  assert.ok(smeltingResult(stackFor(17, 5))); // log 5 smelts (FurnaceRecipes wildcards its block entries)
+});
+
+test("every item the executed sweep says burns has its burn time in the table", () => {
+  const live = (id) => itemFromOriginalRaw(id, 0)?.id;
+  for (const r of SMELT_ROWS.filter((x) => x.sweep !== undefined)) {
+    const id = live(r.sweep);
+    if (id !== undefined) assert.equal(FUELS[id] ?? 0, r.burn, `item ${r.sweep}`);
+  }
 });

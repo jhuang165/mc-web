@@ -30,6 +30,7 @@ import { installBookItems, bookCloneResult, ITEM_WRITABLE_BOOK } from './books.j
 import { stepStuckArrows } from "./stuck-arrows.js";
 import { installNetherItems, installNetherMaterials, installNetherRecipes, installNetherSmelting, netherCraftingResult } from './nether-blocks.js';
 import { applyNativeNames } from './item-names.js';
+import { hasRawStack, nativeCraftingResult, smeltsNatively } from './native-recipes.js'; // b108 entnbt108
 import { installFoodItems, installFoodRecipes, foodCraftingResult } from './food-items.js';
 import { queueKnockBack } from './player-knockback.js';
 import { attackedAtOf, hitPoseSource } from './death-throw.js';
@@ -524,8 +525,12 @@ export function ingredients(recipe) {
 // repair with a 5% bonus before any recipe is consulted.
 export function craftingResult(cells, size) {
   const filled = cells.filter(Boolean), [a, b] = filled, max = a && ITEMS[a.id]?.durability;
-  if (filled.length === 2 && a.id === b.id && a.count === 1 && b.count === 1 && max)
-    return makeStack(a.id, 1, Math.max(0, max - (max - a.damage + max - b.damage + Math.floor((max * 5) / 100))));
+  if (filled.length === 2 && a.id === b.id && a.count === 1 && b.count === 1 && max) {
+    // b108 entnbt108: the repair sums the native Damage (a stack past its maximum keeps it as rawDamage); the result is not clamped to the maximum (executed: two swords at 5000 make 8361).
+    const left = Number.isInteger(a.rawDamage) && a.rawDamage > 0 ? a.rawDamage : a.damage, right = Number.isInteger(b.rawDamage) && b.rawDamage > 0 ? b.rawDamage : b.damage;
+    const k = Math.max(0, max - (max - left + max - right + Math.floor((max * 5) / 100)));
+    return k > max ? makeStack(a.id, 1, max, undefined, { rawDamage: k }) : makeStack(a.id, 1, k);
+  }
   const dyedArmor = leatherDyeResult(cells);
   if (dyedArmor) return dyedArmor;
   const maps=mapsCraftingResult(cells,size);if(maps)return maps; // RecipesMapCloning / RecipesMapExtending
@@ -533,6 +538,10 @@ export function craftingResult(cells, size) {
   if (clonedBook) return makeStack(clonedBook.id, clonedBook.count, 0, undefined, clonedBook);
   const fireworks = fireworksResult(cells);
   if (fireworks) return fireworks;
+  if (hasRawStack(cells)) { // b108 entnbt108: the executed CraftingManager table on native ids and Damage (native-recipes.js) instead of the port's id-only matchers
+    const n = nativeCraftingResult(cells, size, ITEMS);
+    return n ? makeStack(n.id, n.count, n.damage, undefined, n.rawDamage ? { rawDamage: n.rawDamage } : undefined) : null;
+  }
   const food=foodCraftingResult(cells,size);if(food)return makeStack(food.id,food.count,food.damage);
   const population=populationCraftingResult(cells,size);
   if(population)return makeStack(population.id,population.count,population.damage);
@@ -589,13 +598,18 @@ export const FUELS = {
 // TileEntityFurnace.getItemBurnTime: a lava bucket burns 20000 ticks and, like every
 // Item with a container item, leaves the empty bucket behind when it is used up.
 FUELS[342] = 20000;
+// b108 entnbt108: TileEntityFurnace.getItemBurnTime (apg.a) over every registered item (executed sweep, entnbt108-smelt-reference.jsonl): Material.wood blocks burn 300 (the wooden
+// stairs, fence gate, trapdoor, pressure plate, note block, jukebox, daylight sensor), a wooden slab 150, a blaze rod 2400. These were missing from the table.
+for (const id of [87, 91, 92, 93, 95, 96, 1167, 1168, 1110, 1177, 1178, 1129]) FUELS[id] = 300;
+FUELS[1165] = 150;
+FUELS[387] = 2400;
 Object.assign(FUELS, COLORED_FUELS); // block of coal: 16000
 const CONTAINER_ITEMS = { 342: 340 };
 const clamp = (v, min, max, fallback) =>
   Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : fallback;
 export const burnTime = (s) => (s ? FUELS[s.id] || 0 : 0);
 export const smeltingResult = (s) => {
-  const r = s && SMELTING[s.id];
+  const r = s && smeltsNatively(s) && SMELTING[s.id]; // b108 entnbt108: a raw-Damage raw fish does not smelt (FurnaceRecipes compares the Damage)
   return !r ? null : Array.isArray(r) ? makeStack(r[0], 1, r[1]) : makeStack(r);
 };
 // Saves before 0.7 kept one aggregate count and remaining durability per item.
