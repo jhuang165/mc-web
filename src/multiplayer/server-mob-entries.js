@@ -158,7 +158,15 @@ export class SharedMobTracker extends MobTracker {
   }
   // b106 mpobjects106: the entry's place in the entity loop. A rider is skipped by the loop (ahb.h 323..360: `sa.m != null` and the mount still carries it -> continue) and updated by its
   // mount's update (ahb.g(mount) updates the rider after it), whatever its own list position: its place is its mount's (a mount outside this tracker leaves the rider's own).
-  slotOf(en) { let s = en.seq, e = en.entry.e; for (let n = 0; n < 8 && e.ridingEntity; n++) { const m = this.entries.get(e.ridingEntity); if (m === undefined) break; s = m.seq; e = e.ridingEntity; } return s; }
+  // b107 mpobjects107: a mount outside the tracker (a boat, a cart) has its place in the world's order (`placeOf`, EntityWorld.orderSeqs): the rider stands just after the last tracked entity listed at or before it.
+  slotOf(en) { let s = en.seq, e = en.entry.e; for (let n = 0; n < 8 && e.ridingEntity; n++) { const m = this.entries.get(e.ridingEntity); if (m === undefined) { const o = this.outsideSlot(e.ridingEntity); if (o !== null) s = o; break; } s = m.seq; e = e.ridingEntity; } return s; }
+  outsideSlot(mount) {
+    const f = this.placeOf, o = f === undefined ? undefined : f(mount);
+    if (o === undefined) return null;
+    let best = 0;
+    for (const [e, en] of this.entries) { const q = f(e); if (q !== undefined && q <= o && en.seq > best) best = en.seq; }
+    return best + 0.5;
+  }
   flush() {} // the server half only: the packets leave through `queued()`
   // b89 mobpackets89: World.spawnEntityInWorld -> onEntityAdded -> EntityTracker.addEntityToTracker makes the entry at the spawn, before the mob's first update (bytecode-read:
   // ahb.d(sa) appends to loadedEntityList and calls the world access's onEntityCreate, mn.a(sa) -> new my(...) and updatePlayerList). The port makes it in the tracker pass after the
@@ -209,7 +217,7 @@ export class SharedMobTracker extends MobTracker {
     eachValue96(this.watchers, (w) => { if (w.joining || w.peek?.()) (look ??= []).push(w); });
     eachValue96(this.entries, (en) => {
       const entry = en.entry;
-      if ((entry.e.equipment || entry.gear) && entry.checkGear()) (this.gearNow ??= new Map()).set(entry.e, -1); // b106 mpobjects106: its S04 is sent at the start of its own update (ServerMobs.beforeMob notes the slot)
+      if ((entry.e.equipment || entry.gear) && (this.updates === undefined || this.updates(entry.e)) && entry.checkGear()) (this.gearNow ??= new Map()).set(entry.e, -1); // b107 mpobjects107: a mob the loop skips (removedNow, outside the ticking window) never runs sv.h this tick: no check, the change waits for its next update. b106 mpobjects106: its S04 is sent at the start of its own update (ServerMobs.beforeMob notes the slot)
       if (look === null) return;
       for (let k = 0; k < look.length; k++) if (this.slotOf(en) > look[k].seq && !entry.set.has(look[k])) { entry.pre = snapOf(entry.e); /* b89 mobpackets89: the effects copied too (S1D) */ this.pres.push(entry); break; }
     });
