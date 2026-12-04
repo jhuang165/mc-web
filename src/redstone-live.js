@@ -329,10 +329,31 @@ export class LiveRedstone extends RedstoneWorld {
       }
       if (o === SENSOR) {
         if ((sensorTotal ??= this.hooks.totalTime?.() ?? this.time) % 20 === 0) this.refreshSensor(p.x, p.y, p.z); // b88 tiles88: TileEntityDaylightDetector.updateEntity gates on getTotalWorldTime (apa.h -> ahb.I), the host's total time
-      } else if (o === TRIPWIRE) {
+      }
+    }
+    // b108 path108 (Executed, tools/probes/PlateTiming108Probe.java): a plate or string powers inside the pressing entity's own step (Entity.moveEntity -> sa.I -> onEntityCollidedWithBlock),
+    // in the tick that entity moved onto it; the old scan here, before the entity walk, saw the entity one tick late. With the tile loop deferred the live tick's entity walk
+    // comes next, so the scan waits for updateTileEntities (after the walk, before the tile entities, as World.updateEntities orders them).
+    if (deferTiles) this.senseLater = true;
+    else this.senseEntities();
+  }
+  // The tile-entity loop of World.updateEntities: the entities' own steps (the plates and strings they press) come first.
+  updateTileEntities() {
+    if (this.senseLater) { this.senseLater = false; this.senseEntities(); }
+    super.updateTileEntities();
+  }
+  // Idle plates and strings: re-sensed from the entities' boxes (see endTick).
+  senseEntities() {
+    for (const [, p] of this.watched) {
+      if (!this.loaded(p.x, p.y, p.z)) continue;
+      const orig = this.getBlock(p.x, p.y, p.z), o = this.watchIds.get(this.world.get(p.x, p.y, p.z));
+      if (o !== p.orig || orig !== p.orig) continue;
+      if (o === TRIPWIRE) {
         // Only an entity that calls Entity.func_145775_I touches the string (a stuck arrow or a thrown snowball does not).
-        if ((this.getBlockMetadata(p.x, p.y, p.z) & 1) === 0 && this.getEntities("collider", [p.x, p.y, p.z, p.x + 1, p.y + 1, p.z + 1]).length) this.collide(p.x, p.y, p.z);
-      } else if (this.getBlockMetadata(p.x, p.y, p.z) === 0) {
+        // b108 path108 (Bytecode-read, sa.I): the cells are those the box shrunk by 0.001 overlaps, a grazing box (a mob 0.0000001 over the cell line) does not touch the string.
+        const c = 0.001;
+        if ((this.getBlockMetadata(p.x, p.y, p.z) & 1) === 0 && this.getEntities("collider", [p.x + c, p.y + c, p.z + c, p.x + 1 - c, p.y + 1 - c, p.z + 1 - c]).length) this.collide(p.x, p.y, p.z);
+      } else if (o !== SENSOR && this.getBlockMetadata(p.x, p.y, p.z) === 0) {
         // b107 path107 (Bytecode-read, ajd): an idle plate has no onBlockAdded or random sensing, only Entity.func_145775_I's call with the cells the
         // colliding entity's box (shrunk 0.001) overlaps. A stuck arrow or an ender crystal in the sensing box never calls it, so alone it cannot press the plate.
         const c = 0.001;
