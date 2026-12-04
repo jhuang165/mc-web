@@ -16,7 +16,8 @@
 - Port-read: `stackNbt` writes `rawDamage` over `reverse.get(id).damage`; `inventory.js` `read` keeps `rawDamage` through `validRawDamage`; `item-durability.js` breaks a tool at `damage > durability`, so the clamped damage plus rawDamage behaves as native until the stack is damaged (natively also broken by the next use).
 
 ## Verification
-- `node --test --test-concurrency=2 src/entnbt107-b107.test.js src/entnbt107-hang-b107.test.js src/entnbt106-items-b106.test.js src/entnbt105-b105.test.js`: see the final run recorded below.
+- `node --test --test-concurrency=2 src/entnbt107-b107.test.js src/entnbt107-hang-b107.test.js src/entnbt106-items-b106.test.js src/enchantment-effects.test.js src/mob-equipment.test.js src/tiles106-b106.test.js src/zero-stacks.test.js`: 42 tests, 42 pass (the four tests that failed in a wider run were my own deleted `const max` line in `dropEquipment`, restored).
+- Related runs: 117 files naming region-import, mob-equipment, itemStackFromNbt, rawDamage or readGear (1361 tests, the 4 failures above only); 81 files naming hanging, ItemFrame or Painting (1028 tests, 1028 pass).
 - Fails-without-the-fix: `region-import.js` and `mob-equipment.js` restored from HEAD -> all four tests of `entnbt107-b107` fail; `region-import.js` restored -> `entnbt107-hang-b107` fails.
 - No `npm run build` (no new imports).
 
