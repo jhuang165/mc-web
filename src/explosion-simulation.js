@@ -5,6 +5,7 @@ import { isFrozen, liveOrder } from "./saved-order.js"; // b62: an unloaded chun
 import { explosionReaches } from "./ring-events.js";
 import { drainKnockback } from "./player-knockback.js";
 import { WITHER_PROOF_INTERNAL, skullResistance } from "./wither-boss.js";
+import { holdExplosionPops, releaseExplosionPops } from "./explosion-pops.js"; // b109 support109
 import { explosionBlocks, explosionOutcome, explosionResistance, explosionImpact, explodeTnt, primeTnt, TNT_Y_OFFSET } from "./explosion.js";
 import { JavaRandom } from "./java-random.js";
 import { fireballRows, rocketRows, eyeRows, hookRows, knotRows, blastRow, blastNear, runBlastRows } from "./explosion-extras.js"; // b82 spblast82, b83 blastorder83: one list in the native order
@@ -259,6 +260,7 @@ export function applyExplosion(state, request, hooks = {}) {
   sound("random.explode", { volume: 4, pitch: explosion.pitch, position: { x, y, z } });
 
   const changes = [];
+  holdExplosionPops(world, explosion.pops); // b109 support109: the cells the cascade popped spawn the stacks it drew, not a Math.random roll
   for (const block of explosion.broken) {
     const key = block.x + "," + block.y + "," + block.z;
     const furnace = survival.furnaces[key], chest = survival.chests[key], dispenser = survival.dispensers?.[key], pistonMeta = world.getMeta(block.x, block.y, block.z);
@@ -298,6 +300,7 @@ export function applyExplosion(state, request, hooks = {}) {
       if (world.get(...head) === PISTON_HEAD && world.set(...head, 0)) changes.push([...head, PISTON_HEAD, 0]);
     }
   }
+  releaseExplosionPops(world);
   // Explosion.doExplosionB(flaming): the cells explodeBlocks chose get fire (flaming is ghast fireballs and beds; the ender crystal is not flaming, ender-crystal-mobs.js).
   for (const [fx, fy, fz] of explosion.fires) if (ignite(fx, fy, fz)) changes.push([fx, fy, fz, 0, FIRE]);
   for (const drop of explosion.drops)

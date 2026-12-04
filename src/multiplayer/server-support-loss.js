@@ -4,7 +4,7 @@
 //   sign (signShouldPop), stem / cake (popDrops: seeds or nothing), flower (flowerCanStay), crop and farmland (farmNeighbourChange), ladder (ladderSupported),
 //   snow layer (snowFalls: no drop) and carpet (carpetNeighbourChange). The block is removed with world.set, which notifies its own neighbours in turn, as in single player.
 // `drop(stacks, x, y, z)` is the dimension's block drop (ServerItems.stacksDrop, native spread); the dimension's own signs / skull tiles go through `dropTiles` on the cell change.
-import { LADDER, SNOW_LAYER, YELLOW_FLOWER, RED_FLOWER, DOUBLE_PLANT, TALL_GRASS, DEAD_BUSH, DEAD_SHRUB, FERN, LILY_PAD, BROWN_MUSHROOM, RED_MUSHROOM, isFlower } from '../world.js';
+import { LADDER, SNOW_LAYER, YELLOW_FLOWER, RED_FLOWER, DOUBLE_PLANT, TALL_GRASS, DEAD_BUSH, DEAD_SHRUB, FERN, LILY_PAD, BROWN_MUSHROOM, RED_MUSHROOM, VINE, COCOA, isFlower } from '../world.js';
 import { isSign, signShouldPop, signDrops } from '../signs.js';
 import { isStemCake, popDrops } from '../stems-cake.js';
 import { flowerCanStay } from '../flowers.js';
@@ -13,7 +13,9 @@ import { farmNeighbourChange, cropDrops } from '../farming.js';
 import { ladderSupported } from '../ladders.js';
 import { snowFalls } from '../snow.js';
 import { carpetNeighbourChange } from '../colored-blocks.js';
-import { populationPlantCanStay } from '../population-blocks.js'; // b107 support107
+import { populationPlantCanStay, vineMeta } from '../population-blocks.js'; // b107 support107
+import { FLOWER_POT, potContents, potDropEntry } from '../stone-utility.js'; // b109 support109
+import { takeExplosionPop } from '../explosion-pops.js'; // b109 support109
 import { populationDrops } from '../population-content.js'; // b107 support107
 import { fast105, LADDER_SIDES105 } from '../mpperf105-fast.js'; // b105 mpperf105
 
@@ -43,8 +45,22 @@ export function watchFluidSupport(world, fluids, drop) {
 const BUSH_LIKE = new Set([TALL_GRASS, DEAD_BUSH, DEAD_SHRUB, FERN, LILY_PAD, BROWN_MUSHROOM, RED_MUSHROOM]);
 function bushLoss(world, drop, x, y, z, b) {
   if (populationPlantCanStay(world, x, y, z, b)) return;
-  const meta = world.getMeta(x, y, z), stacks = b === TALL_GRASS ? cropDrops(TALL_GRASS) : populationDrops(b, meta) ?? [{ id: b, count: 1 }];
+  const meta = world.getMeta(x, y, z), stacks = takeExplosionPop(world, x, y, z) ?? (b === TALL_GRASS ? cropDrops(TALL_GRASS) : populationDrops(b, meta) ?? [{ id: b, count: 1 }]); // b109 support109: the stacks an explosion's cascade drew
   world.set(x, y, z, 0);
+  if (stacks?.length) drop(stacks, x, y, z);
+}
+
+// b109 support109: the vine, the cocoa pod and the flower pot (aoh, ajz, ald each declare onNeighborBlockChange a(ahb, int, int, int, aji); javap-checked; executed in support-reference-109.json).
+// Single player runs them in PopulationBlocks.neighbours; the server had none, so a vine, pod or pot whose support an explosion, piston or player removed stayed floating.
+// Vine: pops without a drop (quantityDropped 0), or sheds the faces that lost their wall (setBlockMetadataWithNotify flag 2: nobody is told). Cocoa: the beans, then setBlock(air, flag 2).
+// Pot: the pot, then the tile's item (breakBlock) on setBlockToAir.
+function vinePodPotLoss(world, drop, x, y, z, b) {
+  if (b === VINE && populationPlantCanStay(world, x, y, z, b)) { const nm = vineMeta(world, x, y, z); if (nm !== world.getMeta(x, y, z)) world.put(x, y, z, VINE, nm, true); return; } // put: no onChange, as flag 2 sends no neighbour update
+  if (b !== VINE && populationPlantCanStay(world, x, y, z, b)) return;
+  const meta = world.getMeta(x, y, z);
+  const stacks = b === VINE ? [] : takeExplosionPop(world, x, y, z) ?? populationDrops(b, meta) ?? [{ id: b, count: 1 }];
+  if (b === FLOWER_POT) { const held = potDropEntry(potContents(world, x, y, z)); if (held) stacks.push(held); }
+  if (b === COCOA) world.put(x, y, z, 0, 0, true); else world.set(x, y, z, 0); // BlockCocoa's setBlock(air, 0, 2) tells nobody
   if (stacks?.length) drop(stacks, x, y, z);
 }
 
@@ -57,6 +73,7 @@ export function watchSupportLoss(world, drop, farming = null) {
       const fx = x + dx, fy = y + dy, fz = z + dz, b = world.get(fx, fy, fz);
       if (b === DOUBLE_PLANT) { doublePlantLoss(world, drop, fx, fy, fz); continue; }
       if (BUSH_LIKE.has(b)) { bushLoss(world, drop, fx, fy, fz, b); continue; } // b108 support108
+      if (b === VINE || b === COCOA || b === FLOWER_POT) { vinePodPotLoss(world, drop, fx, fy, fz, b); continue; } // b109 support109
       if (isSign(b) && signShouldPop(world, fx, fy, fz)) { world.set(fx, fy, fz, 0); drop(signDrops(), fx, fy, fz); continue; }
       if (isStemCake(b)) { const pop = popDrops(world, fx, fy, fz); if (pop) { world.set(fx, fy, fz, 0); drop(pop, fx, fy, fz); } continue; }
       if (!isFlower(b) || flowerCanStay(world, FLOWERS, fx, fy, fz)) continue;

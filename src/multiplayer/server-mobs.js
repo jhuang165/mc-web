@@ -24,6 +24,7 @@ import { removedAtSpawn } from './server-properties.js'; // b69 serverprops
 import { EntityIds } from '../entity-ids.js';
 import { drainMobEvents } from '../living-simulation.js';
 import { explosionBlocks, explosionOutcome, explosionResistance, explosionImpact } from '../explosion.js';
+import { holdExplosionPops, releaseExplosionPops } from '../explosion-pops.js'; // b109 support109
 import { JavaRandom } from '../java-random.js';
 import { mobRows, nonLivingRows, tntRows, finishBlastRows } from '../explosion-simulation.js';
 import { blastNear, runBlastRows } from '../explosion-extras.js'; // b83 blastorder83
@@ -362,7 +363,9 @@ export class ServerMobs {
     finishBlastRows(state);
     const out = { list, ...explosionOutcome(world, list, size, weather.random, { smoking: ev.smoking !== false, flaming: !!ev.flaming, ...(ev.flaming ? { own: new JavaRandom(Math.floor(Math.random() * 2 ** 48)) } : {}), opaque: opaqueCube }) }; // b80 lead: Explosion's own unseeded Random (explosionRNG) for the fire roll, drawn from Math.random rather than explodeBlocks' Date.now default so seeded runs repeat // b66 mpsleep: a bed's blast is flaming (BlockBed: newExplosion(.., true, true)) // b63: a charged wither skull caps the resistance (explosion-simulation.js)
     this.s27 = { x, y, z, size, map: knock, list: ev.smoking !== false ? out.list : [] }; // WorldServer.newExplosion clears the affected list when !smoking, so the S27 carries no offsets
+    holdExplosionPops(world, out.pops); // b109 support109: popped crops, tall grass and cocoa pods spawn the stacks the cascade drew
     for (const b of out.broken) world.set(b.x, b.y, b.z, 0);
+    releaseExplosionPops(world);
     for (const [fx, fy, fz] of out.fires) world.set(fx, fy, fz, FIRE, true, 0); // Explosion.doExplosionB: flaming fire on the opaque floor, one in three
     for (const d of out.drops) items.spawn(makeStack(d.id, 1, d.damage || 0, undefined, d.tags), d.x, d.y, d.z, { delay: 10 }); // b82 pots82: tags carry a pot drop's rawDamage
     for (const at of out.released) this.mobs.spawnSilverfishAt?.(...at); // b67: BlockSilverfish.dropBlockAsItemWithChance in doExplosionB (explosion.js released)

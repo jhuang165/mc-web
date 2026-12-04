@@ -2,6 +2,7 @@ import {hash,COCOA,isCrop,cropAge,cropKind,CARROTS,POTATOES,HEIGHT} from './worl
 import {plantedBlock,rootDrops} from './crops.js';
 import {isStem,stemTick,stemCanFertilize,stemFertilized} from './stems-cake.js';
 import {JavaRandom} from './java-random.js';
+import {takeExplosionPop} from './explosion-pops.js'; // b109 support109
 import {ringRandomActive} from './streaming-ticks.js';
 export const RANDOM_TICK_CHANCE=3/4096;
 export function cropDrops(block,random=Math.random,meta=0){if(block===CARROTS||block===POTATOES)return rootDrops(block,cropAge(block,meta),n=>Math.floor(random()*n));if(block===39)return random()<1/8?[{id:309,count:1}]:[];if(!isCrop(block))return null;if(block<38)return[{id:309,count:1}];let seeds=0;for(let i=0;i<3;i++)if(Math.floor(random()*15)<=7)seeds++;return[{id:305,count:1},...(seeds?[{id:309,count:seeds}]:[])];}
@@ -16,7 +17,7 @@ export function farmNeighbourChange(world,x,y,z,random=Math.random){
  const out=[];
  for(const[dx,dy,dz]of NEIGHBOURS){
   const cx=x+dx,cy=y+dy,cz=z+dz,b=world.get(cx,cy,cz);
-  if(isCrop(b)&&![29,30].includes(world.get(cx,cy-1,cz))){const drops=cropDrops(b,random,world.getMeta(cx,cy,cz));world.set(cx,cy,cz,0);out.push({x:cx,y:cy,z:cz,old:b,now:0,drops});}
+  if(isCrop(b)&&![29,30].includes(world.get(cx,cy-1,cz))){const drops=takeExplosionPop(world,cx,cy,cz)??cropDrops(b,random,world.getMeta(cx,cy,cz));world.set(cx,cy,cz,0); /* b109 support109: an explosion's cascade drew the seeds already */out.push({x:cx,y:cy,z:cz,old:b,now:0,drops});}
   else if((b===29||b===30)&&world.solid(cx,cy+1,cz)&&world.get(cx,cy+1,cz)!==46){world.set(cx,cy,cz,2);out.push({x:cx,y:cy,z:cz,old:b,now:2,drops:[]});}
  }
  return out;

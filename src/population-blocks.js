@@ -4,6 +4,7 @@ import {cropDrops} from './farming.js';
 import {populationDrops} from './population-content.js';
 import {solidTopSurface} from './doors-panes.js';
 import {FLOWER_POT,potContents,potDropEntry} from './stone-utility.js';
+import {takeExplosionPop} from './explosion-pops.js'; // b109 support109
 import {touchRedstoneOre,randomTickRedstoneOre} from './redstone-ore.js';
 import {mushroomCanStay,mushroomSpread,isMushroom} from './plant-light.js';
 const sides=[[0,1],[-1,0],[0,-1],[1,0]];
@@ -42,14 +43,18 @@ export class PopulationBlocks{
   // The neighbour update of a cell that changed (World.notifyBlocksOfNeighborChange): onChange runs it; b107 support107: Fluids write with world.put, which skips onChange, so main.js
   // calls it from fluids.writers (water entering the lower half of a double plant must take the upper half with it, as setBlock's notification does).
   neighbours(x,y,z){const w=this.world;{
-    if(this.busy)return;this.busy=true;const changes=[];
-    try{for(const [a,b,c] of [[x,y,z],[x,y-1,z],[x,y+1,z],[x-1,y,z],[x+1,y,z],[x,y,z-1],[x,y,z+1]]){
-      const id=w.get(a,b,c);if(id===72&&populationPlantCanStay(w,a,b,c,id)){const nm=vineMeta(w,a,b,c);if(nm!==w.getMeta(a,b,c)){w.set(a,b,c,72,true,nm);changes.push([a,b,c,72,72]);}continue;}if(![39,69,72,73,75,76,79,83,84,LILY_PAD,FLOWER_POT].includes(id)||populationPlantCanStay(w,a,b,c,id))continue;
-      const m=w.getMeta(a,b,c),drops=id===39?cropDrops(39):populationDrops(id,m)??[{id,count:1}];
+    // b109 support109: a change made while a scan runs (a popped block's own removal) is queued and scanned after it, not dropped: BlockVine's neighbour rule makes a hanging vine chain
+    // fall block by block (executed: support-reference-109.json vinehang / vinechain), and the old busy guard stopped the chain at the first pop.
+    if(this.busy){(this.queue??=[]).push([x,y,z]);return;}this.busy=true;const changes=[];
+    try{for(let todo=[[x,y,z]];todo.length;){const [x,y,z]=todo.shift();for(const [a,b,c] of [[x,y,z],[x,y-1,z],[x,y+1,z],[x-1,y,z],[x+1,y,z],[x,y,z-1],[x,y,z+1]]){
+      const id=w.get(a,b,c);if(id===72&&populationPlantCanStay(w,a,b,c,id)){const nm=vineMeta(w,a,b,c);if(nm!==w.getMeta(a,b,c)){w.put(a,b,c,72,nm,true);changes.push([a,b,c,72,72]);}continue;} // BlockVine (aoh.e): the shed faces are a flag 2 write, nobody is told
+      if(![39,69,72,73,75,76,79,83,84,LILY_PAD,FLOWER_POT].includes(id)||populationPlantCanStay(w,a,b,c,id))continue;
+      const m=w.getMeta(a,b,c),drops=takeExplosionPop(w,a,b,c)??(id===39?cropDrops(39):populationDrops(id,m)??[{id,count:1}]); // b109 support109: the stacks an explosion's cascade drew
       if(id===FLOWER_POT){const held=potDropEntry(potContents(w,a,b,c));if(held)drops.push(held);} // b81: the tile's ItemStack(Item, 1, Data)
-      w.set(a,b,c,0);changes.push([a,b,c,id,0]);this.drop(drops,a,b,c);
+      if(id===73)w.put(a,b,c,0,0,true);else w.set(a,b,c,0); // BlockCocoa: setBlock(air, 0, 2) tells nobody; the others notify through onChange (queued above)
+      changes.push([a,b,c,id,0]);this.drop(drops,a,b,c);
       if(id===69&&!(m&8)&&w.get(a,b+1,c)===69){w.set(a,b+1,c,0);changes.push([a,b+1,c,69,0]);}
-    }}finally{this.busy=false;}
+    }if(this.queue?.length)todo.push(...this.queue.splice(0));}}finally{this.busy=false;this.queue=null;}
     if(changes.length)this.apply(changes);
   }}
 }
