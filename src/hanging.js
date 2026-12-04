@@ -252,33 +252,38 @@ export class Hanging {
   // EntityHanging.moveEntity/addVelocity: any movement breaks it (pistons, explosion pushes).
   push(e, dx, dy, dz) { if (!e.dead && dx * dx + dy * dy + dz * dz > 0) this.kill(e, null); }
 
-  toJSON() {
-    return this.entities.map((e) => ({
+  toJSON() { return this.entities.map((e) => this.recordOf(e)); }
+  recordOf(e) { // one entity's saved record (Chunk save: Entities list)
+    return ({
       kind: e.kind, dir: e.dir, tx: e.tx, ty: e.ty, tz: e.tz, x: e.x, y: e.y, z: e.z, art: e.kind === "painting" ? ARTS[e.art][0] : undefined,
       item: e.item ? structuredClone(e.item) : undefined, rotation: e.kind === "frame" ? e.rotation : undefined,
       dropChance: e.kind === "frame" && e.dropChance !== 1 ? e.dropChance : undefined,
       fire: Number.isInteger(e.fire) && e.fire !== 0 ? e.fire : undefined, // b84 cmdfix84
       ...keptBaseSave(e), // b88 entnbt88: Air, UUID, PortalCooldown and Dimension as read; EntityHanging.onUpdate never calls onEntityUpdate, so the cooldown stays
       invulnerable: e.invulnerable || undefined, // b86 summon86: Entity.writeToNBT writes Invulnerable for paintings and frames too (sa.e; ss, the painting tb and the frame st never override it, bytecode-read)
-    }));
+    });
   }
   withFire(e, r) { if (Number.isInteger(r.fire)) e.fire = Math.max(-32768, Math.min(32767, r.fire)); if (r.invulnerable === true) e.invulnerable = true; Object.assign(e, keptBaseRestore(r)); return e; } // b84 cmdfix84: Entity's Fire, kept as saved
   // Rebuild entities from saved records (old saves have none). Unknown arts become Kebab (readEntityFromNBT).
   load(records) {
     this.entities = [];
-    for (const r of Array.isArray(records) ? records : []) {
-      if (!r || !Number.isInteger(r.dir) || r.dir < -128 || r.dir > 127 || ![r.tx, r.ty, r.tz].every(Number.isInteger)) continue;
-      if (r.kind === "painting") {
-        const art = artIndex(r.art);
-        this.entities.push(this.withFire(this.make("painting", r.dir, r.tx, r.ty, r.tz, { art: art < 0 ? 0 : art }), r));
-      } else if (r.kind === "frame") {
-        this.entities.push(this.withFire(this.make("frame", r.dir, r.tx, r.ty, r.tz, {
-          item: r.item?.count ? structuredClone(r.item) : null, rotation: ((Number(r.rotation) || 0) % 4) | 0, // b94 entnbt94 (executed): EntityItemFrame keeps i % 4 with Java's sign (ItemRotation -1 saves as -1); the renderer's -90 * rotation turn handles it
-          dropChance: Number.isFinite(r.dropChance) ? r.dropChance : 1,
-        }), r));
-      }
-    }
+    for (const r of Array.isArray(records) ? records : []) { const e = this.fromRecord(r); if (e) this.entities.push(e); }
     return this;
+  }
+  // One saved record back to an entity (a new id from the counter), or null when it is not a valid record.
+  fromRecord(r) {
+    if (!r || !Number.isInteger(r.dir) || r.dir < -128 || r.dir > 127 || ![r.tx, r.ty, r.tz].every(Number.isInteger)) return null;
+    if (r.kind === "painting") {
+      const art = artIndex(r.art);
+      return this.withFire(this.make("painting", r.dir, r.tx, r.ty, r.tz, { art: art < 0 ? 0 : art }), r);
+    }
+    if (r.kind === "frame") {
+      return this.withFire(this.make("frame", r.dir, r.tx, r.ty, r.tz, {
+        item: r.item?.count ? structuredClone(r.item) : null, rotation: ((Number(r.rotation) || 0) % 4) | 0, // b94 entnbt94 (executed): EntityItemFrame keeps i % 4 with Java's sign (ItemRotation -1 saves as -1); the renderer's -90 * rotation turn handles it
+        dropChance: Number.isFinite(r.dropChance) ? r.dropChance : 1,
+      }), r);
+    }
+    return null;
   }
   static fromJSON(records, options) { return new Hanging(options).load(records); }
 }

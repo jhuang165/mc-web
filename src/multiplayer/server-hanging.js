@@ -53,6 +53,8 @@ export class ServerHanging {
     this.views = new Map(); // player id -> { known: Map(key -> JSON) }
     this.order = new WeakMap(); // b106 mpobjects106: World.loadedEntityList place of each hanging entity / knot and of each player view (one counter, `n`)
     this.n = 0;
+    this.parked = []; // b108 mpobjects108: { rec, x, z } saved with an unloaded column (see `unloadColumns`)
+    this.unloadedNow = new Set(); // keys whose entity left with its column this tick
     this.stamps = new Map(); // key -> place of a live entity, kept until its S13 is settled (the entity itself is gone by then)
   }
   get entities() { return this.h.entities; }
@@ -63,7 +65,7 @@ export class ServerHanging {
   }
   addPlayer(p) { this.stampAll(); this.views.set(p.id, { known: new Map(), seen: new Set(), ref: null, late: [], stamp: ++this.n }); }
   removePlayer(p) { this.views.delete(p.id); }
-  save() { return this.h.toJSON(); }
+  save() { return [...this.h.toJSON(), ...this.parked.map(q => q.rec)]; }
   owns(e) { return this.h.entities.includes(e); }
 
   // ---- placing, clicking, breaking ----
@@ -139,7 +141,32 @@ export class ServerHanging {
     }
     return false;
   }
+  // b108 mpobjects108 (bytecode-read apx.d = Chunk.onChunkUnload: loaded = false, tile entities removed, `ahb.b(List)` = unloadEntities appends each entity list to unloadedEntityList; ahb.h
+  // removes them from loadedEntityList and calls onEntityRemoved before the update loop, so the tracker's S13 goes into the player's cache and is flushed by that player's update in the
+  // same tick; the entity was written with the chunk (Entities list) and is read back on a later load as a NEW entity: new id, tickCounter1 0, appended to loadedEntityList). Only where the
+  // dimension has a residency model (`world.tickResident`, server-residency.js; off by default and Overworld only): a hanging entity in a column that is not resident is saved aside and leaves
+  // the world (targets, explosions, pistons, the tracker); when its column is resident again it is rebuilt from its record. Leash knots (EntityLeashKnot is an EntityHanging too) follow
+  // their mob registry and are not unloaded.
+  resident(x, z) { const f = this.host.world?.tickResident; return !f || f(Math.floor(x), Math.floor(z)); }
+  unloadColumns() {
+    this.unloadedNow.clear();
+    if (!this.host.world?.tickResident) return;
+    if (this.parked.length) {
+      const back = [], keep = [];
+      for (const q of this.parked) (this.resident(q.x, q.z) ? back : keep).push(q);
+      this.parked = keep;
+      for (const q of back) { const e = this.h.fromRecord(q.rec); if (e) this.h.entities.push(e); } // a new id, a fresh counter and a place at the end of the list
+    }
+    const stay = [];
+    for (const e of this.h.entities) {
+      if (e.dead || this.resident(e.x, e.z)) { stay.push(e); continue; }
+      this.parked.push({ rec: this.h.recordOf(e), x: e.x, z: e.z });
+      this.unloadedNow.add('h' + e.id);
+    }
+    if (stay.length !== this.h.entities.length) this.h.entities = stay;
+  }
   tick() {
+    this.unloadColumns();
     if (!this.h.entities.length) return;
     this.h.tick(this.host.world, { active: e => this.active(e) });
     this.drops();
@@ -172,7 +199,7 @@ export class ServerHanging {
     const due = view.late ?? [], later = [], same = [];
     for (const key of gone) {
       const at = this.stamps.get(key), removed = !live.has(key);
-      if (removed && at !== undefined && at < view.stamp) same.push(key); else later.push(key);
+      if (this.unloadedNow.has(key) || (removed && at !== undefined && at < view.stamp)) same.push(key); else later.push(key);
     }
     view.late = later;
     for (const key of due) if (!view.known.has(key)) hdel.push(key);
