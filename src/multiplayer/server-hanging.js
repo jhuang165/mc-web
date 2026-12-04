@@ -15,6 +15,7 @@
 import { Hanging, PAINTING_ITEM, FRAME_ITEM, ARTS, hangingArrowTargets } from '../hanging.js';
 import { hitSide } from '../hanging-interaction.js';
 import { TRACKER_LIMIT } from '../entity-tracker.js';
+import { setVehicleInfo } from './server-cart-track.js'; // b107 console107: the packets /netstat counts for an hset record
 import { fast88 } from '../mpperf88-fast.js'; // b88 mpperf88
 import { useEntityInReach } from './use-entity-reach.js'; // b76 mpcauldron76
 import { VIEW_DISTANCE } from './server-chunks.js';
@@ -35,6 +36,12 @@ export function knotRecord(k, id) {
   return { k: 'k' + id, id, p: 'S0E', t: 77, x: Math.floor(c.x * 32), y: Math.floor(c.y * 32), z: Math.floor(c.z * 32), data: 0 };
 }
 export const knotCentre = k => (k.summoned ? { x: k.px, y: k.py, z: k.pz } : { x: k.x + 0.5, y: k.y + 0.5, z: k.z + 0.5 });
+// b107 console107: what an `hset` record stands for in /netstat (net-packet-ids.js hangRecords): the first send is the tracker's spawn, a later one an S1C of the changed frame entries.
+export function markHang(record, prevJson) {
+  let info = { hang: true, join: true };
+  if (prevJson !== undefined) { const a = JSON.parse(prevJson).meta, b = record.meta; info = { hang: true, join: false, item: JSON.stringify(a?.[0]?.[2]) !== JSON.stringify(b?.[0]?.[2]), rot: a?.[1]?.[2] !== b?.[1]?.[2] }; }
+  setVehicleInfo(record, info); return record;
+}
 export class ServerHanging {
   // `host` is the ServerVehicles' host (world, players, items, mobs, leads); `ids` its EntityIds; `saved` what save() wrote.
   constructor(host, ids, saved = null) {
@@ -171,6 +178,15 @@ export class ServerHanging {
     for (const key of due) if (!view.known.has(key)) hdel.push(key);
     for (const key of same) hdel.push(key);
   }
+  // b107 console107 (bytecode-read my.b(mw), mn.a(mw, apx)): the spawn records a respawned player's new entry is sent for each painting, frame and knot in range of `pos` whose chunk is in `cols`
+  // (a Set of local "x,z" keys, null = any). Nothing is stored: for /netstat only (the player's client keeps its copies).
+  respawnRows(pos, cols = null) {
+    const range = this.host.rules ? Math.min(160, this.host.rules.trackerLimit) : HANG_RANGE, out = [];
+    const add = (x, z, record) => { if (Math.abs(x - pos.x) <= range && Math.abs(z - pos.z) <= range && (!cols || cols.has(`${Math.floor(x / 16)},${Math.floor(z / 16)}`))) out.push(markHang(record(), undefined)); };
+    for (const e of this.h.entities) if (!e.dead) add(e.x, e.z, () => hangingRecord(e));
+    for (const k of this.host.mobs?.mobs?.knotList ?? []) { if (k.dead) continue; const c = knotCentre(k); add(c.x, c.z, () => knotRecord(k, this.knotIds.get(k) ?? 0)); }
+    return out;
+  }
   // One `hset` / `hdel` delta for each player (their own packet fields to merge into `p.vehPackets`). Called after the tick; a dead entity has left `entities`.
   track(playerOf) {
     const live = this.h.entities.filter(e => !e.dead).map(e => ({ key: 'h' + e.id, x: e.x, z: e.z, record: () => hangingRecord(e), o: e }));
@@ -194,7 +210,7 @@ export class ServerHanging {
         if (!view.known.has(t.key) && !this.sent(id, t)) continue; // b103: not tracked yet and the column was not sent
         const record = t.record(), json = JSON.stringify(record);
         seen.add(t.key);
-        if (view.known.get(t.key) !== json) { view.known.set(t.key, json); hset.push(record); }
+        if (view.known.get(t.key) !== json) { markHang(record, view.known.get(t.key)); view.known.set(t.key, json); hset.push(record); }
       }
       const gone = [];
       for (const key of [...view.known.keys()]) if (!seen.has(key)) { view.known.delete(key); gone.push(key); }
@@ -219,7 +235,7 @@ export class ServerHanging {
       if (!known.has(t.key) && !this.sent(id, t)) continue; // b103: not tracked yet and the column was not sent
       const record = t.record(), json = JSON.stringify(record);
       seen.add(t.key);
-      if (known.get(t.key) !== json) { known.set(t.key, json); hset.push(record); }
+      if (known.get(t.key) !== json) { markHang(record, known.get(t.key)); known.set(t.key, json); hset.push(record); }
     }
     const gone = [];
     if (known.size !== seen.size) known.forEach((_, key) => { if (!seen.has(key)) { known.delete(key); gone.push(key); } }); // every known key was seen when the sizes match

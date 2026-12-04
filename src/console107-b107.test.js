@@ -43,3 +43,48 @@ test("each step of the respawn stream counts the spawns of the chunks it sent", 
   assert.equal(per[0][0] + per[0][1] > 0, true, "the player's own chunk (first of the spiral) counts the nearby zombie and orb at the first S26");
   assert.ok(mobTicks.at(-1)[1] > 0, "the zombie five chunks away is counted on a later tick than the respawn tick");
 });
+
+import { writePackets } from "./multiplayer/net-packet-ids.js";
+const recs = (m) => writePackets(m, {}).map(([i]) => i);
+
+test("carts, boats, paintings, frames and knots: the respawner is counted their spawn packets, each on the tick of its chunk", () => {
+  const w = new World("b107-veh");
+  for (let x = 0; x <= 200; x++) for (let z = 0; z <= 200; z++) for (let y = 9; y <= 24; y++) w.put(x, y, z, y === 9 ? 3 : 0, 0, false);
+  for (let x = 60; x <= 66; x++) for (let y = 10; y <= 14; y++) w.put(x, y, 60, 1, 0, false);
+  w.spawn = () => ({ x: 64.5, y: 10, z: 64.5 });
+  const s = new DedicatedSimulation({}, { world: w, gameMode: "creative", mobs: true });
+  s.mobs.mobs.entities.length = 0;
+  const p = s.addPlayer("a", "ax", key(1)); p.position.copy({ x: 64.5, y: 10, z: 64.5 }); p.previous.copy(p.position);
+  const near = s.vehicles.carts.spawnEmpty({ x: 66.5, y: 10, z: 66.5 }), far = s.vehicles.boats.spawnBoat({ x: 64.5 + 16 * 2, y: 10, z: 66.5 });
+  assert.ok(near && far);
+  assert.ok(s.vehicles.hanging.h.use("frame", w, 61, 11, 60, 3).used);
+  assert.ok(s.vehicles.hanging.h.use("painting", w, 63, 11, 60, 3).used);
+  s.chunkViews.tick(); s.chunkViews.tick(); s.vehicles.tick();
+  const all = s.vehicles.respawnRows(p.position);
+  assert.equal(all.set.length, 2, "cart and boat");
+  assert.ok(all.hset.length >= 1, "the hanging entities");
+  const ids = recs({ type: "vehicles", ...all });
+  for (const id of [14, 28, 18]) assert.ok(ids.includes(id), `packet ${id}: ${ids}`);
+  assert.equal(all.hset.length, 2, "frame and painting");
+  assert.ok(ids.includes(16), `a painting sends S10: ${ids}`);
+  // each step of the stream counts its own chunks
+  const stream = startRespawnStream(s, p), per = [];
+  for (let n = 0; n < 300; n++) { if (!stepRespawnStream(stream).length) break; const r = respawnSpawnRows(s, p.id, stream.took); per.push(r.veh.set.length); }
+  assert.equal(per.reduce((a, b) => a + b, 0), 2, "each vehicle once");
+  assert.ok(per[0] >= 1 && per.findLastIndex((n) => n > 0) > 0, "the cart on the player's own chunk first, the boat two chunks away later");
+});
+
+test("a frame that changed while tracked counts an S1C of the changed entry, not a second spawn", () => {
+  const w = new World("b107-frame");
+  for (let x = 40; x <= 90; x++) for (let z = 40; z <= 90; z++) for (let y = 9; y <= 30; y++) w.put(x, y, z, y === 9 ? 3 : 0, 0, false);
+  for (let x = 60; x <= 66; x++) for (let y = 10; y <= 14; y++) w.put(x, y, 60, 1, 0, false);
+  w.spawn = () => ({ x: 64.5, y: 10, z: 64.5 });
+  const s = new DedicatedSimulation({}, { world: w, gameMode: "creative", mobs: true });
+  s.mobs.mobs.entities.length = 0;
+  const p = s.addPlayer("a", "ax", key(1)); p.position.copy({ x: 64.5, y: 10, z: 64.5 }); p.previous.copy(p.position);
+  assert.ok(s.vehicles.hanging.h.use("frame", w, 61, 11, 60, 3).used);
+  s.chunkViews.tick(); s.chunkViews.tick(); p.vehPackets = null; s.vehicles.tick();
+  assert.deepEqual(recs(p.vehPackets), [14, 28], "S0E then the whole S1C");
+  const e = s.vehicles.hanging.h.entities[0]; e.rotation = 3; p.vehPackets = null; s.vehicles.tick();
+  assert.deepEqual(recs(p.vehPackets), [28], "only an S1C");
+});

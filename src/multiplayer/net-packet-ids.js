@@ -244,6 +244,18 @@ const vehicleRecords = (row) => {
   if (!out.length) out.push([28, C[28] - 1 + 1 + 5]); // only a watched field changed (hit, damage, display, lit, fuse): one int entry
   return out;
 };
+// b107 console107 (bytecode-read S10 `fk`, S0E, my.b(mw)): an `hset` record of `vehicles`. A new track costs a painting's S10 (id, title string, x / y / z / direction ints: C[16] is the empty-title frame), an item
+// frame's S0E (type 71, data = direction: the velocity shorts only above 0) then its whole-watcher S1C (item slot 2, rotation slot 3), a leash knot's S0E (type 77, no watcher: EntityHanging has none).
+// A frame that changed while tracked is an S1C of the changed entries (server-hanging.js `markHang`). A record nothing marked counts nothing (the port's own re-sends).
+const hangRecords = (r) => {
+  const info = vehicleInfo(r);
+  if (!info?.hang) return [];
+  if (!info.join) return info.item || info.rot ? [[28, C[28] + (info.item ? 1 + itemSize(r.meta?.[0]?.[2]) : 0) + (info.rot ? 2 : 0)]] : [];
+  if (r.p === 'S10') return [[16, C[16] - 1 + stringSize(r.title)]];
+  const out = [[14, C[14] + (r.data > 0 ? 6 : 0)]];
+  if (r.t === 71) out.push([28, C[28] + 1 + itemSize(r.meta?.[0]?.[2]) + 2]);
+  return out;
+};
 /** b92 console92: the records of the tracker packet kinds an entry released (strings, or { type }); a 'meta' is an S1C of one byte entry (the burning flag); b93: { type: 'strings', bytes } an S1C of changed string entries. Used for carts a viewer holds whose row did not change. */
 export const kindRecords = (kinds) => { const out = []; for (const p of list(kinds)) { const k = typeof p === 'string' ? p : p?.type; if (k === 'meta') out.push([28, C[28] - 1 + 1 + 2]); else if (k === 'strings') out.push([28, C[28] - 1 + 1 + (p.bytes | 0)]); else if (POSITION[k]) out.push(POSITION[k]); } return out; };
 // b92 console92: the `ents` rows of dispEnts (primed TNT, fireballs, skulls, a golem's snowball) are the port's per-tick snapshot; natively each is ONE entity the tracker spawns once (S0E, then the
@@ -371,7 +383,7 @@ const CLIENT_PACKETS = {
   chunkUnload: (m, ctx) => list(m.columns).map((c) => [33, unload(c, ctx)]),
   chunkBulk: (m, ctx) => bulks(m.columns, ctx),
   mobs: (m, ctx) => mobRecords(m.packets, ctx),
-  vehicles: (m, ctx) => [...list(m.set).flatMap(vehicleRecords), ...queueDestroys(ctx, list(m.del).length - (m.delLate | 0), false), ...queueDestroys(ctx, m.delLate | 0, true)], // b94 console94: `delLate` ids of `del` had waited a tick already
+  vehicles: (m, ctx) => [...list(m.set).flatMap(vehicleRecords), ...list(m.hset).flatMap(hangRecords), ...queueDestroys(ctx, list(m.del).length - (m.delLate | 0), false), ...queueDestroys(ctx, m.delLate | 0, true)], // b94 console94: `delLate` ids of `del` had waited a tick already
   dispEnts: (m, ctx) => [...dispEntRecords(m, ctx), ...objectRecords(m.trk, ctx)], fishHooks: (m) => each(14, m.hooks, () => C[14] + 6), // S0E (a hook's data is its angler: three shorts follow)
   pistonTiles: (m) => each(36, m.events, () => C[36]), crack: (m) => each(37, m.cracks, () => C[37]), aux: (m) => each(40, m.events, () => C[40]),
   sound: (m) => each(41, m.sounds, (s) => C[41] - 1 + stringSize(s?.name ?? s?.n ?? s?.sound ?? '')), // S29: string name, int x, y, z, float volume, byte pitch

@@ -8,6 +8,6 @@
 export function respawnSpawnRows(sim, id, cols = null) {
   const keys = cols ? new Set(cols.map(([x, z]) => `${x},${z}`)) : null;
   const p = sim.players.get(id);
-  if (!p || (p.dimension | 0) !== 0) return { mobs: [], objs: [] };
-  return { mobs: sim.mobs.respawnPackets(id, p.position, keys), objs: sim.objectTracker.respawnRows(id, 0, p.position, keys) };
+  if (!p || (p.dimension | 0) !== 0) return { mobs: [], objs: [], veh: { set: [], hset: [] } };
+  return { mobs: sim.mobs.respawnPackets(id, p.position, keys), objs: sim.objectTracker.respawnRows(id, 0, p.position, keys), veh: sim.vehicles.respawnRows(p.position, keys) }; // b107 console107: carts and boats (S0E, S1C, S12), paintings (S10), frames (S0E, S1C), knots (S0E)
 }

@@ -202,7 +202,7 @@ export async function createDedicatedServer({ port = 8089, bind = '127.0.0.1', t
     return w;
   };
   const sweepWatch = (ws) => { if (ws.netWatch?.memory.size) for (const [packetId, bytes] of watchSweep(mobWatch(ws))) simulation.admin.netStats.write(packetId, bytes); };
-  const countRespawnSpawns = (ws, rows, w) => { for (const m of [{ type: 'mobs', packets: rows.mobs }, { type: 'dispEnts', trk: rows.objs }]) for (const [packetId, bytes] of writePackets(m, { self: ws.netId, watch: w })) simulation.admin.netStats.write(packetId, bytes); }; // b106 console106, b107 console107
+  const countRespawnSpawns = (ws, rows, w) => { for (const m of [{ type: 'mobs', packets: rows.mobs }, { type: 'dispEnts', trk: rows.objs }, { type: 'vehicles', ...rows.veh }]) for (const [packetId, bytes] of writePackets(m, { self: ws.netId, watch: w })) simulation.admin.netStats.write(packetId, bytes); }; // b106 console106, b107 console107
   const send = (ws, message) => {
     if (ws.readyState !== WebSocket.OPEN) return;
     if (message.type === 'chat' && ws.settingsId !== undefined && !settingsChatDelivered(simulation.players.get(ws.settingsId), message)) return; // b72 mpsettings: S02 chat filter (chat visibility)
