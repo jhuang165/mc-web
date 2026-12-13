@@ -96,10 +96,15 @@ test("block light: torches light the volume at the fixed point, walls stop it, a
   assert.equal(light.blockAt(8, 11, 5), 11);
   assert.equal(light.blockAt(5, 11, 25), 0);
   for (let y = 0; y < 40; y++) world.set(7, y, 5, STONE, false);
-  light.touch(0, STONE); light.refresh(100);
+  // The throttle scales with the last real flood duration. Pin its input so a
+  // loaded test runner cannot change when the next refresh becomes eligible.
+  light.lastMs = 60;
+  light.touch(0, STONE); light.refresh(119);
+  assert.equal(light.floods, 1, "still throttled at 119 ticks");
+  light.refresh(120);
   assert.ok(light.blockAt(9, 11, 5) < 11, "the wall shadows the cells behind it");
   assert.equal(light.floods, 2);
-  light.touch(0, STONE); light.refresh(101);
+  light.touch(0, STONE); light.refresh(121);
   assert.equal(light.floods, 2, "throttled");
 });
 
@@ -171,9 +176,11 @@ test("a burning furnace emits block light 13 in the away run; a cold one does no
   let burning = [];
   const light = new AwayBlockLight(world, [{ x: 0, z: 0 }], () => burning);
   assert.equal(light.blockAt(6, 11, 5), 0, "cold");
+  light.lastMs = 1; // exercise the minimum interval independently of CPU speed
   burning = ["5,11,5"]; light.refresh(100);
   assert.equal(light.blockAt(6, 11, 5), 12, "lit: 13 at the furnace, one less beside it");
   assert.equal(light.blockAt(5, 11, 5), 13);
+  light.lastMs = 1;
   burning = []; light.refresh(200);
   assert.equal(light.blockAt(6, 11, 5), 0, "out again");
 });
