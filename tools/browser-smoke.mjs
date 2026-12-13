@@ -30,19 +30,23 @@ try {
   await page.addInitScript(() => performance.setResourceTimingBufferSize(5000));
   await page.goto(server.resolvedUrls.local[0], { waitUntil: "commit" });
   await text("Singleplayer").waitFor();
+  const titleMs = await page.evaluate(() => Math.round(performance.now()));
+  // The title can appear before the independent animation strips and panorama
+  // have finished loading. Count those requests consistently across machines.
+  await page.waitForLoadState("networkidle");
   const boot = await page.evaluate(() => {
     const entries = performance.getEntriesByType("resource");
     return {
-      titleMs: Math.round(performance.now()), resources: entries.length,
+      resources: entries.length,
       bytes: entries.reduce((n, e) => n + e.transferSize, 0),
       bundles: entries.filter(e => /\/atlas-[a-f0-9]+\.json$/.test(e.name)).length,
       blockRequests: entries.filter(e => e.name.includes("/blocks/")).length,
     };
   });
-  console.log("Cold start at 20 Mbps, 80 ms", boot);
+  console.log("Cold start at 20 Mbps, 80 ms", { titleMs, ...boot });
   // Use request counts as the deterministic CI budget. CPU speed varies by runner.
   assert.equal(boot.bundles, 1);
-  assert.ok(boot.blockRequests < 25 && boot.resources < 100, "unexpected atlas fan-out");
+  assert.ok(boot.blockRequests <= 40 && boot.resources <= 100, "unexpected atlas fan-out");
   await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
 
   try {
@@ -121,7 +125,15 @@ try {
     await page.evaluate(() => window.restoreWrites());
     await click("Retry Save and Quit");
     await text("Singleplayer").waitFor();
+    // Exercise the static-host fallback on the way back into the same world.
+    let fallback = false;
+    await page.route("**/atlas-*.json", route => {
+      fallback = true;
+      return route.fulfill({ status: 503, body: "Unavailable" });
+    });
     await page.reload({ waitUntil: "commit" });
+    await text("Singleplayer").waitFor();
+    assert.ok(fallback, "missing-bundle recovery was not exercised");
     await click("Singleplayer");
     await page.locator(".mc-slot-content").getByText("New World", { exact: true }).click({ force: true });
     await click("Play Selected World");
