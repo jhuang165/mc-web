@@ -238,6 +238,8 @@ export function generateJavaWorld(world) {
   // Computes the cached biome array of ring chunks ahead of the random-tick rolls that read them (a pure function of the seed, so the
   // values are the same whenever it runs). `chunks` are [cx, cz] in world chunk coordinates; stops once `budgetMs` has passed.
   world.warmBiomes = (chunks, budgetMs = 3) => {
+    // Superflat has one constant biome and no chunk sampler to warm.
+    if (typeof manager.cachedChunk !== "function") return 0;
     const end = performance.now() + budgetMs, ox = world.originX >> 4, oz = world.originZ >> 4;
     let done = 0;
     for (const [cx, cz] of chunks) {

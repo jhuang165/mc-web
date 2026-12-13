@@ -76,7 +76,7 @@ class DirtySet extends Set {
 }
 
 export class VoxelScene {
-  constructor(container) {
+  constructor(container, { useDefaultAtlas = false } = {}) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "high-performance" });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
     this.renderer.setSize(innerWidth, innerHeight);
@@ -103,7 +103,7 @@ export class VoxelScene {
     this.sky = new Sky();
     this.clouds = new Clouds(this.lighting, CLOUD_HEIGHT);
     this.scene.add(this.clouds.depth, this.clouds.mesh);
-    this.textures = createBlockAtlas();
+    this.textures = createBlockAtlas(useDefaultAtlas);
     bindTerrainAtlas(this.textures); // item sprites of the blocks map read this atlas (item-atlas.js)
     this.textures.setMaxTextureSize(this.renderer.capabilities?.maxTextureSize); // GL_MAX_TEXTURE_SIZE for the Stitcher (HD packs, terrain-layout.js)
     // An HD pack re-stitched the block atlas: every chunk mesh holds the old uvs, so all are meshed again (the mesh workers get the new layout with their next job).

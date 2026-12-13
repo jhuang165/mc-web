@@ -14,13 +14,15 @@
     "agent:codex": "node tools/start-codex.mjs",
     "agent:claude": "claude",
     "music:fetch": "node tools/fetch-music-streams.mjs",
-    "lang:fetch": "node tools/fetch-lang.mjs"
+    "lang:fetch": "node tools/fetch-lang.mjs",
+    "test:browser": "node tools/browser-smoke.mjs"
   },
   "dependencies": {
     "three": "^0.180.0",
     "ws": "8.22.1"
   },
   "devDependencies": {
+    "playwright-core": "1.58.2",
     "vite": "^6.3.5"
   }
 }

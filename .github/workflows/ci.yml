@@ -16,3 +16,5 @@ jobs:
       - run: npm test
       - run: python3 -m unittest discover -s tools -p 'test_memory_bridge.py'
       - run: npm run build
+      - run: npx playwright-core install --with-deps --only-shell chromium
+      - run: npm run test:browser

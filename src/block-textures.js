@@ -1,3 +1,4 @@
+import {bootAssets} from "./boot-assets.js";
 import {flatBlockItem,HOPPER_BLOCK,HOPPER_ITEM_URL} from "./flat-block-items.js";
 import {versioned,unversioned} from './media-version.js';
 import {requestAsset,retryAsset,retryUrl} from './asset-requests.js';
@@ -240,7 +241,7 @@ export function tileAtUv(u,v){const x=Math.floor(u*ATLAS_WIDTH),y=Math.floor((1-
 // A resource pack tile may be larger than 16 px (HD) or an animation strip (width x n*width): the atlas keeps its 16 px cells and draws the first square frame, scaled.
 function frameSize(source){return Math.max(1,Math.min(source.width||16,source.height||16));}
 function image(name){const url=versioned('/media/1.7.10/'+name+'.png');return retryAsset(attempt=>requestAsset(()=>new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i);i.onerror=()=>reject(new Error('Texture missing: '+name));i.src=retryUrl(url,attempt);})));}
-export function createBlockAtlas(){
+export function createBlockAtlas(useDefaultAtlas=false){
  const canvas=document.createElement('canvas');canvas.width=ATLAS_WIDTH;canvas.height=ATLAS_HEIGHT;const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.imageSmoothingEnabled=false;
  // The GL textures are DataTextures filled from exactly decoded PNG pixels (atlas-texels.js); the 2D canvas below only feeds icons and the fallback.
  let AW=ATLAS_WIDTH,AH=ATLAS_HEIGHT;const exact=new Map(),tsz=name=>TILE_SIZES[TILES.indexOf(name)]??TILE_SIZE;
@@ -270,11 +271,11 @@ export function createBlockAtlas(){
  // Block tile animation (batch 17): a tile whose png is a strip with a ".png.mcmeta" animation section animates as
  // TextureAtlasSprite.updateAnimation does (texture-animation.js, probed). `shown` is the frame index drawn per tile name.
  const shown=new Map();let anims=new Map(),animToken=0,lastTick=0;
- async function loadAnimations(){
+ async function loadAnimations(bundle){
   const token=++animToken,next=new Map();
   await Promise.all(TILES.filter(n=>!CHEST_FACES[n]).map(async n=>{
    const img=images.get('blocks/'+n);if(!img||!(img.height>=2*img.width))return;
-   const text=await fetchMcmeta(unversioned(versioned('/media/1.7.10/blocks/'+n+'.png')));if(text==null)return;
+   const text=bundle?.['blocks/'+n+'.png.mcmeta'] ?? await fetchMcmeta(unversioned(versioned('/media/1.7.10/blocks/'+n+'.png')));if(text==null)return;
    try{const meta=parseAnimationMcmeta(text);if(meta)next.set(n,new SpriteAnimation(spriteFrames(meta,img.width,img.height)));}catch(e){console.warn('blocks/'+n+'.png.mcmeta: '+e.message);}
   }));
   if(token!==animToken)return;
@@ -360,10 +361,35 @@ function iconRaw(id,damage=0){syncCanvases();/* RenderBlocks.renderBlockAsItem: 
   const url=c.toDataURL();icons.set(key,url);return url;
  }
  setIconResolver(icon);
- const ready=Promise.all([...TILES.filter(n=>!CHEST_FACES[n]).map(n=>'blocks/'+n),...CHEST_ICON_TEXTURES,'blocks/grass_side_overlay','colormap/grass','colormap/foliage',...TILES.filter(n=>n.startsWith('leaves_')).map(n=>'blocks/'+n+'_opaque')].map(async n=>{images.set(n,n.startsWith('colormap/')?colormapSource(await image(n),images.get(n),m=>console.warn(m)):await image(n));const e=await exactPng(n);if(e)exact.set(n,e);else exact.delete(n);})).then(()=>{redraw();return loadAnimations();});
- // Resource pack refresh: re-read every image (versioned url, so the service worker's new overrides are fetched) and redraw in place.
  const names=()=>[...TILES.filter(n=>!CHEST_FACES[n]).map(n=>'blocks/'+n),...CHEST_ICON_TEXTURES,'blocks/grass_side_overlay','colormap/grass','colormap/foliage',...TILES.filter(n=>n.startsWith('leaves_')).map(n=>'blocks/'+n+'_opaque')];
- async function reload(){const nextExact=new Map(),next=new Map(await Promise.all(names().map(async n=>{const img=n.startsWith('colormap/')?colormapSource(await image(n),images.get(n),m=>console.warn(m)):await image(n),e=await exactPng(n);if(e)nextExact.set(n,e);return[n,img];})));images.clear();for(const[k,v]of next)images.set(k,v);exact.clear();for(const[k,v]of nextExact)exact.set(k,v);anims=new Map();shown.clear();redraw();await loadAnimations();}
+ // Decode the same PNG for canvas icons and straight-alpha GPU pixels. A
+ // selected pack or refresh must always go through the worker's individual URLs.
+ async function loadTile(name,bundle){
+  const encoded=bundle?.[name+'.png'];
+  if(encoded){
+   try{
+    const img=new Image();
+    img.src='data:image/png;base64,'+encoded;
+    const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
+    const [,pixels]=await Promise.all([img.decode(),name.startsWith('colormap/')?null:decodePng(bytes)]);
+    return [img,pixels];
+   }catch{ /* Recover a bad entry from its original URL. */ }
+  }
+  return [await image(name),await exactPng(name)];
+ }
+ async function populate(bundle){
+  const nextExact=new Map();
+  const next=await Promise.all(names().map(async name=>{
+   const [img,pixels]=await loadTile(name,bundle);
+   if(pixels)nextExact.set(name,pixels);
+   return [name,name.startsWith('colormap/')?colormapSource(img,images.get(name),m=>console.warn(m)):img];
+  }));
+  images.clear();for(const[k,v]of next)images.set(k,v);
+  exact.clear();for(const[k,v]of nextExact)exact.set(k,v);
+  anims=new Map();shown.clear();redraw();await loadAnimations(bundle);
+ }
+ const ready=useDefaultAtlas?bootAssets().then(populate):populate();
+ const reload=()=>populate();
  const api={texture,terrain,canvas,setMaxTextureSize(n){if(n>0&&n!==terrainLayoutState().maxSize&&setTerrainSizes(packSizes(),{maxSize:n,mip:mipLevels}))relayoutApply();},ready,reload,animate,setUploader(u){const old=uploader;uploader=u;return old;},icon,setBiome(value){biome=value;},get biome(){return biome;},get leavesOpaque(){return opaque;},setOpaqueLeaves(v){opaque=!!v;redraw();},setFiltering(levels,aniso,max=1){const a=Math.max(1,Math.min(aniso,max)),changed=levels!==mipLevels;mipLevels=levels;for(const t of[texture,terrain])if(t.anisotropy!==a){t.anisotropy=a;t.needsUpdate=true;}if(changed)redraw();}};
  return api;
 }

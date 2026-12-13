@@ -13,11 +13,21 @@ npm run dev
 
 Node 20.19+ and a browser with WebGL 2 and Web Locks (HTTPS or localhost) are required. Build with `npm run build`; output is `dist/`.
 
+## Playing and saving
+
+The current checkout targets local singleplayer. Choose **Singleplayer → Create New World** to start Survival. The default landscape streams terrain as you travel. World options also include Superflat, Large Biomes and Amplified. See [remaining gaps](public/research/remaining-gaps.md) for the latest implementation notes and limitations.
+
+Worlds live in this browser profile on this origin. Only one tab can write them at a time. Use **Export World** in the pause menu to download a browser backup or a Java 1.7.10 ZIP with conversion notes. Use **Import** in the world list to restore a backup.
+
+**Save and Quit to Title** waits for the final write. If storage is full, keep the tab open and choose **Download Backup**. Check that the JSON file downloaded, free up space and choose **Retry Save and Quit**. Closing the tab can lose changes since the last successful save.
+
 ## Browser multiplayer
 
-The title screen’s Multiplayer button connects browsers to an always-on Creative world on ledoge0 (Tailscale required). Movement, building, chat and player presence are server-authoritative; the first milestone has a 128 × 128 border and eight-player limit. Containers, mobs, Survival and dimensions are still separate work. See [setup, deployment, protocol choice and limits](public/research/multiplayer.md). Start the Node service with `npm run server` after setting `MC_WEB_TOKEN`.
+Multiplayer is paused. The title screen disables the Multiplayer button and Open to LAN stays local. The repository includes a dedicated server and a browser client with a custom protocol. See the [multiplayer notes](public/research/multiplayer.md) for background. Older deployment notes describe previous sessions.
 
-## Current implementation
+## Earlier release notes
+
+These entries describe features and limitations at the time of each release.
 
 Version **0.32.0** loads saved edits only as columns enter range, stores entity/container/pending-tick payloads per column, and prevents stale saves from competing tabs with one writable app per origin. Export now offers Java 1.7.10 ZIP saves (`level.dat` + Anvil regions), alongside the browser backup and explicit conversion notes. Runtime payloads still hydrate globally; full Java save parity remains unfinished. Native village/temple candidate decisions and stronghold positions are researched and replayed against the installed JDK; their buildings/population are still missing. See [streaming](public/research/streaming.md) and [structures](public/research/structures.md).
 
@@ -89,7 +99,12 @@ The creative picker, camera/terrain generation, AI and several interactions rema
 npm test
 npm run test:bridge
 npm run build
+npm run test:browser
 ```
+
+The browser check uses installed Google Chrome locally and a Playwright Chromium headless shell in CI. It starts a loopback preview of `dist/` with a fresh browser profile. It measures cold startup at 20 Mbps and 80 ms latency, checks the request count, then tests movement, rendering, storage failure, backup, retry and reload. Run `WALK_SECONDS=60 npm run test:browser` for a longer walk across streamed chunks with frame timings and JS heap samples. These are observations for the machine running the test. Heap samples include allocations awaiting garbage collection.
+
+Production builds group the default block textures and animation metadata in a content-hashed file. Selected resource packs and in-place refreshes still use individual URLs. A missing bundle falls back to the original files.
 
 The suite includes regression coverage against 3,344 unchanged-original-tool cases. Optional research commands need a JDK and network access:
 

@@ -372,6 +372,7 @@ import { seedRingChest } from "./ring-chests.js";
 import { applyTiles } from "./tile-sync.js";
 import { wrapMobHooks, wrapRandomTickLight, residentOnly } from "./headless-env.js";
 import { startLoading, setStage, STAGES, loadingScreen, downloadTerrainScreen, errorScreen, nextPaint, nextFrame, SpawnAreaLog } from "./loading-screen.js";
+import { saveExitScreen } from "./save-exit.js";
 import { gameOverScreen, exportScreen, notesScreen, signEditHost } from "./modal-dialogs.js";
 import { NOTES } from "./notes-content.js";
 import { runSteps, taskPause } from "./steps.js";
@@ -1177,7 +1178,7 @@ async function persist(columns = []) {
     await writeWorldShelf(worlds, localStorage, storageKey, columns);
     return true;
   } catch {
-    toast("Device storage is unavailable or full. Export your world to keep a copy.");
+    if (!exiting) toast("Device storage is unavailable or full. Export your world to keep a copy.");
     return false;
   }
 }
@@ -1405,12 +1406,10 @@ async function renameWorld(record, name) {
   await persist();
 }
 
+let pendingSave = null, saveFailed = false, exiting = false;
 function save() {
   if (active?.remote) return;
   if (!active || !world || screen === "home") return;
-  // Streamed worlds store edits per column: only the columns edited since the last save are written.
-  const columns = world.streaming ? world.takeDirtyColumns().map((c) => ({ world: active.id, ...c })) : [];
-  world.beginColumnSave(columns);
   if (!world.streaming) active.edits = [...world.edits];
   if (world.streaming) active.editSequence = world.nextEditOrder;
   if (world.population) active.populatedColumns = world.saveClaimedColumns();
@@ -1478,6 +1477,9 @@ function save() {
   const i = worlds.findIndex((w) => w.id === shelved.id);
   if (i < 0) worlds.unshift(shelved);
   else worlds[i] = shelved;
+  // Only remove dirty marks after the synchronous snapshot has succeeded.
+  const columns = world.streaming ? world.takeDirtyColumns().map((c) => ({ world: active.id, ...c })) : [];
+  world.beginColumnSave(columns);
   const savingId = active.id, savingWorld = world, savingStorage = streamStorage;
   $("#save-label").textContent = "Saving…";
   const completion = persist(columns).then(ok => {
@@ -1487,10 +1489,13 @@ function save() {
       savingContainers.finishSave(containerSave,ok);
       if(containerResidency===savingContainers&&active?.id===savingId)savingContainers.pruneRecord(active);
     }
-    if (active?.id !== savingId) return;
+    if (active?.id !== savingId) return false;
+    saveFailed = !ok;
     saved = ok;
     $("#save-label").textContent = ok ? "Saved on this device" : "Export to save your changes";
+    return ok;
   });
+  pendingSave = completion;
   lastSave = elapsed;
   return completion;
 }
@@ -2123,6 +2128,7 @@ async function launch(record, prepared, { slice = false } = {}) {
     }
     performance.mark?.('trip:built');
     screen = "playing";
+    saveFailed = false;
     gui.hide();
     $("#hud").classList.remove("hidden");
     $("#vignette").classList.add("in-game");
@@ -2399,10 +2405,42 @@ function pause() {
   gui.show(menus.ingameMenu());
 }
 function goHome() { leaveToTitle(true); }
-function leaveToTitle(keep) {
+let leaveRecorded = false;
+async function leaveToTitle(keep) {
+  if (exiting) return;
+  if (!leaveRecorded) {
+    statsLive.leaveGame(); // Count the session once, even across retries.
+    leaveRecorded = true;
+  }
+  if (keep && active && !active.remote) {
+    exiting = true;
+    const record = active;
+    if (screen !== "dead") screen = "paused";
+    keys.clear();
+    if (document.pointerLockElement) document.exitPointerLock();
+    gui.show(saveExitScreen({}));
+    let committed = false;
+    try {
+      // A failed pause/autosave puts its dirty columns back. Wait for that
+      // before capturing the final snapshot, even when Quit is clicked fast.
+      await pendingSave;
+      committed = await save();
+    } catch (error) {
+      console.error("Could not save world", error);
+      pendingSave = null;
+    } finally { exiting = false; }
+    if (active !== record) return;
+    if (!committed) {
+      saveFailed = true;
+      gui.show(saveExitScreen({
+        failed: true, retry: goHome, backup: () => exportWorld(record),
+        back: () => screen === "dead" ? showGameOver() : gui.show(menus.ingameMenu()),
+      }));
+      return;
+    }
+  }
+  leaveRecorded = false;
   leaveMultiplayer();
-  statsLive.leaveGame(); // ServerConfigurationManager.playerLoggedOut
-  if (keep) save();
   lan.close();
   sounds.stopStreams(); // Minecraft.loadWorld(null): SoundHandler.stopSounds
   hideBedScreen();
@@ -4497,8 +4535,13 @@ document.addEventListener("pointerlockchange", () => {
   if (!document.pointerLockElement && screen === "playing" && !lockFallback && (document.hasFocus() || options.pauseOnLostFocus !== false))
     pause();
 });
-window.addEventListener("beforeunload", () => {
-  if (active) save();
+window.addEventListener("beforeunload", (event) => {
+  if (!active || active.remote || screen === "home") return;
+  if (!exiting) save();
+  if (exiting || saveFailed) {
+    event.preventDefault();
+    event.returnValue = true;
+  }
 });
 window.addEventListener(
   "wheel",
@@ -4696,7 +4739,7 @@ function animate(now) {
     fpsTime = elapsed;
   }
   // Minecraft.isGamePaused: the game menu stops the world unless the LAN server is public (lan.js).
-  const running = () => screen !== "dead" && !gamePaused({ screen, multiplayer: !!multiplayer, lanPublic: lan.public, guiId: gui.screen?.id, statsLoading: statsLoad.loading(gui.screen?.id, performance.now()), chat: chatOpen, sleeping: bedSleep.sleeping, container: !!containerView, modal: !$("#modal").classList.contains("hidden") }); // screen-pause.js: GuiScreen.doesGuiPauseGame per screen
+  const running = () => screen !== "dead" && !gamePaused({ screen, multiplayer: !!multiplayer, lanPublic: lan.public, guiId: gui.screen?.id, statsLoading: statsLoad.loading(gui.screen?.id, performance.now()), chat: chatOpen, sleeping: bedSleep.sleeping, container: !!containerView, modal: !$("#modal").classList.contains("hidden") }) && !exiting; // screen-pause.js: GuiScreen.doesGuiPauseGame per screen
   { const want = debug && debugChart; if (clientProfiler.enabled !== want) { clientProfiler.clear(); clientProfiler.enabled = want; } clientProfiler.section = ""; clientProfiler.sections.length = 0; clientProfiler.stamps.length = 0; clientProfiler.start("root"); } // Minecraft.runGameLoop: profiler on while Shift+F3
   tickMusic(dt);
   if (running()) {
@@ -4843,7 +4886,7 @@ function animate(now) {
     // particles keep ticking (the rest of the world waits on the death screen): at deathTime
     // 20 the client player, still 0.6 x 1.8 (onDeath's setSize runs on the server), goes up
     // in 20 "explode" from posY, which is its eye.
-    accumulator += dt;
+    if (!exiting) accumulator += dt;
     while (accumulator >= PHYSICS.tick) {
       gui.tick(); // GuiGameOver / GuiYesNo updateScreen: the 20-tick button delay counts these client ticks
       { const v = vehicleState(); if (tickDeathRide(v, deathTime)) applyVehicleState(v); } // b97 horse97: ahb.h's unlink of the dead rider, the tick after deathTime 20
@@ -5006,7 +5049,7 @@ async function boot(){try {
     try {const shelf=JSON.parse(localStorage.getItem(storageKey)||'[]');worlds=Array.isArray(shelf)?shelf:[];}catch{worlds=[];}
     try { worlds = await readWorldShelf(worlds); } catch (e) { worlds = []; worldsError = String(e?.message ?? e); }
   } else worlds = [];
-  scene = new VoxelScene($("#viewport"));
+  scene = new VoxelScene($("#viewport"), { useDefaultAtlas: !options.resourcePacks?.length });
   if (meshWorkersEnabled()) scene.setMeshPool(new MeshPool()); // column meshes in workers; ?meshWorkers=0 keeps them on the page thread
   scene.post.anaglyph = () => !!options.anaglyph; // GameSettings.anaglyph (options.txt anaglyph3d)
   scene.weather = weather;

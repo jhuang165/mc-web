@@ -56,3 +56,23 @@ test("the uv transform maps the texture's 0..1 window onto the flipped native re
   assert.equal(m.uniforms.mapST.value.z, ox);
   assert.deepEqual(applySpriteTransform(null, new THREE.Vector4()).toArray(), [1, 1, 0, 0]);
 });
+
+test("item sprites use the typed-array WebGL upload path and share the sheet", async () => {
+  const previous = globalThis.document;
+  const fetch = globalThis.fetch;
+  try {
+    globalThis.document = { createElement() {} };
+    globalThis.fetch = () => new Promise(() => {}); // inspect the sheet before the first asynchronous decode
+    const apple = itemAtlasTexture("/media/1.7.10/items/apple.png");
+    const bread = itemAtlasTexture("/media/1.7.10/items/bread.png");
+    assert.equal(apple.isDataTexture, true);
+    assert.ok(apple.image.data instanceof Uint8Array);
+    assert.equal(apple.source, bread.source);
+    assert.equal(apple.flipY, true);
+    assert.equal(apple.generateMipmaps, false);
+  } finally {
+    if (previous === undefined) delete globalThis.document;
+    else globalThis.document = previous;
+    globalThis.fetch = fetch;
+  }
+});

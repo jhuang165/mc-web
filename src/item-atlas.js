@@ -187,7 +187,11 @@ function sheetTexture(kind, name) {
   const a = getSheet(kind);
   let e = a.entries.get(name);
   if (!e) {
-    const tex = new THREE.Texture();
+    // The shared source is { data, width, height }. A plain Texture would
+    // select WebGL's DOM-image overload and fail when this sprite is drawn.
+    const tex = new THREE.DataTexture(null, 1, 1);
+    tex.flipY = a.texture.flipY;
+    tex.unpackAlignment = a.texture.unpackAlignment;
     tex.source = a.texture.source;
     tex.magFilter = tex.minFilter = THREE.NearestFilter;
     tex.userData.st = new THREE.Vector4(...transformOf(spriteUvOf(a.layout.cells.get(name), a.layout)));
