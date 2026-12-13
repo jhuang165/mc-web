@@ -62,6 +62,8 @@ test("ticksExisted counts on a corpse; a blocked tick does not move EntityAITask
   assert.equal(e.age, age + 4, "ticksExisted");
   assert.equal(Math.trunc(e.age) - (e.aiSkipped || 0), age - skipped, "the derived task count is where the last live tick left it");
   const h = world([{ ...horse(), growingAge: 0 }]), he = h.entities[0];
+  // A random grazing roll on this grass floor would block the very task under test.
+  setEntityRandom(he, new JavaRandom(82));
   tick(h, 2); corpse(he);
   const seen = [];
   const think = h.ai.think.bind(h.ai); h.ai.think = (m) => { think(m); seen.push(h.ai.brain(m).tasks.tickCount); };
