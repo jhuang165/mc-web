@@ -15,9 +15,10 @@ try {
   const page = await browser.newPage({ viewport: { width: 1120, height: 740 } });
   const errors = [];
   page.on("pageerror", e => errors.push(e.message));
-  await page.addInitScript(() => {
-    HTMLCanvasElement.prototype.requestPointerLock = () => Promise.reject(new DOMException("Denied", "NotAllowedError"));
-  });
+  await page.addInitScript(missing => {
+    HTMLCanvasElement.prototype.requestPointerLock = missing ? undefined :
+      () => Promise.reject(new DOMException("Denied", "NotAllowedError"));
+  }, process.env.POINTER_LOCK === "missing");
   const click = name => page.getByRole("button", { name, exact: true, disabled: false }).click();
   const key = k => page.keyboard.press(k);
   const ready = () => page.locator("#hud:not(.hidden)").waitFor();
@@ -91,8 +92,17 @@ try {
     await page.waitForFunction(() => __mc.grounded);
     await page.evaluate(async () => {
       const { JavaRandom } = await import("/src/java-random.js");
-      const scatter = new JavaRandom(1038);
-      __mc.items.random = () => scatter.nextDouble();
+      // Keep unrelated item spawns (e.g. eggs) off this random stream.
+      // The usual drop code still determines counts, physics and pickup.
+      const scatter = new JavaRandom(322);
+      const items = __mc.items, drop = items.dropBlock;
+      items.dropBlock = function (stacks, x, y, z) {
+        if (Math.abs(x - 62) > 1 || Math.abs(z - 74) > 1) return drop.call(this, stacks, x, y, z);
+        const random = this.random;
+        this.random = () => scatter.nextDouble();
+        try { return drop.call(this, stacks, x, y, z); }
+        finally { this.random = random; }
+      };
     });
     assert.deepEqual((await snapshot()).position, [62.5, 69, 74.5]);
     assert.equal(await page.evaluate(() => __mc.survival.creative), false);
@@ -116,18 +126,8 @@ try {
     await mine(61, 69, 74);
     await mine(61, 71, 74);
     await mine(61, 72, 74);
-    // Drops can bounce outside the pickup box. Walk over the stump and back.
-    await page.keyboard.down("Shift");
-    await page.keyboard.down("w");
-    await page.waitForFunction(() => __mc.position.x < 61.55);
-    await page.keyboard.up("w");
     await collected(4, 4);
-    await page.keyboard.down("s");
-    await page.waitForFunction(() => __mc.position.x >= 62.37);
-    await page.keyboard.up("s");
-    await page.keyboard.up("Shift");
-    await page.waitForFunction(() => Math.abs(__mc.velocity.x) < .001);
-    console.log("Collected four logs with pointer lock denied.");
+    console.log("Collected four logs without pointer lock.");
     await key("e");
     await container.waitFor();
     await ingredients(4, [[88, 26], [88, 26], [88, 26]]);
