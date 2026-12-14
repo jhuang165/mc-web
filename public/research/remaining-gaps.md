@@ -1,5 +1,7 @@
 # Remaining 1.7.10 gaps
 
+> **Historical batch log through batch 109.** For current priorities, later browser and Survival fixes, and the criteria for completion, see the [active roadmap](parity-roadmap.md). Read each outstanding issue in the context of its batch. Later work may have resolved it.
+
 Verified against `src/`, the generated parity catalogues and the research docs on branch b11-catalogue. This list is not a parity claim: rows marked Partial elsewhere in the catalogues still need audits that are not listed here. Where a research doc contradicts the code (for example `slime.md` saying magma cubes are missing, `eye-of-ender.md` saying there is no End), the code and tests were treated as authoritative and the doc is stale.
 
 ## Done in batch 109

@@ -15,7 +15,7 @@ Node 20.19+ and a browser with WebGL 2 and Web Locks (HTTPS or localhost) are re
 
 ## Playing and saving
 
-The current checkout targets local singleplayer. Choose **Singleplayer → Create New World** to start Survival. The default landscape streams terrain as you travel. World options also include Superflat, Large Biomes and Amplified. See [remaining gaps](public/research/remaining-gaps.md) for the latest implementation notes and limitations.
+The current checkout targets local singleplayer. Choose **Singleplayer → Create New World** to start Survival. The default landscape streams terrain as you travel. World options also include Superflat, Large Biomes and Amplified. The [active roadmap](public/research/parity-roadmap.md) lists confirmed differences and acceptance tests. The [batch log](public/research/remaining-gaps.md) preserves earlier findings.
 
 Worlds live in this browser profile on this origin. Only one tab can write them at a time. Use **Export World** in the pause menu to download a browser backup or a Java 1.7.10 ZIP with conversion notes. Use **Import** in the world list to restore a backup.
 
