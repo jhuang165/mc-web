@@ -2265,8 +2265,9 @@ function closeChat() {
 function resume() {
   chatOpen = false;
   chatUi.close();
-  // GuiSleepMP: leaving the screen (Escape) sends the stop-sleeping action, wakeUpPlayer(true, true, false).
-  if (bedSleep.sleeping) { bedWake(true, false); return; }
+  // GuiSleepMP sends C0B action 3. NetHandlerPlayServer (nh.a(jj)) keeps
+  // the wake fade and sets the bed spawn even on a voluntary exit.
+  if (bedSleep.sleeping) { bedWake(false, true); return; }
   if (survival.health <= 0) {
     screen = "playing";
     die();
@@ -2294,7 +2295,7 @@ function showBedScreen() {
     // .mc-button (like the old .button) forces transform:none.
     bedButton.style.cssText = "position:fixed;box-sizing:border-box;left:calc(50% - 100*var(--u));bottom:calc(20*var(--u));width:calc(200*var(--u));height:calc(20*var(--u));--hw:100;z-index:31;display:none";
     bedButton.addEventListener("mousedown", (e) => e.preventDefault());
-    bedButton.onclick = () => bedWake(true, false);
+    bedButton.onclick = () => bedWake(false, true);
     document.body.append(bedFade, bedButton);
   }
   bedFade.style.display = "block";
@@ -2361,19 +2362,21 @@ function bedWake(resetTimer, setSpawn, leaveScreen = true) {
   saved = false;
   if (leaveScreen && screen === "inventory" && !containerView) resume();
 }
-// The per-tick sleep timer, the damage wake-up and WorldServer.tick's night skip once everyone (the one player) is fully asleep.
+// WorldServer.tick (mt.b) checks the previous player tick's sleep timer
+// after weather and before the ordinary clock increment. A frozen clock
+// skips only the time change. Everyone still wakes and the weather clears.
+function finishNight() {
+  if (!bedSleep.fullyAsleep) return;
+  if (!survival.timeFrozen) survival.time = nextMorning(survival.time);
+  bedWake(false, true);
+  weather.rainTime = 0; weather.thunderTime = 0; weather.raining = false; weather.thundering = false;
+}
 function tickBed() {
   if (!bedSleep.sleeping && bedSleep.timer === 0) { updateBedFade(); return; }
   if (bedSleep.sleeping && survival.health < lastHealth) { lastHealth = survival.health; bedWake(true, false); return; }
   lastHealth = survival.health;
   const call = bedSleep.tick(world, entitySubtracted() < 4);
   if (call) bedWake(call[0], call[2]);
-  else if (bedSleep.fullyAsleep) {
-    // doDaylightCycle: worldTime + 24000 rounded down to a whole day; resetRainAndThunder; wakeAllPlayers.
-    survival.time = nextMorning(survival.time);
-    weather.rainTime = 0; weather.thunderTime = 0; weather.raining = false; weather.thundering = false;
-    bedWake(false, true);
-  }
   updateBedFade();
 }
 // b66 mpsleep (multiplayer): the server's S0A / S0B and bed messages (client-sleep.js).
@@ -3200,6 +3203,7 @@ function tickWeather() {
     return;
   }
   tickWeatherSimulation({ world, weather, mobs, survival, things: () => ({ items, orbs: xpOrbs, minecarts, boats, hanging, arrows, cartHost }) }, position, PHYSICS.width, PHYSICS.height);
+  finishNight();
   weather.rainParticles(world, { x: position.x, y: position.y + PHYSICS.eye, z: position.z }, (kind, x, y, z) => scene.fx.addDirect(kind, x, y, z));
   for (const e of weather.drain()) {
     // Thunder is volume 10000 in vanilla: gain 1, and a LINEAR distance of 160000 blocks (SoundManager.playSound), so the

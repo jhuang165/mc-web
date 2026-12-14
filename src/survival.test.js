@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { Survival, ITEMS, RECIPES, matchRecipe, craftingResult } from "./survival.js";
 import { makeStack } from "./inventory.js";
 import { World } from "./world.js";
@@ -76,6 +77,22 @@ test("normal starvation stops at one health and drowning starts after air runs o
   swimmer.tick();
   assert.equal(swimmer.air, 300);
 });
+test("FoodStats apple saturation reaches zero on the same drain as Java 1.7.10", () => {
+  const { cases } = JSON.parse(readFileSync(new URL("../public/research/foodstats-reference.json", import.meta.url), "utf8"));
+  const check = (p, name) => {
+    const row = cases.find(r => r.case === name);
+    assert.deepEqual([p.food, p.saturation, p.exhaustion], [row.food, Math.fround(row.saturation), Math.fround(row.exhaustion)], name);
+  };
+  const p = new Survival({ food: 12, saturation: 1.6, inventory: { 200: 1 } });
+  assert.ok(p.eat(200));
+  check(p, "apple-boundary");
+  p.exhaust(21);
+  for (let i = 0; i < 4; i++) p.tick();
+  check(p, "apple-drain-4");
+  p.tick();
+  check(p, "apple-drain-5");
+});
+
 test("food consumes one item, caps hunger, and adds saturation", () => {
   const p = new Survival({ food: 15, saturation: 0, inventory: { 201: 2 } });
   assert.equal(p.eat(201), true);

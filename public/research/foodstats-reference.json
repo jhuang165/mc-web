@@ -3,7 +3,7 @@
   "clientSha1": "e80d9b3bf5085002218d4be59e668bac718abbc6",
   "class": "zr (FoodStats)",
   "classSha256": "2fcb803a576beeec696612a00f2b8c1d708f245842e6f6fd5f530383de14ab16",
-  "method": "Original unchanged class run against minimal Normal-difficulty world/player test doubles; compared to JS within 1e-6.",
+  "method": "Original unchanged class run against minimal Normal-difficulty world/player test doubles. Exact comparisons after parsing Java float outputs as float32.",
   "cases": [
     {
       "case": "initial",
@@ -32,6 +32,27 @@
       "food": 16,
       "saturation": 2.4,
       "exhaustion": 0
+    },
+    {
+      "case": "apple-boundary",
+      "health": 20,
+      "food": 16,
+      "saturation": 4,
+      "exhaustion": 0
+    },
+    {
+      "case": "apple-drain-4",
+      "health": 20,
+      "food": 16,
+      "saturation": 0,
+      "exhaustion": 5
+    },
+    {
+      "case": "apple-drain-5",
+      "health": 20,
+      "food": 15,
+      "saturation": 0,
+      "exhaustion": 1
     },
     {
       "case": "regen-79",

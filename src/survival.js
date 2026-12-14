@@ -942,11 +942,11 @@ export class Survival {
     if (!item?.food || (this.food >= 20 && !item.alwaysEdible) || !this.usable(id)) return false;
     const inv = this.inventory, eaten = inv.held?.id === id ? inv.held : inv.main[inv.find(id)], damage = eaten?.damage | 0; // ItemAppleGold.onFoodEaten reads the stack's damage
     if (!this.take(id)) return false;
-    this.food = Math.min(20, this.food + item.food);
-    this.saturation = Math.min(
-      this.food,
-      this.saturation + item.food * item.saturation * 2,
-    );
+    // FoodStats.addStats (zr.a): Java int addition and float arithmetic.
+    // A positive rounding residue can delay hunger loss by an entire drain.
+    this.food = Math.min(20, (this.food + item.food) | 0);
+    const gain = Math.fround(item.food * Math.fround(item.saturation)) * 2;
+    this.saturation = Math.min(Math.fround(this.food), Math.fround(this.saturation + gain));
     this.effects.food(id, random, damage);
     if(item.container)this.inventory.add(makeStack(item.container));
     return true;
@@ -1056,8 +1056,8 @@ export class Survival {
     if (this.exhaustion > 4) {
       this.exhaustion = Math.fround(this.exhaustion - 4);
       if (this.saturation > 0)
-        this.saturation = Math.max(0, this.saturation - 1);
-      else if (hungerDrops(this.difficulty)) this.food = Math.max(0, this.food - 1);
+        this.saturation = Math.max(0, Math.fround(this.saturation - 1));
+      else if (hungerDrops(this.difficulty)) this.food = Math.max(0, (this.food - 1) | 0);
     }
     if (this.naturalRegeneration !== false && this.food >= 18 && this.health < this.maxHealth && this.health > 0) { // gamerule naturalRegeneration
       if ((this.timer = (this.timer + 1) | 0) >= 80) { // b100 entnbt100: FoodStats.foodTimer is an int (zr.d + 1 wraps)

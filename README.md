@@ -103,11 +103,14 @@ npm run test:bridge
 npm run build
 npm run test:browser
 npm run test:survival
+npm run test:night
 ```
 
 The browser check uses installed Google Chrome locally and a Playwright Chromium headless shell in CI. It starts a loopback preview of `dist/` with a fresh browser profile. It measures cold startup at 20 Mbps and 80 ms latency, checks the request count, then tests movement, rendering, storage failure, backup, retry and reload. Run `WALK_SECONDS=60 npm run test:browser` for a longer walk across streamed chunks with frame timings and JS heap samples. These are observations for the machine running the test. Heap samples include allocations awaiting garbage collection.
 
 `npm run test:survival` plays the opening of a default Survival world with pointer lock denied. Run `POINTER_LOCK=missing npm run test:survival` to simulate a browser without the API. Both use a fresh profile and a loopback Vite dev server. The test fixes the random seeds for player placement and dropped item motion, aims the camera and checks progress. It gathers wood, crafts a pickaxe, digs a shelter, smelts charcoal, places a torch and verifies the save after a full reload. It uses no commands or inventory grants.
+
+`npm run test:night` checks singleplayer sleep, hunger, and growing and eating a carrot. It uses commands in a disposable Superflat world to set the time, change game rules and supply items. It sets initial food, saturation and exhaustion to reproduce the Java FoodStats probe, then exercises the controls in Chrome.
 
 Production builds group the default block textures and animation metadata in a content-hashed file. Selected resource packs and in-place refreshes still use individual URLs. A missing bundle falls back to the original files.
 

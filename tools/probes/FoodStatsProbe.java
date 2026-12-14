@@ -28,6 +28,14 @@ public class FoodStatsProbe {
         food.a(0.01f); food.a(player); emit("above-threshold", food, player);
         food = new zr(); food.a(12); food.b(0.0f); food.a(4, 0.3f);
         emit("apple", food, player);
+        // 1.6F + the apple's 2.4F rounds to exactly 4. A tiny positive
+        // remainder after the fourth drain would mask the next hunger loss.
+        food = new zr(); food.a(12); food.b(1.6f); food.a(4, 0.3f);
+        emit("apple-boundary", food, player);
+        food.a(21.0f);
+        for (int i = 0; i < 4; i++) food.a(player);
+        emit("apple-drain-4", food, player);
+        food.a(player); emit("apple-drain-5", food, player);
         food = new zr(); food.a(18); player.health = 18;
         for (int i = 0; i < 79; i++) food.a(player);
         emit("regen-79", food, player);

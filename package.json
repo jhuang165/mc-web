@@ -16,7 +16,8 @@
     "music:fetch": "node tools/fetch-music-streams.mjs",
     "lang:fetch": "node tools/fetch-lang.mjs",
     "test:browser": "node tools/browser-smoke.mjs",
-    "test:survival": "node tools/survival-playthrough.mjs"
+    "test:survival": "node tools/survival-playthrough.mjs",
+    "test:night": "node tools/survival-night.mjs"
   },
   "dependencies": {
     "three": "^0.180.0",

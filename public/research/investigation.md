@@ -77,7 +77,7 @@ The original furnace increments its cooking counter to 200 before producing outp
 
 ### Original-bytecode comparison
 
-`node tools/verify-food-stats.mjs` verifies the JAR SHA-1, compiles our small player/world test doubles, extracts the unchanged `zr.class` into an ignored probe directory, and executes FoodStats against those dependencies. It does not launch or modify the signed game JAR. Seven scenarios cover initial state, exhaustion exactly at and just above the boundary, apple nutrition/saturation, regeneration at 79 and 80 ticks, and Normal starvation. The JavaScript implementation passes all 28 numeric comparisons within 1e-6.
+`node tools/verify-food-stats.mjs` verifies the JAR SHA-1, compiles our small player/world test doubles, extracts the unchanged `zr.class` into an ignored probe directory, and executes FoodStats against those dependencies. It does not launch or modify the signed game JAR. Ten snapshots cover initial state, exhaustion at and just above the threshold, eating an apple, saturation depletion, regeneration at 79 and 80 ticks, and Normal starvation. All 40 numeric comparisons match exactly after reading Java float values at single precision. With 12 food and 1.6 saturation, eating an apple brings saturation to exactly 4. Adding 21 exhaustion drains saturation over four updates. Food falls from 16 to 15 on the fifth update.
 
 [Reference results and exact class SHA-256](foodstats-reference.json) are included as data, with no original class or source in the published app. These results validate only the isolated scenarios; they do not establish full game parity.
 
