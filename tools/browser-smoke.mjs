@@ -21,7 +21,15 @@ try {
     if (errors.length < 5 && /THREE\.WebGLState|WebGL: INVALID|CONTEXT_LOST|Shader Error/.test(m.text())) errors.push(m.text());
   });
   const text = label => page.getByText(label, { exact: true }).last();
-  const click = label => text(label).click({ timeout: 10000 });
+  const button = label => page.getByRole("button", { name: label, exact: true, disabled: false });
+  const click = label => button(label).click();
+  // Exercise keyboard activation on the pause screens, where Chromium can
+  // still be releasing pointer lock after returning from chat.
+  const activate = async label => {
+    const target = button(label);
+    await target.waitFor();
+    await target.press("Enter");
+  };
   const press = key => page.keyboard.press(key);
   const ready = () => page.locator("#hud:not(.hidden)").waitFor();
   const cdp = await page.context().newCDPSession(page);
@@ -113,9 +121,9 @@ try {
     await command("/setblock ~2 17 ~ stone");
     await press("6");
     await press("Escape");
-    await click("Save and Quit to Title");
+    await activate("Save and Quit to Title");
     await text("World could not be saved").waitFor();
-    const [download] = await Promise.all([page.waitForEvent("download"), click("Download Backup")]);
+    const [download] = await Promise.all([page.waitForEvent("download"), activate("Download Backup")]);
     const backup = JSON.parse(await readFile(await download.path(), "utf8"));
     const marker = backup.edits.find(([key]) => key.split(",")[1] === "17");
     assert.ok(marker, "unsaved block missing from recovery backup");
@@ -123,7 +131,7 @@ try {
     assert.equal(backup.player.current, 5);
     assert.ok(backup.player.slots[0]);
     await page.evaluate(() => window.restoreWrites());
-    await click("Retry Save and Quit");
+    await activate("Retry Save and Quit");
     await text("Singleplayer").waitFor();
     // Exercise the static-host fallback on the way back into the same world.
     let fallback = false;
@@ -139,8 +147,8 @@ try {
     await click("Play Selected World");
     await ready();
     await press("Escape");
-    await click("Export World");
-    const [restored] = await Promise.all([page.waitForEvent("download"), click("Browser backup (.json)")]);
+    await activate("Export World");
+    const [restored] = await Promise.all([page.waitForEvent("download"), activate("Browser backup (.json)")]);
     const saved = JSON.parse(await readFile(await restored.path(), "utf8"));
     assert.deepEqual(saved.edits.find(([key]) => key === marker[0]), marker);
     assert.equal(saved.stats["stat.leaveGame"], 1);

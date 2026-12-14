@@ -4532,6 +4532,11 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden && screen === "playing" && options.pauseOnLostFocus !== false) pause();
 });
 document.addEventListener("pointerlockchange", () => {
+  // A request made while resuming can complete after the next menu opens.
+  if (document.pointerLockElement && document.pointerLockElement === scene?.renderer.domElement && screen !== "playing") {
+    document.exitPointerLock();
+    return;
+  }
   if (!document.pointerLockElement && screen === "playing" && !lockFallback && (document.hasFocus() || options.pauseOnLostFocus !== false))
     pause();
 });
