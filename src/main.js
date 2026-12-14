@@ -504,8 +504,6 @@ let screen = "home",
   fps = 0,
   fpsTime = 0,
   debug = false,
-  dragging = false,
-  dragDistance = 0,
   lockFallback = false,
   saved = true;
 const editActionLog = []; // Development-only bounded edit/release action trace; never part of a save.
@@ -627,8 +625,6 @@ let collidedH = false, walkFrozen = false;
 let stepDistance = 0,
   wasInWater = false;
 let scene;
-let pointerX = 0,
-  pointerY = 0;
 // Mouse movement gathered between frames (MouseHelper deltas), the cinematic camera filters, and
 // GameSettings.smoothCamera: not saved to options.txt, so it starts off every session.
 const mouseLook = new MouseLook(), mouseDelta = { x: 0, y: 0 };
@@ -1563,7 +1559,12 @@ function chooseExport(record=active) {
 function requestLock() {
   if (screen !== "playing") return;
   try {
-    const result = scene.renderer.domElement.requestPointerLock?.();
+    const canvas = scene.renderer.domElement;
+    if (!canvas.requestPointerLock) {
+      lockFallback = true;
+      return;
+    }
+    const result = canvas.requestPointerLock();
     result?.catch(() => {
       lockFallback = true;
     });
@@ -4531,7 +4532,9 @@ window.addEventListener("blur", () => {
 document.addEventListener("visibilitychange", () => {
   if (document.hidden && screen === "playing" && options.pauseOnLostFocus !== false) pause();
 });
+document.addEventListener("pointerlockerror", () => { lockFallback = true; });
 document.addEventListener("pointerlockchange", () => {
+  if (document.pointerLockElement) lockFallback = false;
   // A request made while resuming can complete after the next menu opens.
   if (document.pointerLockElement && document.pointerLockElement === scene?.renderer.domElement && screen !== "playing") {
     document.exitPointerLock();
@@ -4580,6 +4583,19 @@ $("#touch-fly").onclick = () => {
 };
 function setupPointer() {
   const canvas = scene.renderer.domElement;
+  // Without pointer lock, the same button aims and mines. Allow a short
+  // window to start a drag before treating a stationary press as a hold.
+  let drag = null;
+  function endDrag() {
+    if (!drag) return;
+    clearTimeout(drag.timer);
+    bindingReleased(binds.set(drag.code, false));
+    drag = null;
+  }
+  window.addEventListener("blur", endDrag);
+  canvas.addEventListener("lostpointercapture", e => {
+    if (drag?.id === e.pointerId) endDrag();
+  });
   canvas.addEventListener("contextmenu", (e) => e.preventDefault());
   canvas.addEventListener("pointerdown", (e) => {
     if (screen !== "playing") return;
@@ -4602,24 +4618,26 @@ function setupPointer() {
       requestLock();
       return;
     }
-    dragging = true;
-    dragDistance = 0;
-    pointerX = e.clientX;
-    pointerY = e.clientY;
+    if (drag) return;
+    drag = { id: e.pointerId, code: mouseCode(e.button), x: e.clientX, y: e.clientY, distance: 0 };
     canvas.setPointerCapture(e.pointerId);
+    if (e.pointerType !== "touch" && d === "key.attack") {
+      drag.timer = setTimeout(() => {
+        drag.timer = null;
+        if (screen === "playing" && binds.isDown(d)) bindingPressed(d, e.ctrlKey);
+      }, 200);
+    }
   });
   canvas.addEventListener("pointerup", (e) => {
-    const binding = binds.set(mouseCode(e.button), false);
-    bindingReleased(binding);
-    if (binding === "key.use") return; // a released use button is not a left click
-    if (dragging && dragDistance < 5 && e.pointerType !== "touch") clickEdit(false);
-    dragging = false;
-    mineHeld = false;
-    if (mining && !mining.auto) mining = null;
+    if (drag?.id === e.pointerId) {
+      const tap = drag.timer && binds.isDown("key.attack");
+      endDrag();
+      if (tap && screen === "playing") clickEdit(false);
+    } else bindingReleased(binds.set(mouseCode(e.button), false));
   });
   canvas.addEventListener("pointercancel", () => {
+    endDrag();
     bindingReleased(binds.set(mouseCode(2), false));
-    dragging = false;
     mineHeld = false;
     mining = null;
   });
@@ -4630,21 +4648,21 @@ function setupPointer() {
   });
   window.addEventListener("pointermove", (e) => {
     if (screen !== "playing") return;
-    if (document.pointerLockElement === canvas || dragging) {
-      const dx =
-          document.pointerLockElement === canvas
-            ? e.movementX
-            : e.clientX - pointerX,
-        dy =
-          document.pointerLockElement === canvas
-            ? e.movementY
-            : e.clientY - pointerY;
-      pointerX = e.clientX;
-      pointerY = e.clientY;
-      // Gathered until the frame applies it (MouseHelper.mouseXYChange); CSS pixels, y down.
+    // Gathered until the frame applies it (MouseHelper.mouseXYChange); CSS pixels, y down.
+    if (document.pointerLockElement === canvas) {
+      mouseDelta.x += e.movementX;
+      mouseDelta.y += e.movementY;
+    } else if (drag?.id === e.pointerId) {
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      drag.x = e.clientX;
+      drag.y = e.clientY;
       mouseDelta.x += dx;
       mouseDelta.y += dy;
-      dragDistance += Math.abs(dx) + Math.abs(dy);
+      drag.distance += Math.abs(dx) + Math.abs(dy);
+      if (drag.distance >= 5 && drag.timer) {
+        clearTimeout(drag.timer);
+        drag.timer = null;
+      }
     }
   });
 }

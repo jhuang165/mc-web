@@ -21,6 +21,8 @@ Worlds live in this browser profile on this origin. Only one tab can write them 
 
 **Save and Quit to Title** waits for the final write. If storage is full, keep the tab open and choose **Download Backup**. Check that the JSON file downloaded, free up space and choose **Retry Save and Quit**. Closing the tab can lose changes since the last successful save.
 
+If the browser blocks pointer lock, drag to look around. Hold the left mouse button still to mine and release to stop. A quick click starts mining a single block.
+
 ## Browser multiplayer
 
 Multiplayer is paused. The title screen disables the Multiplayer button and Open to LAN stays local. The repository includes a dedicated server and a browser client with a custom protocol. See the [multiplayer notes](public/research/multiplayer.md) for background. Older deployment notes describe previous sessions.
@@ -100,9 +102,12 @@ npm test
 npm run test:bridge
 npm run build
 npm run test:browser
+npm run test:survival
 ```
 
 The browser check uses installed Google Chrome locally and a Playwright Chromium headless shell in CI. It starts a loopback preview of `dist/` with a fresh browser profile. It measures cold startup at 20 Mbps and 80 ms latency, checks the request count, then tests movement, rendering, storage failure, backup, retry and reload. Run `WALK_SECONDS=60 npm run test:browser` for a longer walk across streamed chunks with frame timings and JS heap samples. These are observations for the machine running the test. Heap samples include allocations awaiting garbage collection.
+
+`npm run test:survival` plays the opening of a default Survival world with pointer lock denied. It uses a fresh profile and a loopback Vite dev server. The test fixes the random seeds for player placement and dropped item motion, aims the camera and checks progress. It gathers wood, crafts a pickaxe, digs a shelter, smelts charcoal, places a torch and verifies the save after a full reload. It uses no commands or inventory grants.
 
 Production builds group the default block textures and animation metadata in a content-hashed file. Selected resource packs and in-place refreshes still use individual URLs. A missing bundle falls back to the original files.
 

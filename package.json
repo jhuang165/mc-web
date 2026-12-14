@@ -15,7 +15,8 @@
     "agent:claude": "claude",
     "music:fetch": "node tools/fetch-music-streams.mjs",
     "lang:fetch": "node tools/fetch-lang.mjs",
-    "test:browser": "node tools/browser-smoke.mjs"
+    "test:browser": "node tools/browser-smoke.mjs",
+    "test:survival": "node tools/survival-playthrough.mjs"
   },
   "dependencies": {
     "three": "^0.180.0",
